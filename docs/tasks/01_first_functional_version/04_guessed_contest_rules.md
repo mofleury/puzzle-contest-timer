@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: active; depends on: none
 Labels: wayfinder:grilling
 
 # 04: Guessed contest rules
