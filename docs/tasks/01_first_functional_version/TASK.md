@@ -41,12 +41,12 @@ tasks in `docs/tasks/` that are ready for an agent to pick up.
 - [Front-end stack](07_front_end_stack.md): Go-built HTML for the admin, big-screen and badge pages, 2 s fragment
   refresh for live views; the judge page is plain JavaScript modules and a service worker; no React, no npm; chromedp
   tests
+- [Tunnel choice](08_tunnel_choice.md): ngrok through `ngrok-go` is the main route; the judge page is always also
+  served on the local network (plain HTTP, no offline reload) as the backup; a setup page writes `config.json` next
+  to the executable
 
 ## Not yet specified
 
-- Test and rehearsal plan: a script that simulates several judges, and the steps of a real-phone rehearsal through
-  the chosen tunnel. Front-end tests are chromedp against the real server ([Front-end stack](07_front_end_stack.md)).
-  Becomes specifiable once the tunnel decision is made.
 - Splitting the settled spec into build tasks: the last step of the map.
 
 ## Out of scope

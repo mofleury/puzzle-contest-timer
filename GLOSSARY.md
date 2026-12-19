@@ -36,6 +36,16 @@ _Avoid_: Admin (except for the screens), host
 A helper who checks that a team's puzzle is complete and records the finish on their own phone.
 _Avoid_: Timekeeper, scanner, marshal
 
+### Reaching the laptop
+
+**Tunnel**:
+The public HTTPS address through which judges' phones reach the laptop over the internet; the main route.
+_Avoid_: Public URL, ngrok link
+
+**Local network**:
+The backup route: judges' phones reach the laptop directly over a Wi-Fi they share with it, without the internet.
+_Avoid_: LAN mode, offline mode, hotspot
+
 ### Timing
 
 **Finish**:

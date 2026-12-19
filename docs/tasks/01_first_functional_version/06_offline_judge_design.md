@@ -55,3 +55,6 @@ laptop derives the other value from the round's piece total.
 Storage loss (cleared data, Safari tab vs Home Screen icon, a new tunnel URL): unsent actions are lost; accepted.
 Mitigated by the own list, the "N not sent" counter, briefing judges to keep one icon, the rehearsal, and the
 organizer's paper list. Judges keep no paper list.
+
+## Comments
+- 2026-12-19: From [Tunnel choice](08_tunnel_choice.md): the local network route has no secure context, so IDs are made from `crypto.getRandomValues()` instead of `crypto.randomUUID()`.

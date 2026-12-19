@@ -12,3 +12,4 @@ How do judges sign in (shared PIN, or name from the organizer's list plus a shar
 
 ## Comments
 - 2026-12-19: From [Front-end stack](07_front_end_stack.md): only the judge page and its API need to be reachable through the tunnel; the admin, big-screen and badge pages should not be.
+- 2026-12-19: From [Tunnel choice](08_tunnel_choice.md): phones reach the judge page through two listeners, the ngrok tunnel and the local network (plain HTTP, possibly a shared venue Wi-Fi); both serve the judge page and its API only. On the local network there is no service worker, so an offline reload is impossible there anyway.
