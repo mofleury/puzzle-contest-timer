@@ -1,0 +1,39 @@
+Status: active; depends on: none
+Labels: wayfinder:map
+
+# 01: First functional version
+
+## Destination
+
+A settled spec for a rehearsal-ready v1. Real judges' phones reach the organizer's laptop, record finishes and keep
+working through network cuts. The big screen shows the ranking, and results export as CSV. The map ends with build
+tasks in `docs/tasks/` that are ready for an agent to pick up.
+
+## Notes
+
+- Source: [inception document](../../inception.md). Its pending suggestions (phone-side timing, offline judges, time
+  adjustment, time limit and piece counts, name and password sign-in) are inputs to the tickets, not decisions.
+- Contest rules: work from likely guesses. Ask the user only when a rule has a critical impact on the design.
+- Simpler is better: prefer the plainest technology that covers the tricky parts.
+- Network cuts are the main risk for the contest. Design for them first.
+- Vocabulary: [GLOSSARY.md](../../../GLOSSARY.md). **Contest** is the competition, **Event** is an event-sourcing
+  record. Never say "event" for the contest.
+- Grilling tickets: use the grilling and domain-modeling skills. Research tickets: use the research skill.
+- The timeline is managed separately by the user; keep it off this map.
+
+## Decisions so far
+
+## Not yet specified
+
+- Test and rehearsal plan: a script that simulates several judges, and the steps of a real-phone rehearsal through
+  the chosen tunnel. Becomes specifiable once timing, offline and tunnel decisions are made.
+- How the event log takes in finishes that arrive late from offline phones (ordering, the provisional ranking, the
+  organizer's view of them).
+- Splitting the settled spec into build tasks: the last step of the map.
+
+## Out of scope
+
+- Cross-platform release builds: v1 only needs to run on the organizer's laptop.
+- QR scanning of badges: manual number entry is enough.
+- Several starts or waves: one mass start.
+- Online registration and payment.
