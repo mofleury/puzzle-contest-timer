@@ -39,8 +39,16 @@ _Avoid_: Timekeeper, scanner, marshal
 ### Timing
 
 **Finish**:
-The moment a judge confirms that a team's puzzle is complete, as recorded by that judge.
+The moment a judge taps Finish for a team whose puzzle is complete; the team's number is assigned afterwards.
 _Avoid_: Scan, completion, result
+
+**Judge tap time**:
+The judge's phone clock at the moment the judge taps Finish; it never changes.
+_Avoid_: Scan time, phone time, raw time
+
+**Finish time**:
+The time a finish counts with: the organizer's correction if any, else the time the judge adjusted before confirming, else the judge tap time.
+_Avoid_: Result, end time
 
 **Ranking**:
 The order of the teams in a round: finishers by time, then non-finishers by pieces placed.

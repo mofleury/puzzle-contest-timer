@@ -37,3 +37,7 @@ Rules:
 
 To confirm with the organizer when convenient: the time limits and piece totals per round, whether rounds overlap,
 and what counts as a placed piece. None blocks the design.
+
+## Comments
+- 2026-12-19: amended by [Where finish times are stamped](05_where_finishes_are_stamped.md): a finish past the time
+  limit is no longer refused; it is accepted, left out of the ranking and flagged for the organizer to accept.

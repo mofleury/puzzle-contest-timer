@@ -32,13 +32,16 @@ tasks in `docs/tasks/` that are ready for an agent to pick up.
   limit and piece total; ranked by time, then non-finishers by pieces placed (entered as placed or remaining)
 - [Offline storage on judges' phones](03_offline_storage_on_phones.md): service worker plus IndexedDB keep finishes
   safely; sending only while the page is open, so resend on many triggers; needs HTTPS and a fixed hostname
+- [Where finish times are stamped](05_where_finishes_are_stamped.md): the judge's phone clock, with a warning beyond
+  1 s off; the judge may adjust before confirming; the organizer may correct starts and finishes; late finishes are
+  flagged, not refused
 
 ## Not yet specified
 
 - Test and rehearsal plan: a script that simulates several judges, and the steps of a real-phone rehearsal through
   the chosen tunnel. Becomes specifiable once timing, offline and tunnel decisions are made.
 - How the event log takes in finishes that arrive late from offline phones (ordering, the provisional ranking, the
-  organizer's view of them).
+  organizer's view of them, including flagged finishes past the time limit and judges' clock gaps).
 - Splitting the settled spec into build tasks: the last step of the map.
 
 ## Out of scope
