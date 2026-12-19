@@ -9,3 +9,6 @@ How do judges sign in (shared PIN, or name from the organizer's list plus a shar
 
 ## Outcome
 (the answer, written on resolution)
+
+## Comments
+- 2026-12-19: From [Front-end stack](07_front_end_stack.md): only the judge page and its API need to be reachable through the tunnel; the admin, big-screen and badge pages should not be.

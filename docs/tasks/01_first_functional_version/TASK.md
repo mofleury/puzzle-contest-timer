@@ -38,11 +38,15 @@ tasks in `docs/tasks/` that are ready for an agent to pick up.
 - [Offline judge design](06_offline_judge_design.md): the phone keeps only an outbox of finishes, cancels and counts
   with phone-made IDs, sent whole on many triggers; the laptop logs every message once and flags conflicts instead of
   refusing; storage loss is accepted
+- [Front-end stack](07_front_end_stack.md): Go-built HTML for the admin, big-screen and badge pages, 2 s fragment
+  refresh for live views; the judge page is plain JavaScript modules and a service worker; no React, no npm; chromedp
+  tests
 
 ## Not yet specified
 
 - Test and rehearsal plan: a script that simulates several judges, and the steps of a real-phone rehearsal through
-  the chosen tunnel. Becomes specifiable once timing, offline and tunnel decisions are made.
+  the chosen tunnel. Front-end tests are chromedp against the real server ([Front-end stack](07_front_end_stack.md)).
+  Becomes specifiable once the tunnel decision is made.
 - Splitting the settled spec into build tasks: the last step of the map.
 
 ## Out of scope
