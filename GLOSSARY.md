@@ -66,6 +66,14 @@ _Avoid_: Score, progress
 A team that did not finish within the time limit and is ranked by pieces placed.
 _Avoid_: DNF, unfinished team
 
+**Count**:
+What a judge records for a non-finisher at the time limit: the pieces placed, or the pieces remaining, whichever was easier to count.
+_Avoid_: Score, tally
+
+**Flag**:
+A mark on a finish or count that needs the organizer's decision, such as a number already finished or a finish past the time limit; flagged items are kept, never refused.
+_Avoid_: Error, rejection, warning
+
 **Event**:
 Something that happened during a contest and was recorded, such as a round's start or a finish; the contest's state is everything its events say.
 _Avoid_: Log entry, record, fact

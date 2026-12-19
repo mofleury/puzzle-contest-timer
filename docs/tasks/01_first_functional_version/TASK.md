@@ -35,13 +35,14 @@ tasks in `docs/tasks/` that are ready for an agent to pick up.
 - [Where finish times are stamped](05_where_finishes_are_stamped.md): the judge's phone clock, with a warning beyond
   1 s off; the judge may adjust before confirming; the organizer may correct starts and finishes; late finishes are
   flagged, not refused
+- [Offline judge design](06_offline_judge_design.md): the phone keeps only an outbox of finishes, cancels and counts
+  with phone-made IDs, sent whole on many triggers; the laptop logs every message once and flags conflicts instead of
+  refusing; storage loss is accepted
 
 ## Not yet specified
 
 - Test and rehearsal plan: a script that simulates several judges, and the steps of a real-phone rehearsal through
   the chosen tunnel. Becomes specifiable once timing, offline and tunnel decisions are made.
-- How the event log takes in finishes that arrive late from offline phones (ordering, the provisional ranking, the
-  organizer's view of them, including flagged finishes past the time limit and judges' clock gaps).
 - Splitting the settled spec into build tasks: the last step of the map.
 
 ## Out of scope
