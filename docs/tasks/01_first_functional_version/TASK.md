@@ -17,7 +17,8 @@ tasks in `docs/tasks/` that are ready for an agent to pick up.
 - Simpler is better: prefer the plainest technology that covers the tricky parts.
 - Network cuts are the main risk for the contest. Design for them first.
 - Vocabulary: [GLOSSARY.md](../../../GLOSSARY.md). **Contest** is the competition, **Event** is an event-sourcing
-  record. Never say "event" for the contest.
+  record, **Round** one puzzle competition within the contest, **Team** whoever enters a round. Never say "event"
+  for the contest.
 - Grilling tickets: use the grilling and domain-modeling skills. Research tickets: use the research skill.
 - The timeline is managed separately by the user; keep it off this map.
 
@@ -27,6 +28,8 @@ tasks in `docs/tasks/` that are ready for an agent to pick up.
   fetch sends `ngrok-skip-browser-warning`
 - [Alternatives to ngrok](02_tunnel_alternatives.md): Tailscale Funnel inside the Go binary is the strongest; a
   Cloudflare named tunnel next; Fooocus's Gradio links and quick tunnels are emergency fallbacks only
+- [Guessed contest rules](04_guessed_contest_rules.md): a contest has rounds, each with its own teams, start, time
+  limit and piece total; ranked by time, then non-finishers by pieces placed (entered as placed or remaining)
 - [Offline storage on judges' phones](03_offline_storage_on_phones.md): service worker plus IndexedDB keep finishes
   safely; sending only while the page is open, so resend on many triggers; needs HTTPS and a fixed hostname
 
@@ -42,5 +45,4 @@ tasks in `docs/tasks/` that are ready for an agent to pick up.
 
 - Cross-platform release builds: v1 only needs to run on the organizer's laptop.
 - QR scanning of badges: manual number entry is enough.
-- Several starts or waves: one mass start.
 - Online registration and payment.

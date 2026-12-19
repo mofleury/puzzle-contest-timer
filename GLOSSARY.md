@@ -7,23 +7,23 @@ Timing and ranking of a jigsaw puzzle contest: one shared clock, judges recordin
 ### The contest
 
 **Contest**:
-One jigsaw puzzle competition, from registration to exported results.
+The whole puzzle day, made up of one or more rounds.
 _Avoid_: Event, competition, race
 
-**Category**:
-A division of a contest that is ranked separately, such as solo, pairs or teams.
-_Avoid_: Class, division
+**Round**:
+One puzzle competition within a contest: one puzzle, its teams, one start, a time limit and its own ranking.
+_Avoid_: Race, heat, category, session
 
-**Participant**:
-A person or team taking part in a contest, identified by their number.
-_Avoid_: Competitor, racer, player
+**Team**:
+One or more people solving a round's puzzle together, identified by their number; a solo entrant is a team of one.
+_Avoid_: Participant, entrant, competitor, player
 
 **Number**:
-The short number that identifies a participant and is printed on their badge.
+The short number that identifies a team, unique within the contest and printed on its badge.
 _Avoid_: Bib, ID, code
 
 **Badge**:
-The printed card a participant wears, showing their number.
+The printed card showing a team's number.
 _Avoid_: Bib, tag
 
 ### People
@@ -33,19 +33,31 @@ The person who runs the contest on the laptop: sets it up, starts the clock, fix
 _Avoid_: Admin (except for the screens), host
 
 **Judge**:
-A helper who checks that a puzzle is complete and records the finish on their own phone.
+A helper who checks that a team's puzzle is complete and records the finish on their own phone.
 _Avoid_: Timekeeper, scanner, marshal
 
 ### Timing
 
 **Finish**:
-The moment a judge confirms that a participant's puzzle is complete, as recorded by that judge.
+The moment a judge confirms that a team's puzzle is complete, as recorded by that judge.
 _Avoid_: Scan, completion, result
 
 **Ranking**:
-The order of participants within a category, as shown on the big screen.
+The order of the teams in a round: finishers by time, then non-finishers by pieces placed.
 _Avoid_: Leaderboard, results table
 
+**Time limit**:
+The duration a round's teams have to solve the puzzle, counted from the round's start.
+_Avoid_: Cut-off, deadline
+
+**Pieces placed**:
+How many pieces a non-finisher has put in place when the time limit is reached.
+_Avoid_: Score, progress
+
+**Non-finisher**:
+A team that did not finish within the time limit and is ranked by pieces placed.
+_Avoid_: DNF, unfinished team
+
 **Event**:
-Something that happened during a contest and was recorded, such as the start or a finish; the contest's state is everything its events say.
+Something that happened during a contest and was recorded, such as a round's start or a finish; the contest's state is everything its events say.
 _Avoid_: Log entry, record, fact
