@@ -25,6 +25,8 @@ tasks in `docs/tasks/` that are ready for an agent to pick up.
 
 - [Ngrok free plan today](01_ngrok_free_plan.md): usable, if judges never poll (20,000 requests a month) and every
   fetch sends `ngrok-skip-browser-warning`
+- [Alternatives to ngrok](02_tunnel_alternatives.md): Tailscale Funnel inside the Go binary is the strongest; a
+  Cloudflare named tunnel next; Fooocus's Gradio links and quick tunnels are emergency fallbacks only
 - [Offline storage on judges' phones](03_offline_storage_on_phones.md): service worker plus IndexedDB keep finishes
   safely; sending only while the page is open, so resend on many triggers; needs HTTPS and a fixed hostname
 
