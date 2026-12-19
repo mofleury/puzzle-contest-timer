@@ -23,6 +23,9 @@ tasks in `docs/tasks/` that are ready for an agent to pick up.
 
 ## Decisions so far
 
+- [Ngrok free plan today](01_ngrok_free_plan.md): usable, if judges never poll (20,000 requests a month) and every
+  fetch sends `ngrok-skip-browser-warning`
+
 ## Not yet specified
 
 - Test and rehearsal plan: a script that simulates several judges, and the steps of a real-phone rehearsal through
