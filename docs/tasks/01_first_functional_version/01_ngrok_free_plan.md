@@ -13,8 +13,10 @@ Full notes: `docs/research/ngrok-free-plan.md` on branch `research/ngrok-free-pl
 The free plan works for a contest day, with two design constraints: judges' pages must not poll, and every `fetch`
 from the page and its service worker must send the `ngrok-skip-browser-warning` header.
 
-- Fixed dev domain per account (`*.ngrok-free.dev`, older accounts `*.ngrok-free.app`), stable across restarts: the
-  judge URL and its QR code can be printed in advance. No other domain on the free plan.
+- Fixed dev domain per account (`*.ngrok-free.dev`, older accounts `*.ngrok-free.app`), stable across restarts. The
+  judges' QR code is shown in the admin view, so it need not be printed; what the fixed domain buys is that the
+  judge page keeps one origin, and with it the finishes stored on the phones (see the offline storage ticket). No
+  other domain on the free plan.
 - No session cap per ngrok's free-plan limits page; the 2-hour claim appears only in third-party posts. ngrok-go
   reconnects after brief drops.
 - Monthly quotas: 1 GB out, 20,000 HTTP requests, 4,000 requests per minute, 3 endpoints. Over quota, every request
