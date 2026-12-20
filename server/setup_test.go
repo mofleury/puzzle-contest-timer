@@ -1,0 +1,251 @@
+package server_test
+
+import (
+	"context"
+	"errors"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mofleury/puzzle-contest-timer/config"
+	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/server"
+	"github.com/mofleury/puzzle-contest-timer/tunnel"
+)
+
+func newFake(t *testing.T, state tunnel.State) *tunnel.Fake {
+	t.Helper()
+	fake, err := tunnel.NewFake()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake.SetState(state)
+	return fake
+}
+
+// openWith makes Save and test open this tunnel.
+func openWith(deps *server.Deps, t tunnel.Tunnel) {
+	deps.Tunnel.Open = func(config.Config) tunnel.Tunnel { return t }
+}
+
+// failingTunnel's Listen fails at once, as ngrok's does when the endpoint is refused.
+type failingTunnel struct{ err error }
+
+func (f failingTunnel) Listen(context.Context) (net.Listener, error) { return nil, f.err }
+func (f failingTunnel) State() tunnel.State                          { return tunnel.State{Status: tunnel.Reconnecting} }
+func (f failingTunnel) URL() string                                  { return "https://name.ngrok-free.dev" }
+func (f failingTunnel) Close() error                                 { return nil }
+
+// getOnPort sends a GET as if it came in on 127.0.0.1:8080, so the local addresses carry that port.
+func getOnPort(t *testing.T, router http.Handler, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req = req.WithContext(context.WithValue(req.Context(), http.LocalAddrContextKey, &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 8080}))
+	res := httptest.NewRecorder()
+	router.ServeHTTP(res, req)
+	return res
+}
+
+func judgeLiveContest(t *testing.T, deps server.Deps) {
+	t.Helper()
+	setupContest(t, deps)
+	record(t, deps, contest.JudgePinSet{Pin: "123456"})
+}
+
+func TestLivePageShowsTheTunnelStateAndItsJudgeQRCodeOnlyWhileUp(t *testing.T) {
+	for _, tc := range []struct {
+		state     tunnel.State
+		wantTexts []string
+		wantQR    bool
+	}{
+		{tunnel.State{Status: tunnel.Up}, []string{"Tunnel: <strong>up</strong>"}, true},
+		{tunnel.State{Status: tunnel.Reconnecting, Reason: "network unreachable"}, []string{"Tunnel: <strong>reconnecting</strong> (network unreachable)", "The tunnel&#39;s code shows here while the tunnel is up."}, false},
+		{tunnel.State{Status: tunnel.Off, Reason: "endpoint is already online"}, []string{"Tunnel: <strong>off</strong> (endpoint is already online) <a href=\"/tunnel-setup\">Set up the tunnel</a>"}, false},
+	} {
+		t.Run(string(tc.state.Status), func(t *testing.T) {
+			deps := newDeps(t)
+			judgeLiveContest(t, deps)
+			fake := newFake(t, tc.state)
+			deps.Tunnel.Runner.Start(fake)
+			res := getOnPort(t, server.NewLocalhostRouter(deps), "/")
+			assertPage(t, res, http.StatusOK, tc.wantTexts...)
+			tunnelLink := `<a href="` + fake.URL() + `/judge/#pin=123456">`
+			if got := strings.Contains(res.Body.String(), tunnelLink); got != tc.wantQR {
+				t.Errorf("tunnel judge link shown: %v, want %v:\n%s", got, tc.wantQR, res.Body)
+			}
+		})
+	}
+}
+
+func TestLivePageSaysTheTunnelIsNotSetUpWithoutConfig(t *testing.T) {
+	deps := newDeps(t)
+	judgeLiveContest(t, deps)
+	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/"), http.StatusOK,
+		"Tunnel: <strong>off</strong> (not set up yet)", `href="/tunnel-setup"`)
+	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/?lang=fr"), http.StatusOK,
+		"Tunnel : <strong>inactif</strong> (pas encore configuré)", "Configurer le tunnel")
+}
+
+func TestLivePageLocalJudgeQRCodesCarryThePin(t *testing.T) {
+	deps := newDeps(t)
+	judgeLiveContest(t, deps)
+	res := getOnPort(t, server.NewLocalhostRouter(deps), "/")
+	assertPage(t, res, http.StatusOK, "Local network")
+	local := regexp.MustCompile(`<a href="http://[0-9.]+:8080/judge/#pin=123456">`).FindAllString(res.Body.String(), -1)
+	if len(local) == 0 {
+		t.Fatalf("no local judge link with the PIN (this test needs the machine on a network):\n%s", res.Body)
+	}
+	if got := strings.Count(res.Body.String(), `<svg class="qr"`); got < len(local) {
+		t.Errorf("%d QR codes for %d local judge links", got, len(local))
+	}
+}
+
+func TestJudgeQRCodesAreOnlyOnTheLivePage(t *testing.T) {
+	deps := newDeps(t)
+	judgeLiveContest(t, deps)
+	record(t, deps, contest.ScreenKeyCreated{Key: screenKey}, contest.RoundStarted{RoundID: "r1"})
+	for _, router := range []http.Handler{server.NewLocalhostRouter(deps), server.NewLocalNetworkRouter(deps)} {
+		res := get(t, router, "/screen/")
+		if strings.Contains(res.Body.String(), "pin=") {
+			t.Errorf("the big screen carries the PIN:\n%s", res.Body)
+		}
+	}
+	if res := get(t, server.NewLocalhostRouter(deps), "/setup"); strings.Contains(res.Body.String(), "#pin=") {
+		t.Errorf("the setup page carries a judge link:\n%s", res.Body)
+	}
+}
+
+func TestTunnelSetupPageIsOnTheLocalhostRouterOnly(t *testing.T) {
+	deps := newDeps(t)
+	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/tunnel-setup"), http.StatusOK)
+	for _, router := range []http.Handler{server.NewLocalNetworkRouter(deps), server.NewTunnelRouter(deps)} {
+		if res := get(t, router, "/tunnel-setup"); res.Code != http.StatusNotFound {
+			t.Errorf("GET /tunnel-setup answered %d", res.Code)
+		}
+		if res := post(t, router, "/tunnel-setup", url.Values{}); res.Code != http.StatusNotFound && res.Code != http.StatusMethodNotAllowed {
+			t.Errorf("POST /tunnel-setup answered %d", res.Code)
+		}
+	}
+}
+
+func TestTunnelSetupPageGuidesTheOrganizer(t *testing.T) {
+	deps := newDeps(t)
+	res := getOnPort(t, server.NewLocalhostRouter(deps), "/tunnel-setup")
+	assertPage(t, res, http.StatusOK,
+		`href="https://dashboard.ngrok.com/signup"`,
+		`href="https://dashboard.ngrok.com/get-started/your-authtoken"`,
+		`href="https://dashboard.ngrok.com/domains"`,
+		`name="authtoken" type="password"`, "No authtoken saved yet.", `name="address"`,
+		"Save and test the tunnel", "Test the local network", "allow it on private networks")
+	if !regexp.MustCompile(`<a href="http://[0-9.]+:8080/judge/">`).MatchString(res.Body.String()) {
+		t.Errorf("no local judge address:\n%s", res.Body)
+	}
+	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/tunnel-setup?lang=fr"), http.StatusOK,
+		"Enregistrer et tester le tunnel", "réseaux privés")
+}
+
+func TestSaveAndTestWritesTheConfigAndShowsTheTunnelUp(t *testing.T) {
+	deps := newDeps(t)
+	openWith(&deps, newFake(t, tunnel.State{Status: tunnel.Up}))
+	res := post(t, server.NewLocalhostRouter(deps), "/tunnel-setup", url.Values{"authtoken": {"secret-token"}, "address": {"name.ngrok-free.dev/"}})
+	assertPage(t, res, http.StatusOK, "The tunnel is up at https://name.ngrok-free.dev.", "An authtoken is saved.", `value="https://name.ngrok-free.dev"`)
+	if strings.Contains(res.Body.String(), "secret-token") {
+		t.Errorf("the page shows the authtoken:\n%s", res.Body)
+	}
+	saved, err := deps.Tunnel.Config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved != (config.Config{Authtoken: "secret-token", Address: "https://name.ngrok-free.dev", LocalPort: 8080}) {
+		t.Errorf("saved %+v", saved)
+	}
+	if deps.TunnelURL() == "" {
+		t.Error("the tunnel address is not given to the pages while up")
+	}
+}
+
+func TestSaveAndTestTimesOutWithATunnelThatNeverComesUp(t *testing.T) {
+	for _, tc := range []struct {
+		reason string
+		want   string
+	}{
+		{tunnel.ReasonConnecting, "ngrok did not answer within 1 s. Check the laptop&#39;s internet connection"},
+		{"ERR_NGROK_4018: authentication failed", "ngrok did not answer within 1 s. Its last message: ERR_NGROK_4018: authentication failed"},
+	} {
+		t.Run(tc.reason, func(t *testing.T) {
+			deps := newDeps(t)
+			deps.Tunnel.TestTimeout = 50 * time.Millisecond
+			openWith(&deps, newFake(t, tunnel.State{Status: tunnel.Reconnecting, Reason: tc.reason}))
+			started := time.Now()
+			res := post(t, server.NewLocalhostRouter(deps), "/tunnel-setup", url.Values{"authtoken": {"token"}, "address": {"https://name.ngrok-free.dev"}})
+			assertPage(t, res, http.StatusOK, tc.want)
+			if elapsed := time.Since(started); elapsed > time.Second {
+				t.Errorf("Save and test took %v", elapsed)
+			}
+			if deps.TunnelURL() != "" {
+				t.Error("tunnel address given while not up")
+			}
+		})
+	}
+}
+
+func TestSaveAndTestShowsTheAgentsError(t *testing.T) {
+	t.Run("state off", func(t *testing.T) {
+		deps := newDeps(t)
+		openWith(&deps, newFake(t, tunnel.State{Status: tunnel.Off, Reason: "endpoint https://name.ngrok-free.dev is already online"}))
+		res := post(t, server.NewLocalhostRouter(deps), "/tunnel-setup", url.Values{"authtoken": {"token"}, "address": {"https://name.ngrok-free.dev"}})
+		assertPage(t, res, http.StatusOK, "The tunnel did not open: endpoint https://name.ngrok-free.dev is already online")
+	})
+	t.Run("listen fails", func(t *testing.T) {
+		deps := newDeps(t)
+		openWith(&deps, failingTunnel{err: errors.New("ERR_NGROK_8012: domain not reserved")})
+		res := post(t, server.NewLocalhostRouter(deps), "/tunnel-setup", url.Values{"authtoken": {"token"}, "address": {"https://name.ngrok-free.dev"}})
+		assertPage(t, res, http.StatusOK, "The tunnel did not open: ERR_NGROK_8012: domain not reserved")
+		assertPage(t, get(t, server.NewLocalhostRouter(deps), "/"), http.StatusOK, "Tunnel: <strong>off</strong> (ERR_NGROK_8012: domain not reserved)")
+	})
+}
+
+func TestSaveAndTestKeepsTheSavedAuthtokenWhenLeftEmpty(t *testing.T) {
+	deps := newDeps(t)
+	if err := deps.Tunnel.Config.Save(config.Config{Authtoken: "old-token", Address: "https://old.ngrok-free.dev", LocalPort: 9000}); err != nil {
+		t.Fatal(err)
+	}
+	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/tunnel-setup"), http.StatusOK, "An authtoken is saved.", `value="https://old.ngrok-free.dev"`)
+	var opened config.Config
+	deps.Tunnel.Open = func(cfg config.Config) tunnel.Tunnel {
+		opened = cfg
+		return newFake(t, tunnel.State{Status: tunnel.Up})
+	}
+	post(t, server.NewLocalhostRouter(deps), "/tunnel-setup", url.Values{"authtoken": {""}, "address": {"https://new.ngrok-free.dev"}})
+	want := config.Config{Authtoken: "old-token", Address: "https://new.ngrok-free.dev", LocalPort: 9000}
+	if opened != want {
+		t.Errorf("opened %+v, want %+v", opened, want)
+	}
+}
+
+func TestSaveAndTestRefusesAMissingAuthtokenOrAddress(t *testing.T) {
+	for _, tc := range []struct {
+		form url.Values
+		want string
+	}{
+		{url.Values{"authtoken": {""}, "address": {"https://name.ngrok-free.dev"}}, "Paste your authtoken first."},
+		{url.Values{"authtoken": {"token"}, "address": {""}}, "Paste your domain as the address"},
+		{url.Values{"authtoken": {"token"}, "address": {"http://name.ngrok-free.dev"}}, "Paste your domain as the address"},
+		{url.Values{"authtoken": {"token"}, "address": {"https://name.ngrok-free.dev/judge/"}}, "Paste your domain as the address"},
+	} {
+		deps := newDeps(t)
+		deps.Tunnel.Open = func(config.Config) tunnel.Tunnel {
+			t.Errorf("%v opened a tunnel", tc.form)
+			return newFake(t, tunnel.State{Status: tunnel.Up})
+		}
+		assertPage(t, post(t, server.NewLocalhostRouter(deps), "/tunnel-setup", tc.form), http.StatusOK, tc.want)
+		if saved, _ := deps.Tunnel.Config.Load(); saved.TunnelConfigured() {
+			t.Errorf("%v saved %+v", tc.form, saved)
+		}
+	}
+}

@@ -8,10 +8,12 @@
 <header>
   <h1>{{t "admin.title"}}</h1>
   <p id="open-flags" class="open-flags-slot" data-refresh-url="/live/open-flags?lang={{lang}}" data-refresh-seconds="2">{{template "open_flags" .OpenFlags}}</p>
+  {{template "tunnel_state" .Tunnel}}
   <nav>
     <a href="/" aria-current="page">{{t "nav.live"}}</a>
     <a href="/setup">{{t "nav.setup"}}</a>
     <a href="/log">{{t "nav.log"}}</a>
+    <a href="/tunnel-setup">{{t "admin.tunnel_setup_link"}}</a>
     {{if .HasContest}}<a href="/screen/" target="_blank">{{t "admin.screen_link"}}</a>{{end}}
     {{if eq lang "fr"}}<a href="?lang=en" hreflang="en">{{t "lang.en"}}</a>{{else}}<a href="?lang=fr" hreflang="fr">{{t "lang.fr"}}</a>{{end}}
   </nav>
@@ -67,6 +69,7 @@
   <section class="live-judges">
     <h3>{{t "admin.judges"}}</h3>
     <div id="judges" data-refresh-url="/live/judges?lang={{lang}}" data-refresh-seconds="2">{{template "judges" .Judges}}</div>
+    {{template "judge_links" .JudgeLinks}}
   </section>
 
   <section class="add-by-hand">
@@ -218,4 +221,28 @@
 {{else}}
 <p>{{t "admin.no_judges"}}</p>
 {{end}}
+{{end}}
+
+{{define "tunnel_state"}}
+<p class="tunnel-state">{{t "admin.tunnel"}} <strong>{{.Text}}</strong>{{if .Reason}} ({{.Reason}}){{end}}{{if .Off}} <a href="/tunnel-setup">{{t "admin.tunnel_setup_link"}}</a>{{end}}</p>
+{{end}}
+
+{{define "judge_links"}}
+<details class="judge-links">
+  <summary>{{t "admin.judge_qr"}}</summary>
+  <p>{{t "admin.judge_qr_help"}}</p>
+  {{with .Tunnel}}
+  <figure class="qr-link">{{.QR}}<figcaption><a href="{{.URL}}">{{.URL}}</a></figcaption></figure>
+  {{else}}
+  <p>{{t "admin.judge_qr_tunnel_off"}}</p>
+  {{end}}
+  <details class="judge-local">
+    <summary>{{t "admin.judge_qr_local"}}</summary>
+    {{range .Local}}
+    <figure class="qr-link">{{.QR}}<figcaption><a href="{{.URL}}">{{.URL}}</a></figcaption></figure>
+    {{else}}
+    <p>{{t "admin.screen_no_network"}}</p>
+    {{end}}
+  </details>
+</details>
 {{end}}

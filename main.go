@@ -1,5 +1,6 @@
-// The organizer's app: reads the contest from the data folder next to the executable and serves the localhost and
-// local network routers on the local port.
+// The organizer's app: reads the contest from the data folder and the settings from config.json, both next to the
+// executable, serves the localhost and local network routers on the local port, and the tunnel router through the
+// tunnel when the config names one. Without a config, or with a failing tunnel, the app runs on the laptop alone.
 package main
 
 import (
@@ -8,18 +9,22 @@ import (
 	"io/fs"
 	"log/slog"
 	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"time"
 
+	"github.com/mofleury/puzzle-contest-timer/config"
 	"github.com/mofleury/puzzle-contest-timer/contest"
 	"github.com/mofleury/puzzle-contest-timer/eventlog"
 	"github.com/mofleury/puzzle-contest-timer/server"
+	"github.com/mofleury/puzzle-contest-timer/tunnel"
 	"github.com/mofleury/puzzle-contest-timer/web"
 )
 
-const localPort = "8080"
+const tunnelTestTimeout = 15 * time.Second
 
 func main() {
 	dev := flag.Bool("dev", false, "serve templates, static files and translations from ./web on disk, reloaded on every request")
@@ -36,7 +41,13 @@ func run(dev bool, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	events, lines, err := eventlog.Open(filepath.Join(filepath.Dir(exe), "data"))
+	dir := filepath.Dir(exe)
+	settings := config.In(dir)
+	cfg, err := settings.Load()
+	if err != nil {
+		log.Error("cannot read the config: the app runs without the tunnel", "err", err)
+	}
+	events, lines, err := eventlog.Open(filepath.Join(dir, "data"))
 	if err != nil {
 		return err
 	}
@@ -55,10 +66,28 @@ func run(dev bool, log *slog.Logger) error {
 		return err
 	}
 
-	deps := server.Deps{Store: store, Web: pages, Log: log, TunnelURL: func() string { return "" }}
+	deps := server.Deps{Store: store, Web: pages, Log: log}
+	tunnelRouter := http.NotFoundHandler()
+	runner := tunnel.NewRunner(func(ctx context.Context, listener net.Listener) error {
+		return server.Serve(ctx, listener, tunnelRouter, log)
+	}, log)
+	defer runner.Stop()
+	deps.TunnelURL = runner.URL
+	deps.Tunnel = server.TunnelSetup{
+		Runner:      runner,
+		Config:      settings,
+		Open:        func(cfg config.Config) tunnel.Tunnel { return tunnel.NewNgrok(cfg.Authtoken, cfg.Address, log) },
+		TestTimeout: tunnelTestTimeout,
+	}
+	tunnelRouter = server.NewTunnelRouter(deps)
+
+	localPort := strconv.Itoa(cfg.LocalPort)
 	listener, err := net.Listen("tcp", ":"+localPort)
 	if err != nil {
 		return err
+	}
+	if cfg.TunnelConfigured() {
+		runner.Start(deps.Tunnel.Open(cfg))
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()

@@ -15,15 +15,18 @@ import (
 
 	"github.com/chromedp/chromedp"
 
+	"github.com/mofleury/puzzle-contest-timer/config"
 	"github.com/mofleury/puzzle-contest-timer/contest"
 	"github.com/mofleury/puzzle-contest-timer/eventlog"
 	"github.com/mofleury/puzzle-contest-timer/internal/testlog"
 	"github.com/mofleury/puzzle-contest-timer/server"
+	"github.com/mofleury/puzzle-contest-timer/tunnel"
 	"github.com/mofleury/puzzle-contest-timer/web"
 )
 
 // NewDeps gives the routers an empty contest whose log is in a temporary folder, the embedded pages, a logger that
-// fails the test on an error, and no tunnel address.
+// fails the test on an error, and no tunnel open: its config is in a temporary folder, Save and test opens a fake
+// tunnel that is up and waits 2 s at most.
 func NewDeps(t *testing.T) server.Deps {
 	t.Helper()
 	log, lines, err := eventlog.Open(t.TempDir())
@@ -39,7 +42,27 @@ func NewDeps(t *testing.T) server.Deps {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return server.Deps{Store: store, Web: pages, Log: testlog.New(t), TunnelURL: func() string { return "" }}
+	deps := server.Deps{Store: store, Web: pages, Log: testlog.New(t)}
+	tunnelRouter := http.NotFoundHandler()
+	runner := tunnel.NewRunner(func(ctx context.Context, listener net.Listener) error {
+		return server.Serve(ctx, listener, tunnelRouter, deps.Log)
+	}, deps.Log)
+	t.Cleanup(runner.Stop)
+	deps.TunnelURL = runner.URL
+	deps.Tunnel = server.TunnelSetup{
+		Runner: runner,
+		Config: config.In(t.TempDir()),
+		Open: func(config.Config) tunnel.Tunnel {
+			fake, err := tunnel.NewFake()
+			if err != nil {
+				t.Error(err)
+			}
+			return fake
+		},
+		TestTimeout: 2 * time.Second,
+	}
+	tunnelRouter = server.NewTunnelRouter(deps)
+	return deps
 }
 
 // Record logs each payload through the store, as the app's handlers do.

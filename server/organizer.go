@@ -27,6 +27,8 @@ type livePage struct {
 	Ranking       rankingView
 	Activity      activityView
 	Judges        judgesView
+	JudgeLinks    judgeLinks
+	Tunnel        tunnelStateView
 	AddCountOpen  bool
 	AddCountValue string
 }
@@ -50,6 +52,16 @@ func (h handlers) livePage(w http.ResponseWriter, r *http.Request) {
 		Error:         h.errorMessage(lang, r),
 		OpenFlags:     len(contest.Flags(state)),
 		AddCountValue: r.URL.Query().Get("add_count"),
+		Tunnel:        h.tunnelState(lang),
+	}
+	if page.HasContest {
+		links, err := h.judgeLinks(r, state.JudgePin)
+		if err != nil {
+			h.Log.Error("cannot make the judges' links", "err", err)
+			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			return
+		}
+		page.JudgeLinks = links
 	}
 	page.AddCountOpen = page.AddCountValue != ""
 	for _, round := range state.Rounds {

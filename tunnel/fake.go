@@ -41,3 +41,7 @@ func (f *Fake) SetState(state State) {
 	defer f.mu.Unlock()
 	f.state = state
 }
+
+func (f *Fake) Close() error {
+	return f.listener.Close()
+}

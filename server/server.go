@@ -22,6 +22,7 @@ type Deps struct {
 	Log   *slog.Logger
 	// TunnelURL gives the tunnel's public address, or "" while none is known.
 	TunnelURL func() string
+	Tunnel    TunnelSetup
 }
 
 type handlers struct {
@@ -44,6 +45,8 @@ func NewLocalhostRouter(deps Deps) http.Handler {
 	mux.HandleFunc("POST /teams/import", h.importTeams)
 	mux.HandleFunc("POST /judges/pin", h.newPin)
 	mux.HandleFunc("POST /judges/{id}/sign-out", h.signOutJudge)
+	mux.HandleFunc("GET /tunnel-setup", h.tunnelSetupPage)
+	mux.HandleFunc("POST /tunnel-setup", h.saveAndTestTunnel)
 	return withAppHeader(mux)
 }
 
