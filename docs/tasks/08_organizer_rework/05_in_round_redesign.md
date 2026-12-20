@@ -1,4 +1,4 @@
-Status: todo; depends on: 08_organizer_rework/03_setup_storage, 08_organizer_rework/07_prototypes
+Status: todo; depends on: 08_organizer_rework/03_setup_storage, 08_organizer_rework/07_prototypes, 08_organizer_rework/08_prototypes_judges_and_log
 Labels:
 
 # 05: In-round redesign
