@@ -57,6 +57,25 @@ func (s *Store) Record(payload Payload) (Event, error) {
 func (s *Store) RecordAll(payloads ...Payload) ([]Event, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.recordAll(payloads)
+}
+
+// RecordFrom records, like RecordAll, the payloads decide picks from the current state, with no other change in
+// between; it returns the state once they are on disk. Nothing is written when decide picks none.
+func (s *Store) RecordFrom(decide func(State) []Payload) (State, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	payloads := decide(s.state)
+	if len(payloads) == 0 {
+		return s.state, nil
+	}
+	if _, err := s.recordAll(payloads); err != nil {
+		return State{}, err
+	}
+	return s.state, nil
+}
+
+func (s *Store) recordAll(payloads []Payload) ([]Event, error) {
 	events := make([]Event, len(payloads))
 	lines := make([]json.RawMessage, len(payloads))
 	for i, payload := range payloads {

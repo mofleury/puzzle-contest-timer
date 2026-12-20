@@ -15,6 +15,23 @@
   {{if .HasContest}}
   <h2>{{t "admin.contest" "name" .Contest.Name "date" .Contest.Date}}</h2>
 
+  <section class="judges">
+    <h3>{{t "admin.judges"}}</h3>
+    <p>{{t "admin.judge_pin"}} <strong class="pin">{{if .Judges.Pin}}{{.Judges.Pin}}{{else}}{{t "admin.judge_pin_none"}}{{end}}</strong></p>
+    <form method="post" action="/judges/pin">
+      <button type="submit">{{t "admin.new_pin"}}</button>
+    </form>
+    <p>{{t "admin.new_pin_help"}}</p>
+    {{if .Judges.SignedIn}}
+    <table>
+      <thead><tr><th>{{t "admin.col_judge"}}</th><th>{{t "admin.col_signed_in"}}</th><th></th></tr></thead>
+      <tbody>{{range .Judges.SignedIn}}<tr><td>{{.Name}}</td><td>{{.SignedInAt}}</td><td><form method="post" action="/judges/{{.ID}}/sign-out"><button type="submit">{{t "admin.sign_out"}}</button></form></td></tr>{{end}}</tbody>
+    </table>
+    {{else}}
+    <p>{{t "admin.no_judges"}}</p>
+    {{end}}
+  </section>
+
   <h3>{{t "admin.add_round"}}</h3>
   <form method="post" action="/rounds">
     <label>{{t "admin.round_name"}} <input name="name" required></label>

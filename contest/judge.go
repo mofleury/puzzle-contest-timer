@@ -93,6 +93,7 @@ func (p FinishRecorded) apply(state *State, _ time.Time) {
 		ClockGapMS:   p.ClockGapMS,
 		Judge:        p.Judge,
 	}
+	storeMessage(state, p.FinishID, p)
 }
 
 type FinishCancelled struct {
@@ -108,6 +109,7 @@ func (p FinishCancelled) apply(state *State, _ time.Time) {
 		state.Cancels = map[string]Cancel{}
 	}
 	state.Cancels[p.FinishID] = Cancel(p)
+	storeMessage(state, p.ID, p)
 }
 
 type CountRecorded struct {
@@ -126,6 +128,7 @@ func (p CountRecorded) apply(state *State, _ time.Time) {
 		state.Counts = map[string]Count{}
 	}
 	state.Counts[p.ID] = Count(p)
+	storeMessage(state, p.ID, p)
 }
 
 // LiveFinishes are the finishes neither cancelled by their judge nor discarded, with the organizer's corrections, by

@@ -18,6 +18,11 @@ type State struct {
 	Counts   map[string]Count
 
 	Decisions map[string]ItemDecisions
+
+	JudgePin string
+	Judges   map[string]Judge
+	// Messages are the judges' finishes, cancels and counts by their own ID.
+	Messages map[string]Payload
 }
 
 type Contest struct {

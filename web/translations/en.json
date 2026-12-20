@@ -72,5 +72,15 @@
   "screen.pieces": "{pieces} pieces",
   "screen.no_finish": "No finish yet.",
   "screen.no_round": "The ranking appears here when a round starts.",
-  "screen.denied": "This big screen link is not valid. Ask the organizer for the link on the admin page."
+  "screen.denied": "This big screen link is not valid. Ask the organizer for the link on the admin page.",
+  "admin.judges": "Judges",
+  "admin.judge_pin": "Judge PIN:",
+  "admin.judge_pin_none": "none yet",
+  "admin.new_pin": "New PIN",
+  "admin.new_pin_help": "A new PIN is asked of new sign-ins only: judges already signed in stay signed in.",
+  "admin.col_judge": "Name",
+  "admin.col_signed_in": "Signed in at",
+  "admin.sign_out": "Sign out",
+  "admin.no_judges": "No judge signed in yet. Judges sign in on their phone with their own name and the judge PIN.",
+  "error.judge_unknown": "This judge is not signed in."
 }

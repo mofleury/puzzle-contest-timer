@@ -68,7 +68,11 @@ type adminData struct {
 	HasContest bool
 	Rounds     []struct{}
 	Screen     screenData
-	Error      string
+	Judges     struct {
+		Pin      string
+		SignedIn []struct{}
+	}
+	Error string
 }
 type screenData struct {
 	Local  []struct{}

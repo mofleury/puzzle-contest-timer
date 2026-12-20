@@ -53,6 +53,7 @@ var errorPlaceholders = map[string][]string{
 	"csv_bad_number":       {"line"},
 	"csv_unknown_round":    {"line", "round"},
 	"csv_duplicate_number": {"line", "number"},
+	"judge_unknown":        nil,
 }
 
 type adminView struct {
@@ -60,6 +61,7 @@ type adminView struct {
 	HasContest bool
 	Rounds     []roundView
 	Screen     screenLinks
+	Judges     judgesView
 	Error      string
 }
 
@@ -106,7 +108,7 @@ func sortTeams(teams []contest.Team) {
 func (h handlers) adminPage(w http.ResponseWriter, r *http.Request) {
 	lang := pickLang(w, r, "en")
 	state := h.Store.State()
-	view := adminView{Contest: state.Contest, HasContest: state.Contest.Name != ""}
+	view := adminView{Contest: state.Contest, HasContest: state.Contest.Name != "", Judges: newJudgesView(state)}
 	if view.HasContest {
 		links, err := h.screenLinks(r, state.ScreenKey)
 		if err != nil {
@@ -171,7 +173,11 @@ func (h handlers) doCreateContest(r *http.Request) error {
 	if _, err := time.Parse(time.DateOnly, date); err != nil {
 		return refuse("contest_date")
 	}
-	_, err := h.Store.RecordAll(contest.ContestCreated{Name: name, Date: date}, contest.ScreenKeyCreated{Key: newScreenKey()})
+	_, err := h.Store.RecordAll(
+		contest.ContestCreated{Name: name, Date: date},
+		contest.ScreenKeyCreated{Key: newScreenKey()},
+		contest.JudgePinSet{Pin: newJudgePin()},
+	)
 	return err
 }
 

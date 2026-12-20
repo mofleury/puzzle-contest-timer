@@ -72,5 +72,15 @@
   "screen.pieces": "{pieces} pièces",
   "screen.no_finish": "Pas encore d'arrivée.",
   "screen.no_round": "Le classement s'affiche ici quand une manche commence.",
-  "screen.denied": "Ce lien vers le grand écran n'est pas valable. Demandez le lien à l'organisateur, sur la page d'administration."
+  "screen.denied": "Ce lien vers le grand écran n'est pas valable. Demandez le lien à l'organisateur, sur la page d'administration.",
+  "admin.judges": "Juges",
+  "admin.judge_pin": "PIN des juges :",
+  "admin.judge_pin_none": "pas encore",
+  "admin.new_pin": "Nouveau PIN",
+  "admin.new_pin_help": "Un nouveau PIN n'est demandé qu'aux nouvelles connexions : les juges déjà connectés le restent.",
+  "admin.col_judge": "Nom",
+  "admin.col_signed_in": "Connecté à",
+  "admin.sign_out": "Déconnecter",
+  "admin.no_judges": "Aucun juge connecté pour l'instant. Les juges se connectent sur leur téléphone avec leur propre nom et le PIN des juges.",
+  "error.judge_unknown": "Ce juge n'est pas connecté."
 }

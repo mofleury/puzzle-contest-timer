@@ -41,27 +41,40 @@ func NewLocalhostRouter(deps Deps) http.Handler {
 	mux.HandleFunc("POST /rounds/{id}/start-correction", h.correctStart)
 	mux.HandleFunc("POST /teams", h.addTeam)
 	mux.HandleFunc("POST /teams/import", h.importTeams)
-	return mux
+	mux.HandleFunc("POST /judges/pin", h.newPin)
+	mux.HandleFunc("POST /judges/{id}/sign-out", h.signOutJudge)
+	return withAppHeader(mux)
 }
 
 func NewLocalNetworkRouter(deps Deps) http.Handler {
 	h := handlers{Deps: deps, screen: openScreen}
 	mux := http.NewServeMux()
 	h.addShared(mux)
-	return mux
+	return withAppHeader(mux)
 }
 
 func NewTunnelRouter(deps Deps) http.Handler {
 	h := handlers{Deps: deps, screen: keyedScreen}
 	mux := http.NewServeMux()
 	h.addShared(mux)
-	return mux
+	return withAppHeader(mux)
 }
 
 func (h handlers) addShared(mux *http.ServeMux) {
 	mux.Handle("GET /static/", http.StripPrefix("/static/", h.Web.Static()))
 	mux.HandleFunc("GET /screen/{$}", h.screenPage)
 	mux.HandleFunc("GET /screen/ranking", h.screenRankingPart)
+	h.addJudgeAPI(mux)
+}
+
+// AppHeader is on every response the app serves: the judge page's service worker caches and trusts only those.
+const AppHeader = "X-Puzzle-Timer"
+
+func withAppHeader(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set(AppHeader, "1")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // LocalPort serves the localhost and local network routers on one socket, by the address the connection came in
