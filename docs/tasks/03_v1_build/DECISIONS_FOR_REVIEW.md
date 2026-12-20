@@ -12,3 +12,23 @@ Outcome, and its line is deleted here.
   since the batch reply carries flags. The Skeleton defines the setup event kinds so Contest setup and Rebuild and
   ranking can run in parallel.
 - 2026-12-20, 01: Go module path `github.com/mofleury/puzzle-contest-timer`, from the git remote.
+- 2026-12-20, setup: headless Chrome for the chromedp tests: Chrome for Testing's `chrome-headless-shell` 159 in
+  `~/.local/chrome`, with the three missing system libraries (libnspr4, libnss3, libasound2) extracted there from
+  their .deb packages (no root). Launcher: `~/.local/chrome/chrome`. Chromedp tests find Chrome through the
+  `CHROME_PATH` environment variable, else chromedp's default lookup, and fail with a clear message when none is
+  found (never skip silently, so missing browser coverage shows). Why: no Chrome in WSL, no sudo.
+- 2026-12-20, 01: the localhost and local network routers share one socket on `:8080`; `server.LocalPort` picks the
+  router by the address the connection came in on (loopback: localhost router). Why: binding `127.0.0.1:8080` and
+  `0.0.0.0:8080` together fails on Linux, and binding each network address misses a Wi-Fi joined after the start.
+- 2026-12-20, 01: event log format: `data/events.jsonl`, one line `{"at": laptop time, "kind": "team_added", "data":
+  {...}}` per event. The rebuild sorts by `at`; events with the same `at` keep their log order. Why: simple, readable,
+  and the order follows the laptop time as the design asks.
+- 2026-12-20, 01: on open, a last line without its newline (a write cut short by a crash, never acknowledged) is
+  dropped and cut from the file. Why: restarting must always be safe.
+- 2026-12-20, 01: a sixth, test-only package `internal/testlog` gives tests a logger that fails the test on an error
+  record. Why: "a test that logs an error fails" across every package's tests.
+- 2026-12-20, 01: page language: `?lang=` (kept in a cookie), else the cookie, else the browser's Accept-Language,
+  else the page's default (English for laptop pages). Why: the simplest way to offer both languages on every page.
+- 2026-12-20, 01: a round is identified by a `round_id` string chosen by whoever records `round_added`; a team's number
+  is an int; the round start is the `round_started` event's laptop time, and a second Start is ignored. Why: the
+  docs do not say; a repeated press must not move the clock.

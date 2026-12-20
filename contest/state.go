@@ -1,0 +1,46 @@
+package contest
+
+import (
+	"slices"
+	"time"
+)
+
+// State is everything the events say. A State is never modified once built: it is shared between readers.
+type State struct {
+	Contest Contest
+	Rounds  []Round
+	Teams   []Team
+}
+
+type Contest struct {
+	Name string
+	Date string
+}
+
+type Round struct {
+	ID         string
+	Name       string
+	PieceTotal int
+	TimeLimit  time.Duration
+	StartedAt  time.Time
+}
+
+func (r Round) Started() bool { return !r.StartedAt.IsZero() }
+
+type Team struct {
+	Number  int
+	Names   string
+	RoundID string
+}
+
+// Rebuild orders the events by their laptop time, never by their position in the log; events logged at the same
+// time keep their log order.
+func Rebuild(events []Event) State {
+	ordered := slices.Clone(events)
+	slices.SortStableFunc(ordered, func(a, b Event) int { return a.At.Compare(b.At) })
+	var state State
+	for _, e := range ordered {
+		e.Payload.apply(&state, e.At)
+	}
+	return state
+}

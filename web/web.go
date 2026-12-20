@@ -1,0 +1,145 @@
+// Package web holds the page templates, the static files and the EN/FR translations. They are embedded in the
+// executable; with reload, every use reads them again from the given files, so edits on disk show at once.
+package web
+
+import (
+	"embed"
+	"encoding/json"
+	"fmt"
+	"html/template"
+	"io"
+	"io/fs"
+	"net/http"
+	"path"
+	"regexp"
+	"strings"
+)
+
+//go:embed templates static translations
+var embedded embed.FS
+
+var Embedded fs.FS = embedded
+
+// Langs are the UI languages; each has its file in translations/.
+var Langs = []string{"en", "fr"}
+
+type Web struct {
+	files  fs.FS
+	reload bool
+	loaded *assets
+}
+
+type assets struct {
+	pages        map[string]*template.Template
+	translations map[string]map[string]string
+}
+
+// New loads the files at once, so a broken template or translation file stops the app at start.
+func New(files fs.FS, reload bool) (*Web, error) {
+	loaded, err := load(files)
+	if err != nil {
+		return nil, err
+	}
+	return &Web{files: files, reload: reload, loaded: loaded}, nil
+}
+
+func (w *Web) assets() (*assets, error) {
+	if w.reload {
+		return load(w.files)
+	}
+	return w.loaded, nil
+}
+
+// Render executes templates/<page>.html inside templates/layout.html, in the given language.
+func (w *Web) Render(out io.Writer, lang, page string, data any) error {
+	a, err := w.assets()
+	if err != nil {
+		return err
+	}
+	tmpl, ok := a.pages[page]
+	if !ok {
+		return fmt.Errorf("no page %q", page)
+	}
+	tmpl, err = tmpl.Clone()
+	if err != nil {
+		return err
+	}
+	tmpl.Funcs(template.FuncMap{
+		"t":    func(key string, args ...any) (string, error) { return a.translate(lang, key, args...) },
+		"lang": func() string { return lang },
+	})
+	return tmpl.ExecuteTemplate(out, "layout", data)
+}
+
+// Translate gives a key's text with its named placeholders filled from name, value pairs:
+// Translate("fr", "admin.contest", "name", "Puzzle day", "date", "2026-12-20").
+func (w *Web) Translate(lang, key string, args ...any) (string, error) {
+	a, err := w.assets()
+	if err != nil {
+		return "", err
+	}
+	return a.translate(lang, key, args...)
+}
+
+func (w *Web) Static() http.Handler {
+	static, err := fs.Sub(w.files, "static")
+	if err != nil {
+		panic(err)
+	}
+	return http.FileServerFS(static)
+}
+
+var placeholder = regexp.MustCompile(`\{[a-z_]+\}`)
+
+func (a *assets) translate(lang, key string, args ...any) (string, error) {
+	text, ok := a.translations[lang][key]
+	if !ok {
+		return "", fmt.Errorf("no translation for %q in %q", key, lang)
+	}
+	if len(args)%2 != 0 {
+		return "", fmt.Errorf("%q: placeholder arguments must be name, value pairs", key)
+	}
+	for i := 0; i < len(args); i += 2 {
+		name := "{" + fmt.Sprint(args[i]) + "}"
+		if !strings.Contains(text, name) {
+			return "", fmt.Errorf("%q in %q has no placeholder %s", key, lang, name)
+		}
+		text = strings.ReplaceAll(text, name, fmt.Sprint(args[i+1]))
+	}
+	if missing := placeholder.FindString(text); missing != "" {
+		return "", fmt.Errorf("%q in %q: no value for %s", key, lang, missing)
+	}
+	return text, nil
+}
+
+func load(files fs.FS) (*assets, error) {
+	a := &assets{pages: map[string]*template.Template{}, translations: map[string]map[string]string{}}
+	for _, lang := range Langs {
+		data, err := fs.ReadFile(files, "translations/"+lang+".json")
+		if err != nil {
+			return nil, err
+		}
+		var texts map[string]string
+		if err := json.Unmarshal(data, &texts); err != nil {
+			return nil, fmt.Errorf("translations/%s.json: %w", lang, err)
+		}
+		a.translations[lang] = texts
+	}
+	names, err := fs.Glob(files, "templates/*.html")
+	if err != nil {
+		return nil, err
+	}
+	// "t" and "lang" are set per language in Render; parsing only needs them to exist.
+	funcs := template.FuncMap{"t": func(string, ...any) (string, error) { return "", nil }, "lang": func() string { return "" }}
+	for _, name := range names {
+		if path.Base(name) == "layout.html" {
+			continue
+		}
+		tmpl, err := template.New("layout.html").Funcs(funcs).ParseFS(files, "templates/layout.html", name)
+		if err != nil {
+			return nil, err
+		}
+		a.pages[strings.TrimSuffix(path.Base(name), ".html")] = tmpl
+	}
+	return a, nil
+}

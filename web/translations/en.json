@@ -1,0 +1,7 @@
+{
+  "admin.title": "Puzzle contest",
+  "admin.no_contest": "No contest yet.",
+  "admin.contest": "{name}, {date}",
+  "lang.en": "English",
+  "lang.fr": "Français"
+}

@@ -1,0 +1,58 @@
+package contest
+
+import (
+	"encoding/json"
+	"fmt"
+	"sync"
+	"time"
+)
+
+// Appender stores one event line durably before returning; eventlog.Log is the real one.
+type Appender interface {
+	Append(line json.RawMessage) error
+}
+
+// Store is the one entry point of every data change: Record logs the event, then rebuilds the state.
+type Store struct {
+	mu     sync.RWMutex
+	log    Appender
+	now    func() time.Time
+	events []Event
+	state  State
+}
+
+// Open rebuilds the state from the lines already logged.
+func Open(log Appender, lines []json.RawMessage, now func() time.Time) (*Store, error) {
+	events := make([]Event, 0, len(lines))
+	for i, line := range lines {
+		e, err := Decode(line)
+		if err != nil {
+			return nil, fmt.Errorf("event log line %d: %w", i+1, err)
+		}
+		events = append(events, e)
+	}
+	return &Store{log: log, now: now, events: events, state: Rebuild(events)}, nil
+}
+
+// Record stamps the payload with the laptop time and returns once the event is on disk and in the state.
+func (s *Store) Record(payload Payload) (Event, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	event := Event{At: s.now(), Payload: payload}
+	line, err := Encode(event)
+	if err != nil {
+		return Event{}, err
+	}
+	if err := s.log.Append(line); err != nil {
+		return Event{}, err
+	}
+	s.events = append(s.events, event)
+	s.state = Rebuild(s.events)
+	return event, nil
+}
+
+func (s *Store) State() State {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.state
+}

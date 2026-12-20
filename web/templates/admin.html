@@ -1,0 +1,17 @@
+{{define "title"}}{{t "admin.title"}}{{end}}
+
+{{define "content"}}
+<header>
+  <h1>{{t "admin.title"}}</h1>
+  <nav>
+    {{if eq lang "fr"}}<a href="?lang=en" hreflang="en">{{t "lang.en"}}</a>{{else}}<a href="?lang=fr" hreflang="fr">{{t "lang.fr"}}</a>{{end}}
+  </nav>
+</header>
+<main>
+  {{if .Contest.Name}}
+  <p>{{t "admin.contest" "name" .Contest.Name "date" .Contest.Date}}</p>
+  {{else}}
+  <p>{{t "admin.no_contest"}}</p>
+  {{end}}
+</main>
+{{end}}
