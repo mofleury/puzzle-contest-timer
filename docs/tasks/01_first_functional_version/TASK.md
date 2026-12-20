@@ -11,8 +11,7 @@ tasks in `docs/tasks/` that are ready for an agent to pick up.
 
 ## Notes
 
-- Source: [inception document](../../inception.md). Its pending suggestions (phone-side timing, offline judges, time
-  adjustment, time limit and piece counts, name and password sign-in) are inputs to the tickets, not decisions.
+- Design as decided: [design.md](../../design.md).
 - Contest rules: work from likely guesses. Ask the user only when a rule has a critical impact on the design.
 - Simpler is better: prefer the plainest technology that covers the tricky parts.
 - Network cuts are the main risk for the contest. Design for them first.

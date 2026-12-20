@@ -1,4 +1,4 @@
-Status: todo; depends on: 02_replace_inception_document
+Status: todo; depends on: none
 Labels: ready-for-agent
 
 # 03: V1 build
@@ -9,9 +9,8 @@ round's live ranking, the organizer resolves flags and results export as CSV. Do
 Rehearsal pass.
 
 Spec written from the resolved tickets of the map [First functional version](../01_first_functional_version/TASK.md).
-Terms are in [GLOSSARY.md](../../../GLOSSARY.md). The design document that replaces the inception document
-([Replace the inception document](../02_replace_inception_document.md)) holds the design by area. Subtasks link to its
-sections.
+Terms are in [GLOSSARY.md](../../../GLOSSARY.md). The design by area is in [design.md](../../design.md);
+subtasks link to its sections.
 
 ## Problem Statement
 

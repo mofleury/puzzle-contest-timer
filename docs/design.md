@@ -1,0 +1,340 @@
+# Design
+
+Timing and ranking of a jigsaw puzzle contest: one shared clock per round, judges recording finishes on their own
+phones, a live ranking on a big screen, results exported as CSV. Terms are in [GLOSSARY.md](../GLOSSARY.md).
+
+## Goal and users
+
+One executable that the organizer starts on their laptop (Windows), with no installation, no special hardware and no
+running cost. It serves every page itself and opens its own tunnel for the judges' phones.
+
+| Who | Device | What they do | Signs in |
+| --- | --- | --- | --- |
+| Organizer | The laptop running the app | Sets up the contest, prints badges, starts rounds, resolves flags, exports results | No: the laptop is trusted |
+| Judge | Own phone, iPhone or Android, in the browser | Taps Finish, gives the tap its number, fixes or cancels own finishes, records counts | Name and judge PIN |
+| Team | None | Wears a badge with its number | No |
+| Room | The big screen: the laptop's second screen or another device | Shows each running round's clock and ranking, read-only | No (screen key through the tunnel) |
+
+Scale: about 5 judges, up to about 200 teams, one or two big screens.
+
+## Contest model
+
+- A **contest** is the whole day: a name and a date. One contest per data folder.
+- It holds one or more **rounds**. Each round has a name, one puzzle with its piece total, a time limit, its own teams,
+  one start and its own ranking. The organizer starts each round separately; rounds may overlap.
+- A **team** has one number, the people's names as free text and exactly one round. Team size is not modelled. A
+  person in two rounds is in two teams.
+- **Numbers** are unique across the contest, so a number tells the judge's phone the round. Judges never pick a round.
+- Teams come from a CSV import (number, names, round; numbers are assigned when the column is empty) or a form on the
+  admin page. A team registered on the day is added the same way, at any time.
+- **Badges** are a printable page, one large number per team.
+- A **Practice** round with practice badges (for example 901-905) is used to train judges in the real contest, so
+  sign-ins and outboxes carry over and the real rankings and exports are untouched.
+
+Ranking within a round:
+- Finishers by finish time, fastest first, then non-finishers by pieces placed, highest first.
+- An accepted late finish ranks after every finisher within the time limit.
+- Equal values share a rank (1, 2, 2, 4). Times are shown to the second.
+- Teams with neither a time nor a count are listed last, unranked. There is no withdrawal or disqualification status.
+- The ranking is provisional while flags are open (see [Event log and flags](#event-log-and-flags)).
+
+At a round's time limit, judges record a **count** for each non-finisher: pieces placed or pieces remaining, whichever
+is easier to count. The app derives the other value from the round's piece total. What counts as placed is the
+organizer's rule, applied when counting.
+
+## Timing
+
+- **Round start**: stamped by the laptop clock when the organizer presses Start. A start correction is an event of its
+  own (new time and a note). Elapsed times, the clock and the time limit follow the corrected start.
+- **Finishes**: stamped by the judge's phone clock at the tap (the judge tap time), online or offline, through the
+  same path. No clock offset is applied. ±1 s is accepted.
+- **Judge adjustment**: before confirming only, the judge may adjust the time (−5 s, −1 s, +1 s, or typing a time of
+  day). The phone sends the judge tap time and, if adjusted, the adjusted time.
+- **Finish time**: the organizer's correction if any, else the judge's adjusted time, else the judge tap time. Every
+  value stays in the log; organizer views show the judge tap time next to any adjusted or corrected time.
+- **Clock check**: every reply from the laptop carries the laptop's time. The phone computes its gap, allowing for
+  half the round trip. Beyond 1 s the judge page shows "turn on automatic date and time". Each finish carries the gap
+  measured when it was made, and the organizer's judges panel shows the latest gap per judge.
+
+## Event log and flags
+
+### Events
+
+The contest's state is everything its events say. Every change, setup included, is an immutable event; nothing is
+edited in place. Every data change goes through one entry point that logs the event, then updates the state.
+
+- Setup and organizer actions: contest and rounds created, `team_added`, round started, `round_start_corrected`, judge
+  signed in (sign-in ID, token), judge signed out, judge PIN renewed.
+- Judge messages, logged as received: finish, cancel, count.
+- Organizer decisions: `finish_discarded`, `count_discarded`, `finish_restored`, `count_restored`,
+  `finish_number_corrected`, `finish_time_corrected`, `item_accepted`, `finish_added`, `count_added`.
+- Every event carries the laptop time at which it was logged. Decisions carry the ID of the finish or count they act
+  on and an optional note.
+- No event carries an aggregated or partial state.
+
+### On disk
+
+- The data folder sits next to the executable. Only the `eventlog` package touches it.
+- Each event is written and synced before anything depends on it: a judge's item is acknowledged only once its event
+  is on disk.
+- At start the whole log is read back and the state rebuilt. Restarting the app is always safe.
+- The data folder holds no secret (the tunnel config lives beside it), so it can be copied to a USB stick as a backup
+  during breaks.
+
+### Rebuilding the state
+
+- **Judge messages**: the rebuilt state does not depend on the order they arrived in. Ties break on phone time, then
+  on the earliest finish.
+- **Organizer events**: ordered by their laptop time, never by file position or filesystem timestamps. For each kind
+  of decision on an item, the latest wins: number correction, time correction, discard or restore.
+- A judge's **cancel** always removes the finish, whatever the organizer decided about it before.
+- A judge's fix is a cancel plus a new finish with the same judge tap time.
+
+### Flags
+
+A **flag** is computed on every rebuild, never stored: there is no "flag raised" or "flag resolved" event. It clears
+when the facts change (a start correction brings a finish within the limit, a team added makes a number known) or
+when the organizer decides. A correction can create a new flag. The laptop never refuses a well-formed message from a
+signed-in judge; it flags instead.
+
+| Flag (code) | Provisional rule until decided | Organizer's actions |
+| --- | --- | --- |
+| Number already finished (`dup`) | The earliest finish time counts, the others are ignored | Discard one, or correct its number |
+| Unknown number (`unknown`) | In no ranking | Correct the number, add the team, or discard |
+| Finish past the time limit (`late`) | Out of the ranking | Accept it, correct its time, or discard it (the team then needs a count) |
+| Several counts for one team (`counted`) | The latest by phone time counts | Discard the others, or add the organizer's own count |
+| Count for a team with a counting finish (`hasFinish`) | The finish counts, the count is ignored | Discard one of them |
+| Count before the time limit (`early`) | It counts; no tolerance window | Accept or discard it |
+
+A count next to a late finish that is not accepted is the normal case and is not flagged.
+
+### Organizer views
+
+- **Flag list** per round, with the number of open flags in the page header. Each flag shows the item, the reason, the
+  judge, the time and its action buttons.
+- **Recent activity**: each finish and count with its time and its arrival time; items arriving more than 30 s after
+  they happened are marked "arrived late (+12 min)".
+- **Judges**: name, sign-in time, last message time, latest clock gap (red beyond 1 s), number of items, sign out.
+- **Item history**: every event touching one finish or count, in order, with its time, who, before → after and which
+  decision is current. Opened from a flag, a ranking row or the feed.
+- **Team history**: the same for one number, opened from a ranking row.
+- **Full log**: every event, filterable by number, judge, round and event kind, each viewable as raw JSON.
+- **CSV export** per round: never blocked; it warns about open flags ("3 open flags") and marks flagged rows in a
+  column.
+
+The big screen shows the provisional ranking with no flag markers.
+
+## Judge page and offline
+
+Network cuts are the main risk on the day. The judge page keeps working through them; the laptop is the single
+source of truth once items reach it.
+
+### What the phone keeps
+
+- An **outbox** in IndexedDB: every judge action, saved before the judge is told it is recorded. Sent items stay,
+  marked sent, and form the judge's own list.
+- **Waiting taps**, saved at the tap.
+- The sign-in token.
+- The last team list and round data, cached by the service worker (network first), so an offline reload still shows
+  names.
+
+Storage loss (cleared data, another origin) loses unsent actions; this is accepted. The own list, the "N not sent"
+counter and the organizer's paper list mitigate it. There is no Home Screen icon: judges stay in their browser tab
+and reopen the link or the QR code if it closes.
+
+### Messages and sending
+
+- Three kinds, each with an ID made on the phone from `crypto.getRandomValues()` (`randomUUID` needs a secure
+  context, which the local network lacks):
+  - **finish**: finish ID, number, judge tap time, adjusted time if any, clock gap.
+  - **cancel**: the ID of one of the judge's own finishes.
+  - **count**: number, pieces, placed or remaining as entered.
+- A finish is sent only once confirmed with a number. A waiting tap never reaches the laptop.
+- One request carries the whole outbox, in order, with the sign-in token. The reply gives a result per item and the
+  laptop's time, plus the contest data (teams, rounds, starts) when its version changed.
+- Results per item: **sent**; **sent, flagged** with a flag code and its values, worded on the phone in its language;
+  **error** when an ID already logged comes with a different body (a bug); **signed out** for a revoked token, the item
+  staying queued. An ID already logged with the same body is acknowledged again, so resending is always safe.
+- Triggers: page load, a new action, `online`, the page becoming visible, every 5-10 s while visible and something is
+  unsent, and a **Send now** button. Nothing is sent when the outbox is empty: no polling.
+
+### Screens
+
+French by default, English available. On screen, "participant" stands for the team's number.
+
+- Tabs **Terminé (n en attente)**, **Comptage**, **Ma liste**. The header shows the clock, the judge's name and
+  "N non envoyés · Envoyer" or "Tout est envoyé ✓".
+- **TERMINÉ** records a tap and stays one tap: it never opens the number pad. Waiting taps are listed with their times.
+- The **number pad** shows the team's names and round as the number is typed. An unknown number warns ("not in the
+  list, check the badge") but can be confirmed. It has its own "+ TERMINÉ" and the time adjustment. After confirming
+  it shows the elapsed time (or the time of day if the round's start is unknown) and moves to the oldest waiting tap.
+- **The keypad never moves**: the name line above it has a fixed height ("?" for an unknown number) and every warning
+  sits below it. While a warning shows, the confirm key reads **Valider quand même**.
+- **Corriger** on an own finish reopens the pad with its number and time. Saving queues a cancel and a new finish with
+  the same judge tap time, together. **‹ Retour** changes nothing.
+- **Supprimer** on an own finish is for a team that was not done: the finish is cancelled and no tap comes back.
+- Deleting a waiting tap and Supprimer take a second tap on the same button within 3 s, never a dialog.
+- **Comptage**: type the number, see the names, enter pieces with a placed/remaining toggle. A recount replaces the
+  count on the phone (the laptop flags `counted`). Counts have no Corriger or Supprimer.
+- **Ma liste**: every own item with its status. A flag runs full width under its item, with Corriger / Supprimer below.
+- **Issues footer** above the tabs, only while there is an issue, one line each: the clock gap, the laptop
+  unreachable. The keys shrink so the confirm key stays above it.
+- Everything fits a 360 px wide phone in French.
+
+The page's logic is a pure reducer, `(state, action) => state`, over the waiting taps, the outbox, the screen and the
+draft; rendering and storage sit around it.
+
+### Service worker
+
+- Registered only through the tunnel (HTTPS); its scope is the judge page's path, so laptop pages are never cached.
+- Network first; the cache answers when the network fails.
+- It caches and trusts only responses carrying the header the app sets on every response, and treats any
+  `ngrok-error-code` header as not from the app. ngrok's warning page comes with HTTP 200 and its error page with
+  404, and both must never be cached. Responses are told apart by headers, never by body text.
+- The API is never cached. Every fetch from the page and the worker sends `ngrok-skip-browser-warning`.
+
+## Listeners and access
+
+Three listeners, each with its own router:
+
+| Listener | Serves |
+| --- | --- |
+| `127.0.0.1` | Everything: admin, setup, badges, big screen, judge page |
+| Local network (`http://<laptop IP>:<port>`) | Judge page and its API; big screen (open, read-only, 2 s refresh) |
+| Tunnel | Judge page and its API; big screen behind the screen key (10 s refresh) |
+
+The phone-facing routers have no admin routes at all. Each router sets the big screen's refresh interval for its
+listener.
+
+Judge sign-in:
+- The judge types their own name and the contest's **judge PIN**. There is no list of judges and no PIN per judge.
+- The PIN is 6 random digits per contest, shown on the admin page. **New PIN** replaces it for new sign-ins and signs
+  no one out.
+- The judges' QR codes (tunnel and local network) carry the PIN in the URL fragment (`/judge/#pin=…`), so the judge
+  types only their name. The page removes the fragment once signed in. These QR codes appear only on the admin page,
+  never on the big screen.
+- Each sign-in gets a random token and an ID, recorded as an event. Messages carry the token; the laptop records the
+  sign-in ID as the judge, so two judges with the same name stay apart.
+- A token is valid for the whole contest, with no expiry. The organizer can sign out one judge: that phone's messages
+  get "signed out", stay in its outbox, and resend after the judge signs in again.
+- Each failed sign-in is answered after 1 s, one at a time. There is no lockout.
+- Open without a token: the judge page's files and the sign-in endpoint. The contest data and sending need the token.
+- The tunnel and the local network are separate origins: a judge who switches routes signs in again.
+
+Big screen on another device:
+- The **screen key** is random per contest and separate from the judge PIN (`/screen/?key=…`). A missing or wrong key
+  is refused.
+- The admin page's "Big screen on another device" shows the local address and the keyed tunnel link, as text and QR
+  codes. Through the tunnel, the device clicks through ngrok's warning page once; this route is the last resort.
+
+## Tunnel
+
+- **Main route**: ngrok's free plan through `ngrok-go`, inside the app, on the account's fixed dev domain (named in the
+  config). The fixed domain keeps one origin, and with it the judges' outboxes and sign-ins.
+- **Backup route**: the local network, always on, with no mode to choose. Judges and the laptop join the venue's
+  Wi-Fi, or the organizer's own router (which needs no internet). Plain HTTP means no service worker: the outbox,
+  resending and the own list work while the page stays open, but the page cannot reload while the laptop is
+  unreachable.
+- The tunnel sits behind a small interface (state **up** / **reconnecting** / **off** with a reason, and a listener),
+  with the ngrok implementation and a fake for tests. Another tunnel (Tailscale Funnel) could replace ngrok behind it.
+- The tunnel state on the admin page follows the endpoint, not only the agent's connection: for example "endpoint is
+  already online" when a second copy of the app runs. The judges' tunnel QR code shows only while the tunnel is up.
+  A **Local network** button shows the local QR code, one per local address.
+- `ngrok-go` reconnects on its own, and a restart gets the fixed domain back in under a second: restarting the app is
+  the escape hatch, with no restart button.
+- **Setup page**: links to ngrok's sign-up, authtoken and domain pages with a line of guidance each; fields for the
+  authtoken and the fixed address. **Save and test** writes the config, starts the tunnel with its own timeout and
+  shows up or the agent's error (a wrong authtoken makes the agent retry forever). **Test local network** shows the
+  local address to open on a phone. The page tells the organizer to allow the app on private networks when the Windows
+  firewall asks.
+- **Config**: `config.json` next to the executable, beside the data folder: authtoken, fixed address, local port
+  (8080 by default, fixed so the local QR code stays the same). No environment variables.
+- Without config, or if the tunnel fails, the app still runs on the laptop; the admin page says why and links to the
+  setup page.
+- Limits that matter on the free plan: 1 GB out a month and 100 connections a minute. Phones never poll.
+
+Switching to the local network mid-contest (on the judge card):
+1. Each judge checks the "N not sent" counter on the tunnel page.
+2. If it is not zero, the judge reads those finishes from their own list and the organizer adds them by hand.
+3. The judge scans the local network QR code.
+
+Anything still queued on the tunnel page sends itself if the tunnel returns while that page is open; each ID is
+logged once.
+
+## Front-end stack
+
+- **Go**, standard `net/http`, `html/template`. `go build` is the whole build: no npm, React, bundler, htmx or
+  TypeScript.
+- **Laptop pages** (admin, setup, badges, big screen): server-built HTML, plain forms (post, then redirect); badges are
+  a print stylesheet.
+- **Live views** (big screen, the organizer's feed, flags and judges): one shared ~20-line script fetches an HTML
+  fragment every 2 s (10 s for the keyed big screen through the tunnel) and swaps it in. The big screen's clock ticks
+  in the browser from the round's start and the laptop's time, so it never jumps on refresh.
+- **Judge page**: plain JavaScript modules, a few `render()` functions over the reducer and the IndexedDB outbox, and
+  a hand-written service worker. Fallback if rendering by hand gets messy: Preact + htm copied in as one ES module.
+- The JSON API exists only for the judge page: sign-in, the batch endpoint, the contest data.
+- **QR codes**: SVG made on the server by a Go QR library.
+- One hand-written CSS file: large touch targets and numbers for the judge page, print rules for badges.
+- Everything is embedded with `go:embed`; a `-dev` flag serves templates and static files from disk.
+- **Languages**: every page in English and French, through translation keys with named placeholders; the judge page
+  defaults to French.
+
+Go packages:
+
+| Package | Role |
+| --- | --- |
+| `eventlog` | The only code touching files: appends and syncs events, reads the log back |
+| `contest` | Pure rebuild: events → state, rankings, flags |
+| `server` | One router per listener |
+| `tunnel` | The tunnel interface, ngrok and a fake |
+| `web` | Templates, CSS, the shared refresh script, the judge page's JavaScript and service worker, translations |
+
+## Tests and rehearsal
+
+Automated tests are each build task's **Done when**. Tests write to a temporary folder, a test that logs an error
+fails, and no automated test uses ngrok.
+
+- **Rebuild tests** (plain Go, on `contest`): shuffled orders of the same judge messages give the same ranking; each
+  flag with its provisional rule; every decision and "latest wins"; ranking ties; CSV export. Most cases live here.
+- **HTTP tests** (`httptest` on each router): the batch endpoint (same body re-acknowledged, different body a
+  conflict, revoked token "signed out"); sign-in (1 s answer to a failure, New PIN); admin routes answer 404 on the
+  phone-facing routers; the tunnel big screen refuses a missing or wrong key; the fake tunnel drives the admin page's
+  tunnel state and QR code.
+- **Simulated judges** (a Go test): 5-10 judges as HTTP clients with lost replies, resends, duplicates, cancels, counts
+  and a server restart in the middle. Every acknowledged item is logged exactly once, and the ranking and flags are
+  the ones the inputs imply.
+- **chromedp** against the real server, for what needs a browser: joining from the QR URL; tap, number, confirm;
+  offline (emulated) with an offline reload; a laptop restart with items queued; a revoked judge's resend; Corriger
+  and Supprimer; the Count screen; flags worded on Ma liste; live fragments and the clock. A **fake ngrok proxy** in
+  front of the server serves the warning page and the error page, which must never be cached.
+
+Before the contest:
+1. **Solo check**: the organizer alone with one Android phone, at home. Setup from scratch, joining through the
+   tunnel, airplane mode and the app stopped, switching to the local network, the big screen on both routes, every
+   flag triggered and resolved, and a long unattended tunnel run at least a contest's length.
+2. **Rehearsal**: 30 minutes with a helper on an iPhone. A dry run of the training, then on the iPhone the warning
+   page, an offline reload, the app stopped, two phones on one number and one team counted twice, and the switch to
+   the local network. Outputs the judge card and the training script.
+3. **Training** at the venue on the day, 15 minutes, in the Practice round, through the tunnel: it doubles as the
+   go/no-go for the tunnel.
+
+The **judge card** (half a page, French and English) covers the training situations, "stay in this browser tab; if
+closed, reopen the link or scan the QR code again", what "N not sent" means, and the three-step switch to the local
+network.
+
+On the day: keep the laptop on mains power with sleep turned off, keep a paper list, export CSV regularly and copy the
+data folder to a USB stick during breaks.
+
+## Not in v1
+
+- Builds for other platforms than the organizer's Windows laptop.
+- QR scanning of badges: judges type the number.
+- Online registration and payment.
+- A Home Screen icon for the judge page.
+- Withdrawal or disqualification statuses.
+- Zones or rounds assigned to judges: any judge records any team.
+
+## Open with the organizer
+
+None blocks the design: the time limits and piece totals per round, whether rounds overlap, what counts as a placed
+piece.

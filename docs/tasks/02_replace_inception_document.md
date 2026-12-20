@@ -1,4 +1,4 @@
-Status: todo; depends on: 01_first_functional_version
+Status: done; depends on: none; docs/design.md states the current design by area, docs/inception.md deleted
 Labels:
 
 # 02: Replace the inception document
@@ -17,10 +17,14 @@ earlier choices.
 Written once the map is done, from its tickets' outcomes, before the map is deleted.
 
 ## State
-Not started.
+Done.
 
 ## Open questions
 -
 
 ## Outcome
-(filled when done)
+`docs/design.md` states the design as decided by the map's tickets, organized by area: goal and users, contest
+model, timing, event log and flags, judge page and offline, listeners and access, tunnel, front-end stack, tests and
+rehearsal. It has no history. `docs/inception.md` is deleted. The map's Notes and the v1 build spec link to the
+design document. Closed before the map ended, at the user's request: the design comes from the map's resolved
+tickets.
