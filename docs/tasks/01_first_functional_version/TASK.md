@@ -58,6 +58,9 @@ tasks in `docs/tasks/` that are ready for an agent to pick up.
 - [Tunnel and offline prototype](13_tunnel_and_offline_prototype.md): the design holds on Android (fixed domain,
   offline reload, laptop stopped, outbox resent); the service worker trusts only responses with the app's header since
   ngrok's warning page is a 200; ngrok counts connections, not requests; iPhone Safari deferred to the rehearsal
+- [Judge page flow prototype](14_judge_page_flow_prototype.md): the flow holds; Fix (cancel plus new finish, same tap
+  time) and Cancel split; no pad after a tap, next waiting tap after confirming; judge page in French ("participant",
+  TERMINÉ, Corriger / Supprimer); the keypad never moves, warnings below it, issues in a footer; flags sent as codes
 
 ## Not yet specified
 

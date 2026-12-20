@@ -110,3 +110,7 @@ Decided along the way:
 - 2026-12-20: From [Tunnel and offline prototype](13_tunnel_and_offline_prototype.md): iPhone Safari was not
   checked; the rehearsal with the iPhone runs the warning page, offline reload, laptop stopped and outbox resend checks
   on it (with the phone locked once during an outage).
+- 2026-12-20: From [Judge page flow prototype](14_judge_page_flow_prototype.md): training situation 4 (typo) uses
+  **Corriger** on the finish, not cancel; a team found not done is **Supprimer**. The judge card's first draft (French
+  and English) is in the prototype on branch `prototype/judge-page-flow`; the rehearsal revises it. chromedp case 6
+  becomes: Fix changes the number and keeps the judge tap time; Cancel leaves no waiting tap.

@@ -59,3 +59,6 @@ organizer's paper list. Judges keep no paper list.
 ## Comments
 - 2026-12-19: From [Tunnel choice](08_tunnel_choice.md): the local network route has no secure context, so IDs are made from `crypto.getRandomValues()` instead of `crypto.randomUUID()`.
 - 2026-12-20: From [Test and rehearsal plan](11_test_and_rehearsal_plan.md): a waiting tap can be deleted on the phone (never sent); no Home Screen icon in v1, judges stay in their browser tab and reopen the link or QR code if it is closed, so the Safari tab vs Home Screen icon storage loss no longer applies.
+- 2026-12-20: From [Judge page flow prototype](14_judge_page_flow_prototype.md): fixing a finish is no longer "cancel,
+  the tap goes back to the waiting list". **Fix** opens the pad on the finish and queues a cancel plus a new finish
+  with the same judge tap time, together; **Cancel** brings no tap back. Flags are sent as codes, worded on the phone.
