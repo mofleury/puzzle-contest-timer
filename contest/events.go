@@ -23,6 +23,7 @@ type Payload interface {
 // payloadKinds lists every kind of event that can be read back from the log.
 var payloadKinds = indexByKind(
 	ContestCreated{},
+	ScreenKeyCreated{},
 	RoundAdded{},
 	TeamAdded{},
 	RoundStarted{},

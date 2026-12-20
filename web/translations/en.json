@@ -59,5 +59,18 @@
   "error.csv_missing_names": "Line {line}: the names are empty. Nothing was added.",
   "error.csv_bad_number": "Line {line}: the number must be a whole number above 0. Nothing was added.",
   "error.csv_unknown_round": "Line {line}: unknown round \"{round}\". Nothing was added.",
-  "error.csv_duplicate_number": "Line {line}: number {number} is already used. Nothing was added."
+  "error.csv_duplicate_number": "Line {line}: number {number} is already used. Nothing was added.",
+  "admin.screen_link": "Open the big screen",
+  "admin.screen_other_device": "Big screen on another device",
+  "admin.screen_other_device_help": "On the device showing the big screen, open one of these addresses or scan its code.",
+  "admin.screen_local": "On the local network (the device shares the laptop's Wi-Fi)",
+  "admin.screen_no_network": "The laptop is on no network. Connect it to a Wi-Fi, then reload this page.",
+  "admin.screen_tunnel": "Through the tunnel (last resort)",
+  "admin.screen_tunnel_help": "Keep this link private: it opens the big screen from anywhere. The device shows the tunnel's warning page once; continue past it.",
+  "screen.title": "Big screen",
+  "screen.limit_reached": "Time limit reached ({limit})",
+  "screen.pieces": "{pieces} pieces",
+  "screen.no_finish": "No finish yet.",
+  "screen.no_round": "The ranking appears here when a round starts.",
+  "screen.denied": "This big screen link is not valid. Ask the organizer for the link on the admin page."
 }

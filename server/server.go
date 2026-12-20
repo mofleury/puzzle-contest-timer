@@ -20,14 +20,17 @@ type Deps struct {
 	Store *contest.Store
 	Web   *web.Web
 	Log   *slog.Logger
+	// TunnelURL gives the tunnel's public address, or "" while none is known.
+	TunnelURL func() string
 }
 
 type handlers struct {
 	Deps
+	screen screenAccess
 }
 
 func NewLocalhostRouter(deps Deps) http.Handler {
-	h := handlers{deps}
+	h := handlers{Deps: deps, screen: openScreen}
 	mux := http.NewServeMux()
 	h.addShared(mux)
 	mux.HandleFunc("GET /{$}", h.adminPage)
@@ -42,14 +45,14 @@ func NewLocalhostRouter(deps Deps) http.Handler {
 }
 
 func NewLocalNetworkRouter(deps Deps) http.Handler {
-	h := handlers{deps}
+	h := handlers{Deps: deps, screen: openScreen}
 	mux := http.NewServeMux()
 	h.addShared(mux)
 	return mux
 }
 
 func NewTunnelRouter(deps Deps) http.Handler {
-	h := handlers{deps}
+	h := handlers{Deps: deps, screen: keyedScreen}
 	mux := http.NewServeMux()
 	h.addShared(mux)
 	return mux
@@ -57,6 +60,8 @@ func NewTunnelRouter(deps Deps) http.Handler {
 
 func (h handlers) addShared(mux *http.ServeMux) {
 	mux.Handle("GET /static/", http.StripPrefix("/static/", h.Web.Static()))
+	mux.HandleFunc("GET /screen/{$}", h.screenPage)
+	mux.HandleFunc("GET /screen/ranking", h.screenRankingPart)
 }
 
 // LocalPort serves the localhost and local network routers on one socket, by the address the connection came in
@@ -98,12 +103,25 @@ func ServeTunnel(ctx context.Context, t tunnel.Tunnel, handler http.Handler, log
 }
 
 func (h handlers) render(w http.ResponseWriter, lang, page string, data any) {
+	h.renderStatus(w, http.StatusOK, lang, page, data)
+}
+
+func (h handlers) renderStatus(w http.ResponseWriter, status int, lang, page string, data any) {
+	h.write(w, status, page, func(body *bytes.Buffer) error { return h.Web.Render(body, lang, page, data) })
+}
+
+func (h handlers) renderPart(w http.ResponseWriter, lang, page, part string, data any) {
+	h.write(w, http.StatusOK, page, func(body *bytes.Buffer) error { return h.Web.RenderPart(body, lang, page, part, data) })
+}
+
+func (h handlers) write(w http.ResponseWriter, status int, page string, render func(*bytes.Buffer) error) {
 	var body bytes.Buffer
-	if err := h.Web.Render(&body, lang, page, data); err != nil {
+	if err := render(&body); err != nil {
 		h.Log.Error("cannot render page", "page", page, "err", err)
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
 	body.WriteTo(w)
 }

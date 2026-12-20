@@ -59,6 +59,7 @@ type adminView struct {
 	Contest    contest.Contest
 	HasContest bool
 	Rounds     []roundView
+	Screen     screenLinks
 	Error      string
 }
 
@@ -106,6 +107,15 @@ func (h handlers) adminPage(w http.ResponseWriter, r *http.Request) {
 	lang := pickLang(w, r, "en")
 	state := h.Store.State()
 	view := adminView{Contest: state.Contest, HasContest: state.Contest.Name != ""}
+	if view.HasContest {
+		links, err := h.screenLinks(r, state.ScreenKey)
+		if err != nil {
+			h.Log.Error("cannot make the big screen links", "err", err)
+			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			return
+		}
+		view.Screen = links
+	}
 	for _, round := range state.Rounds {
 		view.Rounds = append(view.Rounds, newRoundView(round, state.Teams))
 	}
@@ -161,7 +171,7 @@ func (h handlers) doCreateContest(r *http.Request) error {
 	if _, err := time.Parse(time.DateOnly, date); err != nil {
 		return refuse("contest_date")
 	}
-	_, err := h.Store.Record(contest.ContestCreated{Name: name, Date: date})
+	_, err := h.Store.RecordAll(contest.ContestCreated{Name: name, Date: date}, contest.ScreenKeyCreated{Key: newScreenKey()})
 	return err
 }
 

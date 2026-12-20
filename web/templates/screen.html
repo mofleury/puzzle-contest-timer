@@ -1,0 +1,45 @@
+{{define "title"}}{{t "screen.title"}}{{end}}
+
+{{define "scripts"}}
+<script type="module" src="/static/refresh.js"></script>
+<script type="module" src="/static/screen.js"></script>
+{{end}}
+
+{{define "body_class"}}screen{{end}}
+
+{{define "content"}}
+<main id="screen-ranking" data-refresh-url="{{.RefreshURL}}" data-refresh-seconds="{{.RefreshSeconds}}">
+{{template "ranking" .Ranking}}
+</main>
+{{end}}
+
+{{define "ranking"}}
+<div class="screen-rounds" data-laptop-now-ms="{{.LaptopNowMS}}">
+  {{range .Rounds}}
+  <section class="screen-round">
+    <header>
+      <h2 class="screen-round-name" title="{{.Name}}">{{.Name}}</h2>
+      <p class="clock" data-start-ms="{{.StartMS}}" data-limit-ms="{{.LimitMS}}" data-limit-text="{{t "screen.limit_reached" "limit" .Limit}}">{{if .LimitReached}}{{t "screen.limit_reached" "limit" .Limit}}{{else}}{{.Clock}}{{end}}</p>
+    </header>
+    {{if .Rows}}
+    <table class="screen-table">
+      <tbody>
+        {{range .Rows}}
+        <tr>
+          <td class="screen-rank">{{.Rank}}</td>
+          <td class="screen-number">{{.Number}}</td>
+          <td class="screen-names" title="{{.Names}}">{{.Names}}</td>
+          <td class="screen-result">{{if .Finished}}{{.Time}}{{else}}{{t "screen.pieces" "pieces" .PiecesPlaced}}{{end}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    {{else}}
+    <p class="screen-empty">{{t "screen.no_finish"}}</p>
+    {{end}}
+  </section>
+  {{else}}
+  <p class="screen-empty">{{t "screen.no_round"}}</p>
+  {{end}}
+</div>
+{{end}}

@@ -67,7 +67,12 @@ type adminData struct {
 	Contest    contestData
 	HasContest bool
 	Rounds     []struct{}
+	Screen     screenData
 	Error      string
+}
+type screenData struct {
+	Local  []struct{}
+	Tunnel *struct{}
 }
 
 func TestRenderTranslatesThePage(t *testing.T) {
@@ -125,5 +130,19 @@ func TestReloadShowsEditsWithoutARestart(t *testing.T) {
 	}
 	if page := render(t, loadedOnce, "en", adminData{}); !strings.Contains(page, "No contest yet.") {
 		t.Errorf("embedded page changed:\n%s", page)
+	}
+}
+
+func TestRenderPartGivesOneTemplateWithoutTheLayout(t *testing.T) {
+	w := newWeb(t, web.Embedded, false)
+	var out strings.Builder
+	if err := w.RenderPart(&out, "fr", "screen", "ranking", struct {
+		LaptopNowMS int64
+		Rounds      []struct{}
+	}{}); err != nil {
+		t.Fatal(err)
+	}
+	if page := out.String(); strings.Contains(page, "<html") || !strings.Contains(page, "Le classement s&#39;affiche ici") {
+		t.Errorf("fragment:\n%s", page)
 	}
 }

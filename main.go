@@ -55,7 +55,7 @@ func run(dev bool, log *slog.Logger) error {
 		return err
 	}
 
-	deps := server.Deps{Store: store, Web: pages, Log: log}
+	deps := server.Deps{Store: store, Web: pages, Log: log, TunnelURL: func() string { return "" }}
 	listener, err := net.Listen("tcp", ":"+localPort)
 	if err != nil {
 		return err

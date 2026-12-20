@@ -7,42 +7,18 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
-	"github.com/mofleury/puzzle-contest-timer/eventlog"
-	"github.com/mofleury/puzzle-contest-timer/internal/testlog"
+	"github.com/mofleury/puzzle-contest-timer/internal/apptest"
 	"github.com/mofleury/puzzle-contest-timer/server"
 	"github.com/mofleury/puzzle-contest-timer/tunnel"
-	"github.com/mofleury/puzzle-contest-timer/web"
 )
 
-// newDeps gives the routers an empty contest whose log is in a temporary folder.
-func newDeps(t *testing.T) server.Deps {
-	t.Helper()
-	log, lines, err := eventlog.Open(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { log.Close() })
-	store, err := contest.Open(log, lines, time.Now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	w, err := web.New(web.Embedded, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return server.Deps{Store: store, Web: w, Log: testlog.New(t)}
-}
+func newDeps(t *testing.T) server.Deps { return apptest.NewDeps(t) }
 
 func record(t *testing.T, deps server.Deps, payloads ...contest.Payload) {
 	t.Helper()
-	for _, p := range payloads {
-		if _, err := deps.Store.Record(p); err != nil {
-			t.Fatal(err)
-		}
-	}
+	apptest.Record(t, deps, payloads...)
 }
 
 // get sends a GET to the router; headers come as name, value pairs.

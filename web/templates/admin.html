@@ -4,7 +4,8 @@
 <header>
   <h1>{{t "admin.title"}}</h1>
   <nav>
-    {{if .HasContest}}<a href="/badges">{{t "admin.badges_link"}}</a>{{end}}
+    {{if .HasContest}}<a href="/badges">{{t "admin.badges_link"}}</a>
+    <a href="/screen/" target="_blank">{{t "admin.screen_link"}}</a>{{end}}
     {{if eq lang "fr"}}<a href="?lang=en" hreflang="en">{{t "lang.en"}}</a>{{else}}<a href="?lang=fr" hreflang="fr">{{t "lang.fr"}}</a>{{end}}
   </nav>
 </header>
@@ -42,6 +43,22 @@
     </form>
   </details>
   {{end}}
+
+  <details class="screen-links">
+    <summary>{{t "admin.screen_other_device"}}</summary>
+    <p>{{t "admin.screen_other_device_help"}}</p>
+    <h4>{{t "admin.screen_local"}}</h4>
+    {{range .Screen.Local}}
+    <figure class="qr-link">{{.QR}}<figcaption><a href="{{.URL}}">{{.URL}}</a></figcaption></figure>
+    {{else}}
+    <p>{{t "admin.screen_no_network"}}</p>
+    {{end}}
+    {{with .Screen.Tunnel}}
+    <h4>{{t "admin.screen_tunnel"}}</h4>
+    <p>{{t "admin.screen_tunnel_help"}}</p>
+    <figure class="qr-link">{{.QR}}<figcaption><a href="{{.URL}}">{{.URL}}</a></figcaption></figure>
+    {{end}}
+  </details>
 
   {{range .Rounds}}
   <section class="round">

@@ -52,6 +52,12 @@ func (w *Web) assets() (*assets, error) {
 
 // Render executes templates/<page>.html inside templates/layout.html, in the given language.
 func (w *Web) Render(out io.Writer, lang, page string, data any) error {
+	return w.RenderPart(out, lang, page, "layout", data)
+}
+
+// RenderPart executes one template defined in templates/<page>.html, without the layout: a fragment that a live view
+// fetches again and swaps in.
+func (w *Web) RenderPart(out io.Writer, lang, page, part string, data any) error {
 	a, err := w.assets()
 	if err != nil {
 		return err
@@ -68,7 +74,7 @@ func (w *Web) Render(out io.Writer, lang, page string, data any) error {
 		"t":    func(key string, args ...any) (string, error) { return a.translate(lang, key, args...) },
 		"lang": func() string { return lang },
 	})
-	return tmpl.ExecuteTemplate(out, "layout", data)
+	return tmpl.ExecuteTemplate(out, part, data)
 }
 
 // Translate gives a key's text with its named placeholders filled from name, value pairs:

@@ -97,3 +97,96 @@ th {
     font-size: 9rem;
   }
 }
+
+body.screen {
+  max-width: none;
+  padding: 1.5vw;
+  background: #000;
+  color: #fff;
+  font-size: 2.6vw;
+}
+
+.screen-rounds {
+  display: flex;
+  flex-direction: column;
+  gap: 2vw;
+}
+
+.screen-round header {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.screen-round-name {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clock {
+  margin: 0;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.screen-table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.screen-table td {
+  padding: 0.2em 0.4em;
+  font-variant-numeric: tabular-nums;
+}
+
+.screen-rank {
+  width: 2.5em;
+}
+
+.screen-number {
+  width: 3.5em;
+}
+
+.screen-number {
+  font-weight: bold;
+}
+
+.screen-names {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.screen-result {
+  width: 7em;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.screen-empty {
+  overflow-wrap: anywhere;
+}
+
+.qr-link {
+  display: inline-block;
+  margin: 0.5rem 1rem 0.5rem 0;
+}
+
+.qr-link .qr {
+  display: block;
+  width: 12rem;
+  height: 12rem;
+}
+
+.qr-link figcaption {
+  overflow-wrap: anywhere;
+  max-width: 16rem;
+}
+
+.qr-link figcaption a {
+  display: inline;
+  line-height: normal;
+}

@@ -1,0 +1,139 @@
+package server
+
+import (
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/base32"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/mofleury/puzzle-contest-timer/contest"
+)
+
+// screenAccess is how one listener serves the big screen.
+type screenAccess struct {
+	refresh     time.Duration
+	keyRequired bool
+}
+
+var (
+	openScreen  = screenAccess{refresh: 2 * time.Second}
+	keyedScreen = screenAccess{refresh: 10 * time.Second, keyRequired: true}
+)
+
+func newScreenKey() string {
+	key := make([]byte, 16)
+	rand.Read(key)
+	return strings.ToLower(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(key))
+}
+
+type screenView struct {
+	RefreshURL     string
+	RefreshSeconds int
+	Ranking        screenRanking
+}
+
+type screenRanking struct {
+	LaptopNowMS int64
+	Rounds      []screenRound
+}
+
+type screenRound struct {
+	Name         string
+	StartMS      int64
+	LimitMS      int64
+	Clock        string
+	Limit        string
+	LimitReached bool
+	Rows         []screenRow
+}
+
+type screenRow struct {
+	Rank         int
+	Number       int
+	Names        string
+	Finished     bool
+	Time         string
+	PiecesPlaced int
+}
+
+// allowed answers 403 when this listener needs the screen key and the request lacks the right one.
+func (h handlers) allowed(w http.ResponseWriter, r *http.Request, lang string) bool {
+	if !h.screen.keyRequired {
+		return true
+	}
+	key := h.Store.State().ScreenKey
+	given := r.URL.Query().Get("key")
+	if key != "" && subtle.ConstantTimeCompare([]byte(given), []byte(key)) == 1 {
+		return true
+	}
+	h.renderStatus(w, http.StatusForbidden, lang, "screen_denied", nil)
+	return false
+}
+
+func (h handlers) screenPage(w http.ResponseWriter, r *http.Request) {
+	lang := pickLang(w, r, "en")
+	if !h.allowed(w, r, lang) {
+		return
+	}
+	query := url.Values{"lang": {lang}}
+	if h.screen.keyRequired {
+		query.Set("key", r.URL.Query().Get("key"))
+	}
+	h.render(w, lang, "screen", screenView{
+		RefreshURL:     "/screen/ranking?" + query.Encode(),
+		RefreshSeconds: int(h.screen.refresh / time.Second),
+		Ranking:        newScreenRanking(h.Store.State(), time.Now()),
+	})
+}
+
+func (h handlers) screenRankingPart(w http.ResponseWriter, r *http.Request) {
+	lang := pickLang(w, r, "en")
+	if !h.allowed(w, r, lang) {
+		return
+	}
+	h.renderPart(w, lang, "screen", "ranking", newScreenRanking(h.Store.State(), time.Now()))
+}
+
+// newScreenRanking shows the started rounds only, and in each only the teams with a time or a count.
+func newScreenRanking(state contest.State, now time.Time) screenRanking {
+	ranking := screenRanking{LaptopNowMS: now.UnixMilli()}
+	for _, round := range state.Rounds {
+		if !round.Started() {
+			continue
+		}
+		elapsed := max(now.Sub(round.Start()), 0)
+		view := screenRound{
+			Name:         round.Name,
+			StartMS:      round.Start().UnixMilli(),
+			LimitMS:      round.TimeLimit.Milliseconds(),
+			Clock:        clockText(elapsed),
+			Limit:        clockText(round.TimeLimit),
+			LimitReached: elapsed >= round.TimeLimit,
+		}
+		for _, row := range contest.Ranking(state, round.ID) {
+			if row.Rank == 0 {
+				continue
+			}
+			view.Rows = append(view.Rows, screenRow{
+				Rank:         row.Rank,
+				Number:       row.Number,
+				Names:        row.Names,
+				Finished:     row.Finished,
+				Time:         clockText(row.Elapsed),
+				PiecesPlaced: row.PiecesPlaced,
+			})
+		}
+		ranking.Rounds = append(ranking.Rounds, view)
+	}
+	return ranking
+}
+
+// clockText is H:MM:SS, cut to the whole second; web/static/screen.js writes the same form.
+func clockText(d time.Duration) string {
+	seconds := int(d / time.Second)
+	return fmt.Sprintf("%d:%02d:%02d", seconds/3600, seconds/60%60, seconds%60)
+}

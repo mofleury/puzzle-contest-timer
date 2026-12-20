@@ -59,5 +59,18 @@
   "error.csv_missing_names": "Ligne {line} : les noms sont vides. Rien n'a été ajouté.",
   "error.csv_bad_number": "Ligne {line} : le numéro doit être un entier supérieur à 0. Rien n'a été ajouté.",
   "error.csv_unknown_round": "Ligne {line} : manche inconnue « {round} ». Rien n'a été ajouté.",
-  "error.csv_duplicate_number": "Ligne {line} : le numéro {number} est déjà utilisé. Rien n'a été ajouté."
+  "error.csv_duplicate_number": "Ligne {line} : le numéro {number} est déjà utilisé. Rien n'a été ajouté.",
+  "admin.screen_link": "Ouvrir le grand écran",
+  "admin.screen_other_device": "Grand écran sur un autre appareil",
+  "admin.screen_other_device_help": "Sur l'appareil qui affiche le grand écran, ouvrez l'une de ces adresses ou scannez son code.",
+  "admin.screen_local": "Sur le réseau local (l'appareil partage le Wi-Fi de l'ordinateur)",
+  "admin.screen_no_network": "L'ordinateur n'est connecté à aucun réseau. Connectez-le à un Wi-Fi, puis rechargez cette page.",
+  "admin.screen_tunnel": "Par le tunnel (en dernier recours)",
+  "admin.screen_tunnel_help": "Gardez ce lien privé : il ouvre le grand écran de n'importe où. L'appareil affiche une fois la page d'avertissement du tunnel ; continuez au-delà.",
+  "screen.title": "Grand écran",
+  "screen.limit_reached": "Temps limite atteint ({limit})",
+  "screen.pieces": "{pieces} pièces",
+  "screen.no_finish": "Pas encore d'arrivée.",
+  "screen.no_round": "Le classement s'affiche ici quand une manche commence.",
+  "screen.denied": "Ce lien vers le grand écran n'est pas valable. Demandez le lien à l'organisateur, sur la page d'administration."
 }
