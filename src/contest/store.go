@@ -1,6 +1,7 @@
 package contest
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -56,6 +57,10 @@ func (s *Store) ChangeSetup(change func(Setup) (Setup, error)) (State, error) {
 	next, err := change(s.setup.clone())
 	if err != nil {
 		return State{}, err
+	}
+	next.ContestID = s.setup.ContestID
+	if next.ContestID == "" {
+		next.ContestID = rand.Text()
 	}
 	if err := next.check(); err != nil {
 		return State{}, err

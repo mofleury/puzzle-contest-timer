@@ -19,6 +19,7 @@ let contest = saved.contest;
 let lang = langs.includes(saved.lang) ? saved.lang : "fr";
 let texts = makeTexts(allTexts, lang);
 let signedOut = false;
+let otherContestDeleted = 0;
 let armed = null;
 let armedTimer = 0;
 let toastTimer = 0;
@@ -62,6 +63,9 @@ function issues() {
   const lines = [];
   if (Judge.clockOff(state)) lines.push({ text: texts.t("clock_off", { n: Judge.clockGapSeconds(state) }) });
   if (Judge.laptopUnreachable(state)) lines.push({ text: texts.t("laptop_unreachable") });
+  if (otherContestDeleted && !form) {
+    lines.push({ text: texts.tn("other_contest_deleted", otherContestDeleted), act: "dismiss_notice", button: texts.t("dismiss") });
+  }
   if (signedOut && !form) lines.push({ text: texts.t("signed_out"), act: "signin_again", button: texts.t("sign_in_again") });
   return lines;
 }
@@ -145,8 +149,20 @@ function arm(key, act) {
   render();
 }
 
+// Tells the phone which contest the laptop runs. Another one than the phone's outbox and waiting taps are of is
+// deleted, saved before anything is sent. False when that deletion could not be saved: nothing must be sent then.
+async function seeContest(contestId) {
+  if (typeof contestId !== "string" || contestId === "") return true;
+  const deleted = Judge.foreignCount(state, contestId);
+  await dispatch({ type: "contest_seen", contestId });
+  if (state.contestId !== contestId) return false;
+  if (deleted) otherContestDeleted += deleted;
+  return true;
+}
+
 async function keepContest(reply) {
   if (!reply.body?.data) return;
+  if (!await seeContest(reply.body.data.contest_id)) return;
   contest = { data: reply.body.data, dataVersion: reply.body.data_version };
   try {
     await store.saveContest(contest);
@@ -246,7 +262,12 @@ async function submitSignIn(name, pin) {
     render();
     return;
   }
-  const next = { token: reply.body.token, judgeId: reply.body.judge_id, name: reply.body.name };
+  if (!await seeContest(reply.body.contest_id)) {
+    form = { ...form, busy: false, error: "signin_not_saved" };
+    render();
+    return;
+  }
+  const next = { token: reply.body.token, judgeId: reply.body.judge_id, name: reply.body.name, contestId: reply.body.contest_id };
   try {
     await store.saveSignIn(next);
   } catch (err) {
@@ -302,6 +323,7 @@ root.addEventListener("click", event => {
   const view = contestView(contest?.data);
   switch (el.dataset.act) {
     case "lang": switchLang(); break;
+    case "dismiss_notice": otherContestDeleted = 0; render(); break;
     case "signin_again": form = signInForm(true); render(); break;
     case "signin_cancel": form = null; render(); break;
     case "send": send(); break;

@@ -1,4 +1,4 @@
-Status: todo; depends on: 08_organizer_rework/03_setup_storage
+Status: done; depends on: 08_organizer_rework/03_setup_storage; setup.json holds a random contest ID; phones delete another contest's outbox at sign-in with a notice
 Labels:
 
 # 13: Contest ID on phones
@@ -22,10 +22,26 @@ a leftover training finish for 101 would become a finish of the real team 101. O
 (`10_multiple_contests`), so URLs and QR codes do not change.
 
 ## State
-Not started.
+Done; every Done-when item holds.
 
 ## Open questions
 -
 
 ## Outcome
-(filled when done)
+- `contest.Setup.ContestID` (`contest_id` in `setup.json`): `Store.ChangeSetup` makes it at random (`rand.Text()`) at the
+  first save and overwrites any value a change sets with the stored one, so it never changes. A setup saved before this
+  task gets its ID at its next edit; until then its contest data carries an empty ID, which phones ignore. `State.ContestID`
+  shows it.
+- The sign-in reply and the judges' contest data (hence its version) carry `contest_id`. The server does not check it on
+  batches: the phone deletes first.
+- Phone (`src/web/static/judge`): the judge state keeps `contestId` with the outbox and waiting taps (one save, so the
+  deletion and the new ID are atomic); the sign-in record has it too. `seeContest` in `app.js` runs on a sign-in reply and
+  on contest data before anything is sent: another ID deletes the outbox and waiting taps (the `contest_seen` action),
+  and a notice with the count (`judge.other_contest_deleted_*`) stays on the issues line until dismissed. If the deletion
+  cannot be saved, the sign-in fails and nothing is sent. A phone with items but no contest ID yet (kept before this task)
+  adopts the first ID it sees and keeps its items.
+- Tests: `contest/contest_id_test.go` (made once, kept across edits and a restart, differs per contest),
+  `server/contest_id_test.go` (sign-in and contest data), `server/judgepage_contest_id_browser_test.go` (finish unsent on
+  contest A, laptop restarted on contest B's folder, sign-in again: notice shown, B's log empty).
+- `docs/design.md` (What the phone keeps) already described this: unchanged.
+

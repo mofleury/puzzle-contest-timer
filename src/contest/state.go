@@ -7,6 +7,7 @@ import (
 
 // State is the setup plus everything the events say. A State is never modified once built: it is shared between readers.
 type State struct {
+	ContestID string
 	ScreenKey string
 
 	Contest Contest

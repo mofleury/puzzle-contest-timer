@@ -12,6 +12,9 @@ import (
 // Setup is the contest as the organizer prepares and edits it, saved whole on each edit. Teams refer to their round
 // and members by ID, so names change freely.
 type Setup struct {
+	// ContestID is made at random when the setup is first saved and never changes after; phones keep it with what
+	// they hold, so nothing of one contest reaches another.
+	ContestID    string        `json:"contest_id"`
 	Contest      Contest       `json:"contest"`
 	Rounds       []RoundSetup  `json:"rounds"`
 	Participants []Participant `json:"participants"`
@@ -77,6 +80,7 @@ func SameName(a, b string) bool {
 
 func (s Setup) clone() Setup {
 	c := Setup{
+		ContestID:    s.ContestID,
 		Contest:      s.Contest,
 		Rounds:       slices.Clone(s.Rounds),
 		Participants: slices.Clone(s.Participants),
@@ -236,7 +240,7 @@ func checkEdit(before, after Setup, state State) error {
 
 // stateOf is the setup as the state shows it, before any event.
 func stateOf(setup Setup) State {
-	state := State{Contest: setup.Contest}
+	state := State{ContestID: setup.ContestID, Contest: setup.Contest}
 	for _, round := range setup.Rounds {
 		state.Rounds = append(state.Rounds, Round{
 			ID:         round.ID,

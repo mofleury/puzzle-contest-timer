@@ -97,6 +97,7 @@ func decode[T any](t *testing.T, res *httptest.ResponseRecorder, wantStatus int)
 }
 
 type signInReply struct {
+	ContestID  string `json:"contest_id"`
 	Token      string `json:"token"`
 	JudgeID    string `json:"judge_id"`
 	Name       string `json:"name"`
@@ -141,6 +142,7 @@ type flagReply struct {
 }
 
 type contestDataReply struct {
+	ContestID string `json:"contest_id"`
 	Rounds []struct {
 		ID               string  `json:"id"`
 		Name             string  `json:"name"`

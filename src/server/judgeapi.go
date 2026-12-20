@@ -97,6 +97,7 @@ type signInRequest struct {
 }
 
 type signInReply struct {
+	ContestID  string `json:"contest_id"`
 	Token      string `json:"token"`
 	JudgeID    string `json:"judge_id"`
 	Name       string `json:"name"`
@@ -125,7 +126,7 @@ func (h handlers) signIn(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, http.StatusInternalServerError, "server_error")
 		return
 	}
-	h.writeJSON(w, http.StatusOK, signInReply{Token: token, JudgeID: judgeID, Name: name, LaptopTime: laptopTime()})
+	h.writeJSON(w, http.StatusOK, signInReply{ContestID: h.Store.State().ContestID, Token: token, JudgeID: judgeID, Name: name, LaptopTime: laptopTime()})
 }
 
 func (h handlers) refuseSignIn(w http.ResponseWriter, code string) {
@@ -170,12 +171,13 @@ type teamData struct {
 }
 
 type contestData struct {
+	ContestID string      `json:"contest_id"`
 	Rounds []roundData `json:"rounds"`
 	Teams  []teamData  `json:"teams"`
 }
 
 func newContestData(state contest.State) contestData {
-	data := contestData{Rounds: []roundData{}, Teams: []teamData{}}
+	data := contestData{ContestID: state.ContestID, Rounds: []roundData{}, Teams: []teamData{}}
 	for _, round := range state.Rounds {
 		data.Rounds = append(data.Rounds, roundData{
 			ID:               round.ID,
