@@ -72,6 +72,9 @@ Taken by the subagent within the decided approach, accepted by the orchestrator:
 	URL until Live, which links to them, is retired.
 - **Restore from the log** uses the existing handler, which honours a `back` field (local path only), rather than a
 	second route doing the same.
+- Small choices of the subagent, accepted: the number field filters through the URL parameter `only` (`number`
+	marks); the sender filter lists the organizer and every judge of the setup; rows about 55 px high (touch target of
+	the links), one line, never wrapping.
 
 ## 08_organizer_rework/05_in_round_redesign/02_rounds_view
 
