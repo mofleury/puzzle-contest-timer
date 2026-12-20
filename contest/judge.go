@@ -9,22 +9,36 @@ import (
 // Judge messages are only stored by their apply, keyed by ID: the rebuild's order must not matter to them. Everything
 // derived (live finishes, times, ranking) is computed over the whole state afterwards.
 
-// Finish is a judge's finish message, kept with the phone's times.
+// Finish is a judge's finish message, kept with the phone's times. The organizer's corrections are filled in only on
+// the finishes LiveFinishes returns; a corrected number of 0 means none, numbers being positive.
 type Finish struct {
-	FinishID     string
-	Number       int
-	TapTime      time.Time
-	AdjustedTime time.Time
-	ClockGapMS   int
-	Judge        string
+	FinishID        string
+	Number          int
+	TapTime         time.Time
+	AdjustedTime    time.Time
+	ClockGapMS      int
+	Judge           string
+	CorrectedNumber int
+	CorrectedTime   time.Time
 }
 
-// Time is the finish time: the judge's adjusted time if any, else the tap time.
+// Time is the finish time: the organizer's correction if any, else the judge's adjusted time, else the tap time.
 func (f Finish) Time() time.Time {
+	if !f.CorrectedTime.IsZero() {
+		return f.CorrectedTime
+	}
 	if !f.AdjustedTime.IsZero() {
 		return f.AdjustedTime
 	}
 	return f.TapTime
+}
+
+// CurrentNumber is the organizer's corrected number if any, else the number the judge entered.
+func (f Finish) CurrentNumber() int {
+	if f.CorrectedNumber != 0 {
+		return f.CorrectedNumber
+	}
+	return f.Number
 }
 
 // Cancel is a judge's cancellation of a finish; it may be stored before its finish.
@@ -71,7 +85,14 @@ func (p FinishRecorded) apply(state *State, _ time.Time) {
 	if state.Finishes == nil {
 		state.Finishes = map[string]Finish{}
 	}
-	state.Finishes[p.FinishID] = Finish(p)
+	state.Finishes[p.FinishID] = Finish{
+		FinishID:     p.FinishID,
+		Number:       p.Number,
+		TapTime:      p.TapTime,
+		AdjustedTime: p.AdjustedTime,
+		ClockGapMS:   p.ClockGapMS,
+		Judge:        p.Judge,
+	}
 }
 
 type FinishCancelled struct {
@@ -107,16 +128,39 @@ func (p CountRecorded) apply(state *State, _ time.Time) {
 	state.Counts[p.ID] = Count(p)
 }
 
-// LiveFinishes are the finishes not cancelled, by finish time, ties by finish ID.
+// LiveFinishes are the finishes neither cancelled by their judge nor discarded, with the organizer's corrections, by
+// finish time, ties by finish ID. A cancel wins over every decision.
 func LiveFinishes(state State) []Finish {
 	var live []Finish
 	for id, f := range state.Finishes {
-		if _, cancelled := state.Cancels[id]; !cancelled {
-			live = append(live, f)
+		d := state.Decisions[id]
+		if _, cancelled := state.Cancels[id]; cancelled || d.Discarded.Value {
+			continue
 		}
+		if d.Number.Made {
+			f.CorrectedNumber = d.Number.Value
+		}
+		if d.Time.Made {
+			f.CorrectedTime = d.Time.Value
+		}
+		live = append(live, f)
 	}
 	slices.SortFunc(live, func(a, b Finish) int {
 		return cmp.Or(a.Time().Compare(b.Time()), cmp.Compare(a.FinishID, b.FinishID))
+	})
+	return live
+}
+
+// LiveCounts are the counts not discarded, by phone time, ties by ID.
+func LiveCounts(state State) []Count {
+	var live []Count
+	for id, c := range state.Counts {
+		if !state.Decisions[id].Discarded.Value {
+			live = append(live, c)
+		}
+	}
+	slices.SortFunc(live, func(a, b Count) int {
+		return cmp.Or(a.CountedAt.Compare(b.CountedAt), cmp.Compare(a.ID, b.ID))
 	})
 	return live
 }

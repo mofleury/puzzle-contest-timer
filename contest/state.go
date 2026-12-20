@@ -14,6 +14,8 @@ type State struct {
 	Finishes map[string]Finish
 	Cancels  map[string]Cancel
 	Counts   map[string]Count
+
+	Decisions map[string]ItemDecisions
 }
 
 type Contest struct {
