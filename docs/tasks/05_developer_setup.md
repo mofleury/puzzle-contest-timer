@@ -1,4 +1,4 @@
-Status: todo; depends on: 04_move_sources_to_src
+Status: done; depends on: 04_move_sources_to_src; docs/developer_setup.md, plus build.sh and test.sh that need no Go on the PATH
 Labels:
 
 # 05: Developer setup document
@@ -22,10 +22,19 @@ Start from what was done on 2026-12-20 (see `docs/tasks/03_v1_build/DECISIONS_FO
 plain way (package manager, sudo) when available, the no-root way as a fallback.
 
 ## State
-Not started.
+Done.
 
 ## Open questions
 -
 
 ## Outcome
-(filled when done)
+- `docs/developer_setup.md`, linked from `CLAUDE.md`: Go (no-root `~/.local/go` or `/usr/local/go`), headless Chrome
+  (installed Chrome, or `chrome-headless-shell` with the libraries from apt, or extracted from their .deb packages with a
+  launcher), `CHROME_PATH`, building, running (`data/` and `config.json` next to the executable, `go build` not
+  `go run`, `-dev` from `src/`), what the tests need and never touch, cross-compiling, macOS notes.
+- `build.sh` (all four executables into `dist/`, replacing only the executables so an app run from there keeps its
+  data) and `test.sh` (vet, then `go test`, arguments passed through, `./...` when no package is given) at the root;
+  both find Go on the `PATH` or in `~/.local/go`, `test.sh` defaults `CHROME_PATH` to `~/.local/chrome/chrome`.
+  `/dist/` is ignored by git.
+- Checked against this machine's setup (Ubuntu 26.04 WSL, where the sound library is `libasound2t64`); closed without
+  a run on a clean WSL, at the user's call.
