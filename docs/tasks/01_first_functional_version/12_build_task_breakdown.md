@@ -17,7 +17,7 @@ Decided with the user on 2026-12-20. The spec and the tickets themselves are wri
 Where the decisions go:
 - One design document, `docs/design.md`, replaces `docs/inception.md`. It states the current design organized by area
   (contest model, timing, event log and flags, judge page and offline, listeners and access, tunnel, front-end stack,
-  tests), with no history. This also covers [Replace the inception document](../02_replace_inception_document.md).
+  tests), with no history. This also covers Replace the inception document.
   Build tasks link to its sections rather than restate them, so the map can be deleted once handed off.
 
 Where the build tasks go:

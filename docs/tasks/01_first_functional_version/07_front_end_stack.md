@@ -39,4 +39,4 @@ For [Access control](09_access_control.md): only the judge page and its API need
 the laptop pages should not be.
 
 No ADR: the inception document is replaced by a clean current-state document once this map is done
-([Replace the inception document](../02_replace_inception_document.md)).
+(Replace the inception document).
