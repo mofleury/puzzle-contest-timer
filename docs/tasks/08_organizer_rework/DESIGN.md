@@ -61,7 +61,7 @@ The contest-day views are split by the organizer's jobs, not by kind of data:
   started from a to-do line or a team. Rounds can run in parallel, so two running rounds must be workable at once.
 - **Judges and devices**: the judge PIN and the judges' QR codes, the judges with their clock gap and sign-out, the
   tunnel and the local network, the big screen's links. A status in the shared header (tunnel off, a judge's clock
-  off, a judge silent) leads there.
+  off) leads there.
 - **Log**: the activity feed joins the full log, newest first, for investigating a result that looks wrong or an
   operation a judge was unsure of. History is reached from a team's number, not from links on every row.
 - **Setup**: the setup pages of `08_organizer_rework/04_setup_tooling`.
@@ -85,8 +85,12 @@ The rounds view is a row of round cards above a single to-do list for all rounds
   is reached its teams with neither a finish nor a count. Each line is tagged with its round ("Sans manche" for an
   unknown number), filtered by round or not, and decided in place: a line opens its own decision panel, with its own
   note; an action on the other item of a flag (the earlier finish of a duplicate) sits apart from the actions on the
-  line's item; a team with no result gets add a count or add a finish, the time preset to now. Every decision shows a
-  confirmation with Undo.
+  line's item; a team with no result gets add a count or add a finish, the time preset to now.
+- **Order**: the unknown numbers first, then round by round in the rounds' order, each round's flags oldest first,
+  then its line of teams with no result. A new line lands at the end of its round's flags, so the lines above it
+  never move.
+- **A decided line stays in place**, greyed, saying what was decided with Undo on the line itself ("Acceptée ·
+  Annuler"), and leaves at the next refresh. The same for a team of the unfolded line given a count or a finish.
 - **Teams with no result make one line per round**, which unfolds to the teams ("Solo : 23 équipes encore à
   décompter"), each with its add a count or add a finish; the line shrinks as counts arrive and leaves once none is
   missing.
@@ -102,6 +106,11 @@ progress counts on the cards were considered and not wanted: the to-do already h
 decision. The teams with no result are grouped because a big round reaches its time limit with dozens of them at
 once: expected work, since the judges are counting them right then, which as separate lines would bury the flags
 (the organizer, 2026-12-20; flags always first, or holding those lines back for a few minutes, were the other options).
+
+The order and the decided lines keep the list still under the organizer's finger (the organizer, 2026-12-20). Newest
+first would push down the line about to be tapped with every message from a judge; by kind would scatter a round's
+work. A line removed at once, as in the prototype, closes the list up right after a decision, when a second tap is
+most likely to hit the wrong line, and an Undo in a passing message can fade before it is read.
 
 ## The setup is a page per thing
 
@@ -138,8 +147,13 @@ table (name, route, last message, clock gap, items, sign-out) and the judge PIN.
   preferred route. A route that is not up is shown, disabled.
 - **A colour per network**: internet codes and their buttons in dark blue, local network ones in dark green, dark
   enough to scan, so the organizer tells them apart at a glance.
-- The tunnel's setup opens in a dialog from its tile. A judge silent for a while during a running round, or with a
-  clock gap, shows in the header's status, which leads to their row.
+- The tunnel's setup opens in a dialog from its tile. A judge with a clock gap shows in the header's status, which
+  leads to their row.
+- **No "silent judge" status**: the judges table shows each judge's last message as a time ago, for the organizer to
+  check. Phones send only when they have a finish or a count to send and never poll (`docs/design.md`), so a judge
+  can rightly go quiet for the whole start of a round: a threshold (the prototype's 10 min) would alarm in every
+  round and teach the organizer to ignore the header (the organizer, 2026-12-20; a keep-alive from the phones was set
+  aside: it changes the judge page and spends the tunnel's traffic).
 
 Why: the organizer (2026-12-20), on the prototype (branch `prototype/organizer-views`, three variants: steps of the
 day, dashboard, judges and devices side by side) picked the dashboard, and asked for the single code, the same order

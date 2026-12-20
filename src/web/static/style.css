@@ -277,6 +277,8 @@ nav a[aria-current="page"] {
 .log-table pre {
   max-width: 30rem;
   overflow-x: auto;
+}
+
 .ok {
   background: #e6f4ea;
   border: 1px solid #137333;
