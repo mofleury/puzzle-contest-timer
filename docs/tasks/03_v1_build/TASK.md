@@ -1,12 +1,12 @@
-Status: active; depends on: none
+Status: done; depends on: none; v1 built, tested and solo-checked on Android; the Rehearsal moved out to 07_rehearsal
 Labels: ready-for-agent
 
 # 03: V1 build
 
 **Goal:** a rehearsal-ready v1. Judges' phones reach the organizer's laptop through the tunnel, or the local network
 as the backup. They record finishes and counts and keep working through network cuts. The big screen shows each
-round's live ranking, the organizer resolves flags and results export as CSV. Done when the Solo check and the
-Rehearsal pass.
+round's live ranking, the organizer resolves flags and results export as CSV. Done when the Solo check passes (the
+Rehearsal moved out, see **Pivots**).
 
 Spec written from the resolved tickets of the map [First functional version](../01_first_functional_version/TASK.md).
 Terms are in [GLOSSARY.md](../../../GLOSSARY.md). The design by area is in [design.md](../../design.md);
@@ -538,11 +538,16 @@ Each fails into a new task.
   cited by commit.
 
 ## Pivots
+- 2026-12-20: the Rehearsal (was subtask 13) moved out to `07_rehearsal`, run once the organizer is satisfied with
+  the app after adjusting storage, participant management and the organizer's UX.
 
 ## State
 Tasks 01-11 built by subagents, reviewed and merged on `master` (2026-12-20). `go test ./...` needs headless Chrome
 (`CHROME_PATH`); see [DECISIONS_FOR_REVIEW.md](DECISIONS_FOR_REVIEW.md) for every decision taken while the user was
-away. Solo check (12) passed (2026-12-20). Next: the Rehearsal (13), for the user.
+away. Solo check (12) passed (2026-12-20).
 
 ## Outcome
-(filled when done)
+The v1 app in `src/` (packages `eventlog`, `contest`, `server`, `tunnel`, `web`, `config`), built by subtasks 01-11
+with their automated tests, passed the Solo check on Android through the tunnel and the local network. Decisions taken
+during the build are in [DECISIONS_FOR_REVIEW.md](DECISIONS_FOR_REVIEW.md). A phone that opened the tunnel prototype
+keeps the prototype's service worker on that domain and must have its site data cleared first.

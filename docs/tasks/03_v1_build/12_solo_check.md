@@ -41,4 +41,4 @@ One failure, not a bug in the app: at first the tunnel route showed the old prot
 worker, scoped to `/` on the same ngrok domain, was still installed on the phone. It replaced every response without
 the `X-Proto-App` header with its cached page, and it never updated, because the app serves no `/sw.js` at the root.
 Clearing the domain's site data (Chrome: Site settings → All sites → the domain → Delete & reset) fixed it. Only
-phones that opened the prototype are affected; Rehearsal (13) checks the iPhone for it first.
+phones that opened the prototype are affected; the Rehearsal (`07_rehearsal`) checks the iPhone for it first.

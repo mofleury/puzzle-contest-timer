@@ -1,7 +1,7 @@
-Status: todo; depends on: 03_v1_build/12_solo_check
+Status: todo; depends on: 03_v1_build
 Labels: ready-for-human
 
-# 13: Rehearsal
+# 07: Rehearsal
 
 **Goal:** 30 minutes with Emi on an iPhone (maybe one more helper): what one Android phone cannot show, plus a dry run of the judge training.
 
@@ -30,7 +30,7 @@ Labels: ready-for-human
 - The "arrived late" threshold (30 s) checked against what the rehearsal shows.
 
 ## Approach
-Human task. Design: [Tests and rehearsal](../../design.md#tests-and-rehearsal).
+Human task. Design: [Tests and rehearsal](../design.md#tests-and-rehearsal).
 
 The judge card's first draft (French and English) is in the judge page flow prototype: branch
 `prototype/judge-page-flow`, commit `81834d6`, the simulator's "Judge card" section. The card covers the training
@@ -38,9 +38,10 @@ situations, "stay in this browser tab; if closed, reopen the link or scan the QR
 means, and the three-step switch to the local network.
 
 ## State
-Not started. Before starting: if the iPhone ever opened the tunnel prototype, delete the ngrok domain's website data
+Not started. Waits until the organizer is satisfied with the app: the adjustments to storage, participant
+management and the organizer's UX go in its `depends on` once they are tasks. Before starting: if the iPhone ever opened the tunnel prototype, delete the ngrok domain's website data
 (Settings → Safari → Advanced → Website Data). The prototype's service worker otherwise shows the old prototype page in
-place of the judge page (found in the Solo check, 12).
+place of the judge page (found in the Solo check, `03_v1_build/12_solo_check`).
 
 ## Open questions
 -
