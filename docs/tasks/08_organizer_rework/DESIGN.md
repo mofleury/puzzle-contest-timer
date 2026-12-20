@@ -87,6 +87,9 @@ The rounds view is a row of round cards above a single to-do list for all rounds
   note; an action on the other item of a flag (the earlier finish of a duplicate) sits apart from the actions on the
   line's item; a team with no result gets add a count or add a finish, the time preset to now. Every decision shows a
   confirmation with Undo.
+- **Teams with no result make one line per round**, which unfolds to the teams ("Solo : 23 équipes encore à
+  décompter"), each with its add a count or add a finish; the line shrinks as counts arrive and leaves once none is
+  missing.
 - **The ranking** opens in a side panel from its round's card, with Export; a flag mark on a ranking row leads to its
   to-do line.
 
@@ -96,7 +99,9 @@ the organizer, which the to-do list is; the ranking is not crucial, so a closed 
 answers where unknown numbers go (a line with no round, not repeated in every round, not a section of its own) and
 keeps two running rounds workable at once without splitting the screen. A live feed of the judges' messages or
 progress counts on the cards were considered and not wanted: the to-do already holds everything that needs a
-decision.
+decision. The teams with no result are grouped because a big round reaches its time limit with dozens of them at
+once: expected work, since the judges are counting them right then, which as separate lines would bury the flags
+(the organizer, 2026-12-20; flags always first, or holding those lines back for a few minutes, were the other options).
 
 ## The setup is a page per thing
 

@@ -13,8 +13,9 @@ job): the rounds to run and settle, judges and devices, and the log for investig
   the reason.
 - The judge page no longer says "participant" for a team's number ("Participant ›", "En attente d'un participant"):
   a participant is now a person (`GLOSSARY.md`). Wording checked with the organizer, since judges are trained on it.
-- The to-do list stays workable when a big round reaches its time limit: checked with 60+ teams in a round and 40 of
-  them with neither a finish nor a count, the flags still in view without scrolling past those teams.
+- The to-do list stays workable when a big round reaches its time limit, its teams with no result grouped in one
+  line that unfolds (`DESIGN.md`): checked with 60+ teams in a round and 40 of them with neither a finish nor a count,
+  the flags still in view.
 - The missing closing brace of `.log-table pre` in `static/style.css` is fixed.
 - `./test.sh` passes, with chromedp tests of the main flows.
 
@@ -41,10 +42,6 @@ Not started. The direction is set in `DESIGN.md`; waits on the prototype and the
   refresh while the rest of the list updates.
 - Wording of the to-do tags and buttons ("Ni arrivée ni décompte", "Décider…", "Ajouter…"), checked with the
   organizer.
-- Teams with neither a finish nor a count, at the time limit of a big round: dozens of lines appear at once, expected
-  work (the judges are counting them right then) that buries the flags. The prototype had 5, so it did not show.
-  Options: one line per round that unfolds ("Solo : 23 équipes encore à décompter"), flags always first, or those
-  lines held back for a few minutes after the time limit. Settle with the organizer, on the prototype if needed.
 
 ## Outcome
 (filled when done)
