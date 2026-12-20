@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: active; depends on: none
 Labels: ready-for-agent
 
 # 03: V1 build
@@ -540,7 +540,9 @@ Each fails into a new task.
 ## Pivots
 
 ## State
-Spec written; subtasks not yet created (`/to-tickets`).
+Tasks 01-11 built by subagents, reviewed and merged on `master` (2026-12-20). `go test ./...` needs headless Chrome
+(`CHROME_PATH`); see [DECISIONS_FOR_REVIEW.md](DECISIONS_FOR_REVIEW.md) for every decision taken while the user was
+away. Next: the Solo check (12), then the Rehearsal (13), both for the user.
 
 ## Outcome
 (filled when done)
