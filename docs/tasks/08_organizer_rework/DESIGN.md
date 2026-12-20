@@ -23,6 +23,34 @@ Consequences:
 - The judges' contest data follows the setup's version, so phones get edits made during a round.
 - The v1 setup events are removed with no migration: the app had never been used for a contest.
 
+## One setup file and one event log
+
+The data folder holds `setup.json`, its rolling backups in `setup_backups/` (the last 20), and `events.jsonl`
+(`docs/design.md`, On disk). Neither is split further. The organizer (2026-12-20) asked whether to keep one journal
+per round, and separate files for the contest, participants and teams.
+
+No journal per round:
+
+- A judge's message carries a number, not a round; its round comes from the setup, which can change after the message
+  is logged (a team added mid-round for an unknown number, a number correction moving a finish to another round's
+  team). A file picked on arrival would freeze an answer the state later changes; with one log, the round is derived
+  at rebuild time.
+- A judge's batch is logged all or none, with one write and one sync. With two rounds running at once, one batch can
+  hold items of both, and keeping that guarantee across files would take much more code.
+- Sign-ins, the judge PIN, the screen key and unknown numbers have no round, so they would need a file of their own,
+  and the rebuild would merge every file by laptop time.
+- A contest day is a few thousand lines at most: splitting gains nothing. The Journal's tab per round filters the one
+  log as it is read.
+
+No separate files for the contest, participants and teams:
+
+- Edits span them: a team refers to its round and participants, a CSV import creates participants and changes teams
+  at once, deleting a round deletes its teams. One file is saved by one atomic rename and its rules are checked on the
+  whole document; with several files, a crash between two renames could leave teams pointing at participants that do
+  not exist.
+- A few hundred teams and participants make a small file, easy to read and to copy.
+- A backup is one complete, consistent setup, not several files whose versions must match.
+
 ## In-round views by job
 
 The contest-day views are split by the organizer's jobs, not by kind of data:
@@ -122,5 +150,5 @@ its round's tab with that team's events marked, and a way back.
 
 Why: the organizer (2026-12-20), on the prototype (three variants: one filtered list, a team sheet, list and detail)
 found list and detail the clearest about what happened. Rounds drive an investigation, so the log is split by round
-(how the logs themselves are split by round is settled in a later task); who sent an event is what an investigation
+(the log itself is one file: One setup file and one event log, above); who sent an event is what an investigation
 asks first, so the sender is never cut short in a line of text.

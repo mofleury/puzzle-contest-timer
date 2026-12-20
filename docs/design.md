@@ -106,9 +106,14 @@ updates the state. The setup is not events ([Setup and its edits](#setup-and-its
 
 ### On disk
 
-- The data folder sits next to the executable and holds the event log and the setup. Only the storage packages touch
-  it.
-- The setup is saved whole on each edit, keeping its previous versions as a rolling backup; it has no change history.
+- The data folder sits next to the executable. Only the storage packages touch it. It holds:
+  - `setup.json`: the whole setup (contest, rounds, participants, teams). Rounds and participants have a stable ID;
+    teams refer to their round and members by ID, and the log refers to rounds by ID, so names can change freely.
+  - `setup_backups/`: the last 20 versions of `setup.json`, timestamped.
+  - `events.jsonl`: one event log for the whole contest, every round in it. The Journal's tab per round is a view of
+    it.
+- The setup is saved whole on each edit (written to a temporary file, synced, then renamed over `setup.json`), so a
+  crash leaves either the old setup or the new one; it has no change history.
 - Each event is written and synced before anything depends on it: a judge's item is acknowledged only once its event
   is on disk.
 - At start the whole log is read back and the state rebuilt. Restarting the app is always safe.

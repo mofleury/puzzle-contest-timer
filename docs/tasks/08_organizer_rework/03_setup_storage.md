@@ -20,6 +20,14 @@ holds only round events.
 Follow `CODING_CONVENTIONS.md`. Keep the existing pages working on the new store; the new tooling is
 `08_organizer_rework/04_setup_tooling`.
 
+Settled with the organizer (2026-12-20):
+- The files: `DESIGN.md`, One setup file and one event log; `docs/design.md`, On disk.
+- `setup.json` stores the new model now (participants with an ID, teams with members and an optional team name), so
+  its format is defined once; the existing pages show a team by its team name, else its participants' names. The CSV
+  format changes in `08_organizer_rework/04_setup_tooling`.
+- The edit rules need the log (has the round started), so one store holds the setup and the log under one lock: a
+  setup edit cannot race a round start.
+
 ## State
 Not started.
 
