@@ -15,7 +15,8 @@ happens while rounds run. The contest-day views are organized by the organizer's
 ## Settled with the organizer (2026-12-20)
 - A participant can appear several times in a contest: in several teams, for different rounds.
 - No migration: the app has never been used for a contest, so the setup events can simply go away.
-- The setup is not edited while a round is running.
+- The setup can be edited while a round runs, within the rules of `docs/design.md` (Setup and its edits): a team can
+  be added mid-round, to fix the setup in an emergency (2026-12-20; this line first said the opposite).
 
 ## Pivots
 - 2026-12-20: 05 becomes a redesign of the in-round views (was: fixes), prototype first: the review found that
@@ -23,7 +24,8 @@ happens while rounds run. The contest-day views are organized by the organizer's
 
 ## State
 01 and 02 done: the setup model is in `docs/design.md` (Setup and its edits); the storage decision and the direction
-of the in-round views are in `DESIGN.md`. 03 can start.
+of the in-round views are in `DESIGN.md`. Next: 07 (prototypes) and 03 (storage), in either order; then 05
+builds the shared frame, and 04 fits the setup pages into it.
 
 ## Outcome
 (filled when done)

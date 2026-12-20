@@ -12,7 +12,8 @@ holds only round events.
 - `ContestCreated`, `RoundAdded` and `TeamAdded` are gone from the event kinds (no migration: the app has never been
   used for a contest).
 - The state is built from the setup plus the log, and the ranking, flags, history and log views work as before.
-- Edits are refused while a round is running, and the other rules from the model are enforced, with tests.
+- The edit rules of `docs/design.md` (Setup and its edits) are enforced, with tests: number, round and deletion
+  locked once a team's round has started; adding a team allowed even while its round runs.
 - `./test.sh` passes.
 
 ## Approach

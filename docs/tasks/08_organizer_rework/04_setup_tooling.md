@@ -1,4 +1,4 @@
-Status: todo; depends on: 08_organizer_rework/02_ux_review, 08_organizer_rework/03_setup_storage
+Status: todo; depends on: 08_organizer_rework/03_setup_storage, 08_organizer_rework/05_in_round_redesign, 08_organizer_rework/07_prototypes
 Labels:
 
 # 04: Setup tooling
@@ -18,7 +18,8 @@ spreadsheet.
 - `./test.sh` passes, with chromedp tests of the main flows.
 
 ## Approach
-A throwaway prototype of the editing flow first (`prototype` skill), checked with the organizer, then the build.
+Build what the setup prototype of `08_organizer_rework/07_prototypes` settled, inside the shared header and views of
+`08_organizer_rework/05_in_round_redesign`.
 
 ## State
 Not started.
