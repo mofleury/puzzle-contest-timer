@@ -1,4 +1,4 @@
-Status: todo; depends on: 03_v1_build
+Status: todo; depends on: 03_v1_build, 08_organizer_rework
 Labels: ready-for-human
 
 # 07: Rehearsal
@@ -38,8 +38,8 @@ situations, "stay in this browser tab; if closed, reopen the link or scan the QR
 means, and the three-step switch to the local network.
 
 ## State
-Not started. Waits until the organizer is satisfied with the app: the adjustments to storage, participant
-management and the organizer's UX go in its `depends on` once they are tasks. Before starting: if the iPhone ever opened the tunnel prototype, delete the ngrok domain's website data
+Not started. Waits until the organizer is satisfied with the app: the storage, participant management and
+organizer UX work is `08_organizer_rework`. Before starting: if the iPhone ever opened the tunnel prototype, delete the ngrok domain's website data
 (Settings → Safari → Advanced → Website Data). The prototype's service worker otherwise shows the old prototype page in
 place of the judge page (found in the Solo check, `03_v1_build/12_solo_check`).
 
