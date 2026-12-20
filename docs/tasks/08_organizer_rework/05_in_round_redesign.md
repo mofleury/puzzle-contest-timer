@@ -25,7 +25,14 @@ devices, and the log, follow from it. This task sets the shared header and views
 Not started. The direction is set in `DESIGN.md`; waits on the prototype and the setup storage.
 
 ## Open questions
--
+- Order of the to-do list: the prototype puts unknown numbers first, then each round's flags, then its teams with no
+  result; or newest first, or by kind?
+- A to-do line once decided: gone at once with Undo in a passing message (the prototype), or kept greyed out until the
+  next refresh so the list does not jump under the organizer's finger?
+- The live refresh with a decision panel open (finding L9): the open line and what is typed in it must survive a
+  refresh while the rest of the list updates.
+- Wording of the to-do tags and buttons ("Ni arrivée ni décompte", "Décider…", "Ajouter…"), checked with the
+  organizer.
 
 ## Outcome
 (filled when done)

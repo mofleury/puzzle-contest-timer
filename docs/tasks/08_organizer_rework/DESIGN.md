@@ -45,5 +45,27 @@ settling flags (often, under pressure), starting rounds (rare, irreversible), ex
 activity feed, with each round's flags, ranking, start and export in four different sections. The organizer
 (2026-12-20): rounds can run in parallel; the big screen is probably enough for watching the ranking, so the rounds
 view leads with what to do, not with the ranking; judges and devices are a separate activity; the feed is for
-investigating, not watching. The layout of the rounds view is settled by a prototype in
-`08_organizer_rework/05_in_round_redesign`.
+investigating, not watching. The layout of the rounds view is below.
+
+## The rounds view is one to-do list
+
+The rounds view is a row of round cards above a single to-do list for all rounds:
+
+- **Round cards**, one per round: its name, its clock and stage (remaining time while running, "time limit reached"
+  after it), its count of open to-do lines; Start (with its confirmation) before the start, Ranking after it.
+- **The to-do list**: every round's flags, the unknown numbers (which have no round), and once a round's time limit
+  is reached its teams with neither a finish nor a count. Each line is tagged with its round ("Sans manche" for an
+  unknown number), filtered by round or not, and decided in place: a line opens its own decision panel, with its own
+  note; an action on the other item of a flag (the earlier finish of a duplicate) sits apart from the actions on the
+  line's item; a team with no result gets add a count or add a finish, the time preset to now. Every decision shows a
+  confirmation with Undo.
+- **The ranking** opens in a side panel from its round's card, with Export; a flag mark on a ranking row leads to its
+  to-do line.
+
+Why: the organizer (2026-12-20), on the prototype (branch `prototype/organizer-views`, three variants: rounds in
+columns, a tab per round, one to-do list): what matters during a round is being able to step in when something needs
+the organizer, which the to-do list is; the ranking is not crucial, so a closed side panel is enough. One list also
+answers where unknown numbers go (a line with no round, not repeated in every round, not a section of its own) and
+keeps two running rounds workable at once without splitting the screen. A live feed of the judges' messages or
+progress counts on the cards were considered and not wanted: the to-do already holds everything that needs a
+decision.

@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: active; depends on: none
 Labels:
 
 # 07: Prototypes of the rounds view and the setup pages
@@ -24,12 +24,13 @@ the rounds view: it sets the header and the frame the setup pages fit into. The 
 (`08_organizer_rework/02_ux_review`, Outcome) and screenshots of today's pages are the starting point.
 
 ## State
-Not started.
+Rounds view settled with the organizer (2026-12-20): variant C, one to-do list (`DESIGN.md`, The rounds view is one
+to-do list). Prototype: `prototypes/organizer_views/rounds_view_PROTOTYPE.html` on branch
+`prototype/organizer-views`, three variants (`?variant=A|B|C`), fake data, French only, ticking clocks and in-memory
+decisions with Undo; opening a line with `&open=f3,m12` in the URL is for screenshots. Next: the setup prototype, on
+the same branch, inside C's header (contest, Manches / Juges et appareils / Journal / Préparation, status, FR/EN).
 
 ## Open questions
-- Rounds view: two running rounds side by side, or tabs that each show their state and open flags?
-- Rounds view: how much ranking, since the big screen shows it: the top few, or the full list folded?
-- Rounds view: where unknown-number flags (no round) go: in every running round's to-do, or a place of their own?
 - Setup: one page with sections, or a page per thing (rounds, participants, teams)?
 
 ## Outcome
