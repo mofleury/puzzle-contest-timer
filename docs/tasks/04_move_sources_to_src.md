@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: done; depends on: none; the Go module moved to src/, module path and imports unchanged
 Labels:
 
 # 04: Move the sources to src/
@@ -21,10 +21,14 @@ Labels:
 other branches or worktrees, in one commit.
 
 ## State
-Not started.
+Done.
 
 ## Open questions
 -
 
 ## Outcome
-(filled when done)
+`go.mod`, `go.sum`, `main.go` and every package moved to `src/` with `git mv`; the module path is unchanged, so no
+import changed. `.gitignore` now ignores `src/puzzle-contest-timer(.exe)`, `src/data/` and `src/config.json` (the
+build output and the data next to it). `go vet`, `go build` and the full suite pass from `src/`; `-dev` works when
+run from `src/`. `CLAUDE.md` says where the module is; `docs/design.md` and the v1 build task files name source
+paths as `src/...`.

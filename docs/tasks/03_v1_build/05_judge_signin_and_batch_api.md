@@ -39,9 +39,9 @@ Built, uncommitted. `go vet ./...` and `go test -count=1 ./...` pass. Waiting fo
 -
 
 ## Outcome
-Built in `contest/judges.go` (sign-in events, `State.Messages`), `contest/store.go` (`Store.RecordFrom`),
-`server/judgeapi.go` (the API), `server/judges.go` (admin section), `server/server.go` (routes, app header); tests in
-`contest/judges_test.go`, `server/judgeapi_test.go`, `server/judges_sim_test.go` (simulated judges). Decisions taken are
+Built in `src/contest/judges.go` (sign-in events, `State.Messages`), `src/contest/store.go` (`Store.RecordFrom`),
+`src/server/judgeapi.go` (the API), `src/server/judges.go` (admin section), `src/server/server.go` (routes, app header); tests in
+`src/contest/judges_test.go`, `src/server/judgeapi_test.go`, `src/server/judges_sim_test.go` (simulated judges). Decisions taken are
 in [DECISIONS_FOR_REVIEW.md](DECISIONS_FOR_REVIEW.md).
 
 Model:

@@ -263,7 +263,8 @@ logged once.
 
 ## Front-end stack
 
-- **Go**, standard `net/http`, `html/template`. `go build` is the whole build: no npm, React, bundler, htmx or
+- **Go**, standard `net/http`, `html/template`. The Go module is `src/` (sources, `go.mod`); the repository root
+  holds the docs. `go build` is the whole build: no npm, React, bundler, htmx or
   TypeScript.
 - **Laptop pages** (admin, setup, badges, big screen): server-built HTML, plain forms (post, then redirect); badges are
   a print stylesheet.
@@ -275,7 +276,8 @@ logged once.
 - The JSON API exists only for the judge page: sign-in, the batch endpoint, the contest data.
 - **QR codes**: SVG made on the server by a Go QR library.
 - One hand-written CSS file: large touch targets and numbers for the judge page, print rules for badges.
-- Everything is embedded with `go:embed`; a `-dev` flag serves templates and static files from disk.
+- Everything is embedded with `go:embed`; a `-dev` flag serves templates and static files from disk
+  (`src/web`, so run it from `src/`).
 - **Languages**: every page in English and French, through translation keys with named placeholders; the judge page
   defaults to French.
 

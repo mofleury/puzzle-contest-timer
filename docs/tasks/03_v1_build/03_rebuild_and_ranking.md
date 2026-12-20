@@ -32,7 +32,7 @@ Built, uncommitted. `go vet ./...` and `go test -count=1 ./...` pass. Waiting fo
 -
 
 ## Outcome
-Built in `contest/judge.go` and `contest/ranking.go`, tests in `contest/ranking_test.go`.
+Built in `src/contest/judge.go` and `src/contest/ranking.go`, tests in `src/contest/ranking_test.go`.
 
 - Event kinds `finish_recorded` (finish_id, number, tap_time, adjusted_time optional, clock_gap_ms, judge),
   `finish_cancelled` (id, finish_id, judge), `count_recorded` (id, number, pieces, mode `placed`|`remaining`, judge,

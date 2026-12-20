@@ -41,10 +41,10 @@ Built. Decisions taken are in [DECISIONS_FOR_REVIEW.md](DECISIONS_FOR_REVIEW.md)
   `POST /add/finish` (`number`, `time`, `note`), `POST /add/count` (`number`, `pieces`, `mode`, `note`). User mistakes
   redirect with `error.item_*` / `error.add_*` codes.
 - **Export**: `GET /export/<round_id>.csv`.
-- **Code**: `server/organizer.go` (page, actions), `server/organizer_views.go` (views, export), `web/templates/organizer.html`;
+- **Code**: `src/server/organizer.go` (page, actions), `src/server/organizer_views.go` (views, export), `src/web/templates/organizer.html`;
   `contest.Store.Events()` was added as a helper (arrival times).
 - **Where task 10 plugs its links**: the views already link to `/history/item/<id>` (flags, ranking rows, activity rows) and
-  `/history/team/<number>` (ranking rows), built by `historyItemURL` and `historyTeamURL` in `server/organizer.go`; register
+  `/history/team/<number>` (ranking rows), built by `historyItemURL` and `historyTeamURL` in `src/server/organizer.go`; register
   the routes with the same paths or change those two functions.
-- Tests: `server/organizer_test.go` (each flag action, add by hand, errors, feed marker, judges gap class, CSV, warning),
-  `server/organizer_browser_test.go` (a refresh leaves an open flag form alone).
+- Tests: `src/server/organizer_test.go` (each flag action, add by hand, errors, feed marker, judges gap class, CSV, warning),
+  `src/server/organizer_browser_test.go` (a refresh leaves an open flag form alone).

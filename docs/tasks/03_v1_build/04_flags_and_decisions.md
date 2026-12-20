@@ -35,8 +35,8 @@ Built. `go vet ./...` and `go test -count=1 ./...` pass. Waiting for review.
 -
 
 ## Outcome
-Built in `contest/decisions.go` (decision events) and `contest/flags.go` (flags and the shared assessment);
-`contest/ranking.go` now ranks under the provisional rules; tests in `contest/flags_test.go`. Decisions taken are in
+Built in `src/contest/decisions.go` (decision events) and `src/contest/flags.go` (flags and the shared assessment);
+`src/contest/ranking.go` now ranks under the provisional rules; tests in `src/contest/flags_test.go`. Decisions taken are in
 [DECISIONS_FOR_REVIEW.md](DECISIONS_FOR_REVIEW.md).
 
 - Decision events (JSON keys): `finish_discarded`, `finish_restored`, `finish_number_corrected` (+ `number`),

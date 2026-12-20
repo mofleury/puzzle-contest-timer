@@ -41,11 +41,11 @@ review.
 ## Outcome
 Built. Decisions taken are in [DECISIONS_FOR_REVIEW.md](DECISIONS_FOR_REVIEW.md) (lines marked 06).
 
-- **Routes** (`server/judgepage.go`, in `addShared`, so on all three routers, open): `GET /judge/` renders
-  `web/templates/judge.html` (a standalone page, not in `layout.html`) with the `judge.*` texts of both languages as
-  JSON in `<script id="judge-texts">`; `GET /judge/<file>` serves `web/static/judge/<file>`. New `Web.Texts(lang,
+- **Routes** (`src/server/judgepage.go`, in `addShared`, so on all three routers, open): `GET /judge/` renders
+  `src/web/templates/judge.html` (a standalone page, not in `layout.html`) with the `judge.*` texts of both languages as
+  JSON in `<script id="judge-texts">`; `GET /judge/<file>` serves `src/web/static/judge/<file>`. New `Web.Texts(lang,
   prefix)` gives a language's texts by key prefix.
-- **Modules** (`web/static/judge/`, plain ES modules, no build):
+- **Modules** (`src/web/static/judge/`, plain ES modules, no build):
   - `judge.js`: the pure reducer lifted from the prototype (`initial(saved)`, `reduce`, selectors such as `unsent`,
     `current`, `liveFinishFor`, `isReplaced`; `persisted`/`persistedChanged` say what must be saved). No `autoOpen`;
     after confirming, the pad always moves to the oldest waiting tap. Times are epoch ms of the phone. Extra action
@@ -69,14 +69,14 @@ Built. Decisions taken are in [DECISIONS_FOR_REVIEW.md](DECISIONS_FOR_REVIEW.md)
   count, the header's **Envoyer**, and again after a reply if items were made during the send. Results set each
   item's status and flag; new `data` is stored. `signed_out` results or a 401 show the sign-in prompt in the issues
   footer; items stay queued and go out after signing in again.
-- **Tests** (`server/judgepage_browser_test.go`, chromedp at 360 x 740, UTC, failing on any uncaught page error): the
+- **Tests** (`src/server/judgepage_browser_test.go`, chromedp at 360 x 740, UTC, failing on any uncaught page error): the
   five Done-when cases, the PIN typed without the QR code, the pad moving to the oldest tap, saving before showing
   (IndexedDB checked, and a failing IndexedDB shows nothing as recorded), English switch kept over a reload, nothing
   past 360 px on each screen, the reducer's rules run in the browser on `/judge/judge.js`, and an HTTP check that the
   three routers serve the page and modules. `apptest.Phone()` sets the 360 x 740 viewport.
 
 For task 07:
-- **Service worker**: add `web/static/judge/sw.js` (served at `/judge/sw.js`, so its default scope is `/judge/`) and
+- **Service worker**: add `src/web/static/judge/sw.js` (served at `/judge/sw.js`, so its default scope is `/judge/`) and
   register it at the end of `app.js` only when `location.protocol === "https:"`. Every page file is under `/judge/`;
   the API is under `/api/judge/` (never cache it).
 - **Resend triggers**: call `send()` in `app.js` from `online`, `visibilitychange` (visible) and a 5-10 s timer while

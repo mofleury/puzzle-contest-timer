@@ -39,7 +39,7 @@ and FR), answered 404 for `/` on the local network address, and `-dev` served fr
 -
 
 ## Outcome
-Built: `go.mod` (module `github.com/mofleury/puzzle-contest-timer`, Go 1.27, standard library only), `main.go` at the
+Built: `src/go.mod` (module `github.com/mofleury/puzzle-contest-timer`, Go 1.27, standard library only), `src/main.go` at the
 root (`go build` gives `puzzle-contest-timer`), and the packages below. Decisions taken are in
 [DECISIONS_FOR_REVIEW.md](DECISIONS_FOR_REVIEW.md).
 
@@ -50,7 +50,7 @@ root (`go build` gives `puzzle-contest-timer`), and the packages below. Decision
 | `server` | `Deps{Store, Web, Log}`, `NewLocalhostRouter`, `NewLocalNetworkRouter`, `NewTunnelRouter`, `LocalPort`, `Serve`, `ServeTunnel`, language choice. |
 | `tunnel` | `Tunnel` interface (`Listen(ctx) (net.Listener, error)`, `State() State` with `Up`/`Reconnecting`/`Off` and a reason) and `Fake`. |
 | `web` | `templates/` (`layout.html` + one file per page), `static/style.css`, `translations/en.json` and `fr.json`, embedded; `New(files, reload)`, `Render`, `Translate`, `Static`. |
-| `internal/testlog` | `New(t)`: a `*slog.Logger` that writes to the test output and fails the test on an error record. |
+| `src/internal/testlog` | `New(t)`: a `*slog.Logger` that writes to the test output and fails the test on an error record. |
 
 Patterns later tasks follow:
 
@@ -61,7 +61,7 @@ Patterns later tasks follow:
   `eventlog` (synced), then rebuilds the state; it returns only once both are done, so a handler can acknowledge
   after it. `store.State()` returns a snapshot that must never be modified. Nothing else changes data. Open at start
   with `contest.Open(log, lines, time.Now)`.
-- **Adding an event kind** (in `contest/events.go`): a struct with JSON tags, `Kind() string` returning the snake_case
+- **Adding an event kind** (in `src/contest/events.go`): a struct with JSON tags, `Kind() string` returning the snake_case
   name, and `apply(state *State, at time.Time)`; add it to `payloadKinds`; add a case to
   `TestEveryEventKindSurvivesTheLog` through the test's events. `apply` never refuses: anything odd becomes state the
   flags read. Setup kinds so far: `contest_created`, `round_added`, `team_added`, `round_started` (the start is the
@@ -74,16 +74,16 @@ Patterns later tasks follow:
   `"fr"` as its default. The localhost and local network routers share the `:8080` socket through `LocalPort`; the
   tunnel router is served with `ServeTunnel(ctx, tunnel, router, log)`. `main` does not start a tunnel yet: that comes
   with `config.json` in Tunnel and setup.
-- **Translations**: every UI string is a key in both `web/translations/en.json` and `fr.json` (flat, dotted keys
+- **Translations**: every UI string is a key in both `src/web/translations/en.json` and `fr.json` (flat, dotted keys
   like `admin.no_contest`), with named placeholders `{name}`. In templates: `{{t "admin.contest" "name" .Name "date"
   .Date}}`; in Go: `deps.Web.Translate(lang, key, "name", value…)`. An unknown key, an unknown placeholder or a
   missing value is an error (the page answers 500 and logs it, so a test fails). A test keeps both files' keys and
   placeholders in sync. `{{lang}}` gives the page's language.
-- **Pages**: a page is `web/templates/<page>.html` defining `title` and `content`, rendered inside `layout.html`.
+- **Pages**: a page is `src/web/templates/<page>.html` defining `title` and `content`, rendered inside `layout.html`.
   Static files are under `/static/`. `-dev` reads `./web` from the working directory (run from the repo root) on every
   request.
-- **Test helpers**: tests write only to `t.TempDir()`. `server/server_test.go` has `newDeps(t)` (store in a temporary
+- **Test helpers**: tests write only to `t.TempDir()`. `src/server/server_test.go` has `newDeps(t)` (store in a temporary
   folder, embedded web, `testlog` logger), `record(t, deps, payloads…)`, `get(t, router, path, headerName, value…)`
-  and `assertPage`. `contest/contest_test.go` has `setupEvents()`/`setupState()` and `openStore(t, dir, now)` for
+  and `assertPage`. `src/contest/contest_test.go` has `setupEvents()`/`setupState()` and `openStore(t, dir, now)` for
   restarts. A pure rebuild test builds `[]contest.Event{{At: …, Payload: contest.TeamAdded{…}}}` and calls
   `contest.Rebuild`. Pass `testlog.New(t)` wherever code takes a logger.

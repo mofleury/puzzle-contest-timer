@@ -2,6 +2,8 @@
 
 Timing and ranking of a jigsaw puzzle contest. Domain terms: `GLOSSARY.md`.
 
+The Go module is `src/`: run Go commands from there (`go test ./...` needs headless Chrome, `CHROME_PATH`).
+
 Before creating or modifying code, read `CODING_CONVENTIONS.md` and respect the instructions.
 For any UI work, follow `UX_GUIDELINES.md`.
 

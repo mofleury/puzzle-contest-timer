@@ -46,8 +46,8 @@ Built, on the localhost router only (the phone routers answer 404): plain forms 
 APIs later tasks use:
 - `contest.RoundStartCorrected{RoundID, StartedAt, Note}` (kind `round_start_corrected`). `Round.StartedAt` is the latest correction by laptop time, else the `round_started` time; `Round.StartCorrected` and `Round.StartNote` tell it was corrected. A correction before the round started is ignored.
 - `store.RecordAll(payloads...) ([]Event, error)`: one `eventlog.AppendAll` (one write, one sync, cut back on failure) and one rebuild; all or nothing. `contest.Appender` now also has `AppendAll`.
-- Form errors: a refusal redirects to `/?error=<code>&<placeholders>`; the admin page translates `error.<code>` (codes and their placeholders in `errorPlaceholders`, `server/admin.go`). Add a code there and in both translation files. Handlers return `refuse(code, name, value...)`; any other error is a logged 500.
+- Form errors: a refusal redirects to `/?error=<code>&<placeholders>`; the admin page translates `error.<code>` (codes and their placeholders in `errorPlaceholders`, `src/server/admin.go`). Add a code there and in both translation files. Handlers return `refuse(code, name, value...)`; any other error is a logged 500.
 - Helpers in `server`: `findRound`, `findRoundByName` (case-insensitive), `usedNumbers`, `smallestUnused`, `sortTeams`.
-- Test helpers in `server/admin_test.go`: `post`, `postCSV`, `assertRedirect`, `assertRefused`, `setupContest`.
-- The admin template now takes `adminView` (`Contest`, `HasContest`, `Rounds`, `Error`); `web/web_test.go` mirrors it.
+- Test helpers in `src/server/admin_test.go`: `post`, `postCSV`, `assertRedirect`, `assertRefused`, `setupContest`.
+- The admin template now takes `adminView` (`Contest`, `HasContest`, `Rounds`, `Error`); `src/web/web_test.go` mirrors it.
 

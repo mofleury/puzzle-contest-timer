@@ -39,7 +39,7 @@ browser tests passed 3 runs in a row, the offline ones 5 more. Waiting for revie
 ## Outcome
 Built. Decisions taken are in [DECISIONS_FOR_REVIEW.md](DECISIONS_FOR_REVIEW.md) (lines marked 07).
 
-- **Service worker** (`web/static/judge/sw.js`, served at `/judge/sw.js`, scope `/judge/`): the install keeps the page
+- **Service worker** (`src/web/static/judge/sw.js`, served at `/judge/sw.js`, scope `/judge/`): the install keeps the page
   and its 7 files (modules, css; the judge texts are inside the page) in cache `judge-v1`, failing if one is not the
   app's; activate deletes every other cache, then `clients.claim()`; `skipWaiting()`. GETs under `/judge/` (not
   `sw.js`) go network first with a 4 s timeout and `ngrok-skip-browser-warning`; a response is kept and trusted only
@@ -56,13 +56,13 @@ Built. Decisions taken are in [DECISIONS_FOR_REVIEW.md](DECISIONS_FOR_REVIEW.md)
   next reply from the app; the signed-out line of task 06. New reducer action `unreachable`, selectors `clockOff`,
   `clockGapSeconds`, `laptopUnreachable`. Keys `judge.clock_off`, `judge.laptop_unreachable` in both languages. The
   header's "N non envoyés · Envoyer" / "Tout est envoyé ✓" was already done by task 06.
-- **Test helpers** (`internal/apptest`): `NewDepsIn(t, dataDir)` (a restart opens the same folder again);
+- **Test helpers** (`src/internal/apptest`): `NewDepsIn(t, dataDir)` (a restart opens the same folder again);
   `StartServer` with `Stop`/`Start` on the same port (same origin, so same IndexedDB and service worker);
   `NewFakeNgrok(t, appURL)`: a reverse proxy giving the warning page (200, `ERR_NGROK_6024`) to GETs without the skip
   header or the click-through cookie, the error page (404, `ERR_NGROK_3200`) while `SetAppStopped(true)` or when the
   app cannot be reached, `SetLaptopClockAhead` rewriting `laptop_time`, and `Requests(path)` counting what reached the
   app.
-- **Tests** (`server/judgepage_offline_browser_test.go`, chromedp at 360 x 740): the four Done-when cases (offline
+- **Tests** (`src/server/judgepage_offline_browser_test.go`, chromedp at 360 x 740): the four Done-when cases (offline
   reload served by the worker and still signed in, then sent on `online`; laptop restart on the same data folder,
   each item logged once; revoked judge resending under the new sign-in; through the fake ngrok: warning page clicked
   through, cache holds only app responses, reloads with the app stopped, a reload without the click-through cookie

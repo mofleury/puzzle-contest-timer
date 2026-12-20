@@ -2,7 +2,7 @@
 .env
 
 # Go build output
-/puzzle-contest-timer
-/puzzle-contest-timer.exe
-/data/
-/config.json
+/src/puzzle-contest-timer
+/src/puzzle-contest-timer.exe
+/src/data/
+/src/config.json

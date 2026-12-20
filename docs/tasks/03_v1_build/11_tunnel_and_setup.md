@@ -46,7 +46,7 @@ Built. Decisions taken are in [DECISIONS_FOR_REVIEW.md](DECISIONS_FOR_REVIEW.md)
 - **Tunnel interface**: two methods added, `URL() string` (the public address) and `Close() error`; the `Fake` has
   both. Reasons `not_configured`, `connecting`, `stopped` are the app's own (pages translate them); any other reason
   is the provider's message shown as is.
-- **`tunnel.Ngrok`** (`tunnel/ngrok.go`, ngrok-go v2.6.0 as in the prototype): `agent.Listen(ctx, WithURL(address))`.
+- **`tunnel.Ngrok`** (`src/tunnel/ngrok.go`, ngrok-go v2.6.0 as in the prototype): `agent.Listen(ctx, WithURL(address))`.
   State: reconnecting `connecting` until the endpoint is online, then up; `Listen` failing (for example "endpoint is
   already online") gives off with its message whatever the agent's connection says; the endpoint's `Done` gives off
   `stopped`; a disconnect with an ngrok-coded error (ERR_NGROK_4018) gives off with the message, any other disconnect
@@ -59,7 +59,7 @@ Built. Decisions taken are in [DECISIONS_FOR_REVIEW.md](DECISIONS_FOR_REVIEW.md)
   tunnel.Tunnel`, `TestTimeout`). `apptest.NewDeps` fills it (config in a temporary folder, `Open` gives an up `Fake`,
   2 s timeout); `Deps` literals elsewhere need it only to render the Live or tunnel setup page.
 - **Tunnel setup page**: `GET /tunnel-setup`, `POST /tunnel-setup` (Save and test), localhost router only. Code:
-  `server/setup.go`, `web/templates/tunnel_setup.html`. Save and test keeps the saved authtoken when the field is
+  `src/server/setup.go`, `src/web/templates/tunnel_setup.html`. Save and test keeps the saved authtoken when the field is
   empty, accepts the address with or without `https://`, writes the config, starts the tunnel through the runner and
   waits for up, off, or the 15 s timeout (the timeout message adds the agent's last message when there is one). Test
   local network is a `<details>` listing `http://<ip>:<port>/judge/`.
@@ -68,10 +68,10 @@ Built. Decisions taken are in [DECISIONS_FOR_REVIEW.md](DECISIONS_FOR_REVIEW.md)
   folded **Judges join** `<details>` with the judges' QR codes: the tunnel's `https://<address>/judge/#pin=<PIN>` only
   while up (else a line saying it shows when up), and a **Local network** `<details>` with one QR code per local
   address `http://<ip>:<port>/judge/#pin=<PIN>`. The state shows as of the page load (no live refresh). The Live,
-  Setup and tunnel setup pages link each other in their nav. Code: `server/organizer.go` (two fields),
-  `web/templates/organizer.html` (templates `tunnel_state`, `judge_links`).
-- Tests: `config/config_test.go`, `tunnel/runner_test.go`, `tunnel/ngrok_test.go` (the agent's events fed by hand),
-  `server/setup_test.go` (Live page state and QR codes for up, reconnecting, off and no config; local QR codes carry the
+  Setup and tunnel setup pages link each other in their nav. Code: `src/server/organizer.go` (two fields),
+  `src/web/templates/organizer.html` (templates `tunnel_state`, `judge_links`).
+- Tests: `src/config/config_test.go`, `src/tunnel/runner_test.go`, `src/tunnel/ngrok_test.go` (the agent's events fed by hand),
+  `src/server/setup_test.go` (Live page state and QR codes for up, reconnecting, off and no config; local QR codes carry the
   PIN; setup page links and fields; Save and test up, timeout with and without a reason, off, `Listen` error, kept
   authtoken, refused fields). No ngrok in automated tests.
 
