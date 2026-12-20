@@ -1,2 +1,8 @@
 .claude/worktrees/
 .env
+
+# Go build output
+/puzzle-contest-timer
+/puzzle-contest-timer.exe
+/data/
+/config.json

@@ -1,0 +1,47 @@
+Status: todo; depends on: 03_v1_build/12_solo_check
+Labels: ready-for-human
+
+# 13: Rehearsal
+
+**Goal:** 30 minutes with Emi on an iPhone (maybe one more helper): what one Android phone cannot show, plus a dry run of the judge training.
+
+## Done when
+- First 15 min: a dry run of the training with Emi as the trainee, practice badges in a Practice round and the judge
+  card. Times the training and tests the card on someone who did not design it. Situations:
+  1. Scan the QR code, sign in.
+  2. One plain finish.
+  3. Several teams finishing at once: tap, tap, tap, then give each waiting tap its number.
+  4. A typo in a number: **Corriger**. A team found not done: **Supprimer**.
+  5. Tapped late: adjust the time before confirming. Tapped by mistake: delete the waiting tap.
+  6. A count at the time limit, with the placed/remaining toggle.
+  7. 30 s of airplane mode: "1 non envoyé", then **Envoyer**.
+- Next 15 min, on the iPhone:
+  1. Join by QR code in Safari through the tunnel: warning page once, then signed in.
+  2. Airplane mode, 2 finishes, close the tab, reopen the URL offline: signed in, "2 non envoyés"; back online, sent.
+     Lock the phone once during the outage.
+  3. The app stopped while the iPhone is offline: a reload shows the cached page, never ngrok's error page.
+  4. Two phones record the same number: **number already finished** on the second phone and in the flag list. Two
+     phones count one team: **several counts**.
+  5. Everyone switches to the local network with the card's three steps.
+- Passes when every step works on the iPhone and the card needs no explanation beyond itself. A failure becomes a task
+  before the contest; if Safari fails on the tunnel, iPhone judges go straight to the local network on the day.
+- Outputs, committed: the revised **judge card** (half a page, French and English) and the **training script** for the
+  venue (15 min, in the Practice round, through the tunnel; it doubles as the go/no-go for the tunnel).
+- The "arrived late" threshold (30 s) checked against what the rehearsal shows.
+
+## Approach
+Human task. Design: [Tests and rehearsal](../../design.md#tests-and-rehearsal).
+
+The judge card's first draft (French and English) is in the judge page flow prototype: branch
+`prototype/judge-page-flow`, commit `81834d6`, the simulator's "Judge card" section. The card covers the training
+situations, "stay in this browser tab; if closed, reopen the link or scan the QR code again", what "N non envoyés"
+means, and the three-step switch to the local network.
+
+## State
+Not started.
+
+## Open questions
+-
+
+## Outcome
+(filled when done)
