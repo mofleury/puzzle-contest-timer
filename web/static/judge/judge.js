@@ -31,6 +31,12 @@ export const current = s => (s.editing === "fix" ? s.fixing : s.waiting.find(w =
 export const oldestWaiting = s => [...s.waiting].sort((a, b) => a.tapTime - b.tapTime)[0];
 export const liveFinishFor = (s, number, except = null) => s.outbox.find(i =>
   i.kind === "finish" && i.number === number && i.id !== except && !isCancelled(s, i.id));
+// Beyond this gap the phone asks for automatic date and time; the laptop accepts finishes within it.
+const maxClockGapMs = 1000;
+export const clockOff = s => Math.abs(s.clockGap) > maxClockGapMs;
+export const clockGapSeconds = s => Math.round(Math.abs(s.clockGap) / 1000);
+// The last contact failed (no reply, too late, or not from the app) and none came back since.
+export const laptopUnreachable = s => s.lastFailAt !== null;
 export const latestCountFor = (s, number) => s.outbox.findLast(i => i.kind === "count" && i.number === number);
 export const isReplaced = (s, count) => latestCountFor(s, count.number) !== count;
 
@@ -113,10 +119,12 @@ export function reduce(s, a) {
       return { ...s, sending: true };
     case "send_failed":
       return { ...s, sending: false, lastFailAt: a.at };
+    case "unreachable":
+      return { ...s, lastFailAt: a.at };
     case "clock":
-      return { ...s, clockGap: clockGap(a) };
+      return { ...s, clockGap: clockGap(s, a), lastReplyAt: a.phoneAt, lastFailAt: null };
     case "reply":
-      return { ...s, sending: false, lastReplyAt: a.phoneAt, lastFailAt: null, clockGap: clockGap(a),
+      return { ...s, sending: false, lastReplyAt: a.phoneAt, lastFailAt: null, clockGap: clockGap(s, a),
         outbox: s.outbox.map(i => a.results[i.id]
           ? { ...i, status: a.results[i.id].status, flag: a.results[i.id].flag ?? null } : i) };
     default:
@@ -124,8 +132,10 @@ export function reduce(s, a) {
   }
 }
 
-// The laptop stamped its time about half the round trip before the phone got the reply.
-const clockGap = a => Math.round(a.phoneAt - (a.laptopTime + a.rtt / 2));
+// The laptop stamped its time about half the round trip before the phone got the reply. A reply without the laptop's
+// time measures nothing.
+const clockGap = (s, a) =>
+  Number.isFinite(a.laptopTime) ? Math.round(a.phoneAt - (a.laptopTime + a.rtt / 2)) : s.clockGap;
 
 function openNumber(s, id) {
   return { ...s, screen: "number", editing: id, fixing: null, draft: { ...s.draft, number: "" } };

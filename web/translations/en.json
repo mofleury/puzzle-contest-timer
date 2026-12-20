@@ -294,6 +294,8 @@
   "judge.signin_again_help": "The organizer signed you out. Sign in again: what is not sent is kept and goes out afterwards.",
   "judge.signed_out": "Signed out: everything is kept here, nothing goes out.",
   "judge.sign_in_again": "Sign in again",
+  "judge.clock_off": "⚠ Clock off by {n} s: turn on automatic date and time",
+  "judge.laptop_unreachable": "📵 Laptop unreachable: everything is kept here",
   "judge.back": "‹ Back",
   "judge.judge": "Judge: {name}",
   "judge.not_sent_one": "{n} not sent · Send now",

@@ -58,11 +58,16 @@ function newId() {
   return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
 }
 
+function issues() {
+  const lines = [];
+  if (Judge.clockOff(state)) lines.push({ text: texts.t("clock_off", { n: Judge.clockGapSeconds(state) }) });
+  if (Judge.laptopUnreachable(state)) lines.push({ text: texts.t("laptop_unreachable") });
+  if (signedOut && !form) lines.push({ text: texts.t("signed_out"), act: "signin_again", button: texts.t("sign_in_again") });
+  return lines;
+}
+
 function ui() {
-  const issues = signedOut && !form
-    ? [{ text: texts.t("signed_out"), act: "signin_again", button: texts.t("sign_in_again") }]
-    : [];
-  return { texts, contest: contestView(contest?.data), name: signIn?.name ?? "", armed, now: Date.now(), issues };
+  return { texts, contest: contestView(contest?.data), name: signIn?.name ?? "", armed, now: Date.now(), issues: issues() };
 }
 
 // A render replaces the buttons; one landing between a press and its release would swallow the tap, so it waits.
@@ -161,15 +166,16 @@ async function refreshContest() {
   try {
     reply = await api.fetchContest(signIn.token);
   } catch {
+    await dispatch({ type: "unreachable", at: Date.now() });
     return;
   }
+  await dispatch({ type: "clock", laptopTime: laptopTimeOf(reply), rtt: reply.rtt, phoneAt: reply.phoneAt });
   if (reply.status === 401) {
     signedOut = true;
     render();
     return;
   }
   if (reply.status !== 200) return;
-  await dispatch({ type: "clock", laptopTime: laptopTimeOf(reply), rtt: reply.rtt, phoneAt: reply.phoneAt });
   await keepContest(reply);
 }
 
@@ -178,6 +184,26 @@ async function send() {
   const items = Judge.unsent(state);
   if (!items.length) return;
   await dispatch({ type: "send_started" });
+  try {
+    await sendItems(items);
+  } finally {
+    retryLater();
+  }
+}
+
+// While something is unsent, the page tries again on its own, but not while the judge is signed out: the laptop
+// would answer signed out again until they sign in, which sends everything.
+const retryAfterMs = 7000;
+let retryTimer = 0;
+function retryLater() {
+  clearTimeout(retryTimer);
+  if (signedOut || !Judge.unsent(state).length) return;
+  retryTimer = setTimeout(() => {
+    if (document.visibilityState === "visible") send();
+  }, retryAfterMs);
+}
+
+async function sendItems(items) {
   let reply;
   try {
     reply = await api.sendBatch(signIn.token, items, contest?.dataVersion ?? "");
@@ -334,7 +360,18 @@ root.addEventListener("click", event => {
   }
 });
 
+addEventListener("online", send);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") send();
+});
+
 render();
 if (signIn) {
   refreshContest().then(send);
+}
+
+// A secure context: through the tunnel (HTTPS) and on the laptop itself. The local network is plain HTTP, where the
+// browser has no service worker.
+if (window.isSecureContext && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/judge/sw.js").catch(err => console.warn("no offline reload", err));
 }

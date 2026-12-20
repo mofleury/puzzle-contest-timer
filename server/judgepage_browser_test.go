@@ -12,6 +12,7 @@ import (
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/page"
+	"github.com/chromedp/cdproto/target"
 	"github.com/chromedp/chromedp"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
@@ -41,6 +42,8 @@ type phone struct {
 	t    *testing.T
 	ctx  context.Context
 	base string
+	// workers holds a session on each service worker set offline, since closing it would drop the emulation.
+	workers map[target.ID]context.Context
 }
 
 const recordErrors = `window.jsErrors = [];
@@ -49,7 +52,13 @@ addEventListener("unhandledrejection", e => jsErrors.push(String(e.reason)));`
 
 func newPhone(t *testing.T, deps server.Deps) phone {
 	t.Helper()
-	p := phone{t: t, ctx: apptest.Browser(t, 60*time.Second), base: apptest.Serve(t, server.NewLocalNetworkRouter(deps), deps)}
+	return newPhoneAt(t, apptest.Serve(t, server.NewLocalNetworkRouter(deps), deps))
+}
+
+// newPhoneAt is a phone opening the judge page at base, such as a fake tunnel in front of the app.
+func newPhoneAt(t *testing.T, base string) phone {
+	t.Helper()
+	p := phone{t: t, ctx: apptest.Browser(t, 90*time.Second), base: base, workers: map[target.ID]context.Context{}}
 	p.do(apptest.Phone(), chromedp.Func(func(ctx context.Context, target *chromedp.Target) error {
 		if _, err := cdp.Call(ctx, target, emulation.SetTimezoneOverride, emulation.SetTimezoneOverrideParams{TimezoneID: "UTC"}); err != nil {
 			return err
@@ -84,14 +93,20 @@ func evaluate[T any](p phone, js string) T {
 // waitFor polls a JavaScript condition until it holds. A navigation briefly leaves no page to ask; polling goes on.
 func (p phone) waitFor(condition string) {
 	p.t.Helper()
+	p.waitWithin(5*time.Second, condition)
+}
+
+// waitWithin is waitFor with its own limit. The condition may be a promise.
+func (p phone) waitWithin(limit time.Duration, condition string) {
+	p.t.Helper()
 	var err error
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+	for deadline := time.Now().Add(limit); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
 		var holds bool
-		if holds, err = chromedp.Run(p.ctx, chromedp.Evaluate[bool](condition)); err == nil && holds {
+		if holds, err = chromedp.Run(p.ctx, chromedp.Evaluate[bool](condition, chromedp.EvalAwaitPromise)); err == nil && holds {
 			return
 		}
 	}
-	p.t.Fatalf("still not true after 5 s: %s (%v)\npage: %s", condition, err, p.text("body"))
+	p.t.Fatalf("still not true after %s: %s (%v)\npage: %s", limit, condition, err, p.text("body"))
 }
 
 // run runs a script for its effect.
@@ -598,6 +613,15 @@ func TestJudgeReducerInTheBrowser(t *testing.T) {
 		check("the reply sets status and flag", [s.outbox[0].status, s.outbox[0].flag.code], ["flagged", "dup"]);
 		check("clock gap allows half the round trip", s.clockGap, 800);
 		check("nothing unsent", J.unsent(s).length, 0);
+		check("800 ms passes the clock check", J.clockOff(s), false);
+		let c = run(J.initial(), {type: "clock", laptopTime: 10000, rtt: 200, phoneAt: 11200});
+		check("beyond 1 s fails the clock check", [J.clockOff(c), J.clockGapSeconds(c)], [true, 1]);
+		c = run(c, {type: "send_started"}, {type: "send_failed", at: 5});
+		check("a failed send makes the laptop unreachable", [J.laptopUnreachable(c), c.sending], [true, false]);
+		c = run(c, {type: "clock", laptopTime: NaN, rtt: 0, phoneAt: 6});
+		check("any reply clears it; one without the laptop time keeps the gap", [J.laptopUnreachable(c), c.clockGap], [false, 1100]);
+		c = run(c, {type: "unreachable", at: 7});
+		check("a failed contest data GET makes the laptop unreachable", J.laptopUnreachable(c), true);
 		s = run(s, {type: "reply", results: {f1: {status: "signed_out"}}, laptopTime: 0, rtt: 0, phoneAt: 0});
 		check("a signed-out item stays to send", J.unsent(s).map(i => i.id), ["f1"]);
 
@@ -635,7 +659,7 @@ func TestEveryRouterServesTheJudgePageUnderJudge(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			assertPage(t, get(t, router, "/judge/"), http.StatusOK, `id="judge-texts"`, `"judge.finish_button":"TERMINÉ"`, `"judge.finish_button":"FINISH"`)
-			for _, file := range []string{"app.js", "judge.js", "store.js", "api.js", "i18n.js", "view.js"} {
+			for _, file := range []string{"app.js", "judge.js", "store.js", "api.js", "i18n.js", "view.js", "sw.js"} {
 				res := get(t, router, "/judge/"+file)
 				if res.Code != http.StatusOK || !strings.Contains(res.Header().Get("Content-Type"), "javascript") {
 					t.Errorf("/judge/%s: %d %s", file, res.Code, res.Header().Get("Content-Type"))

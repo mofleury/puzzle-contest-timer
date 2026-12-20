@@ -7,6 +7,7 @@ package apptest
 
 import (
 	"context"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -29,7 +30,14 @@ import (
 // tunnel that is up and waits 2 s at most.
 func NewDeps(t *testing.T) server.Deps {
 	t.Helper()
-	log, lines, err := eventlog.Open(t.TempDir())
+	return NewDepsIn(t, t.TempDir())
+}
+
+// NewDepsIn is NewDeps over the contest logged in dataDir, as the app opens it at start: calling it again on the same
+// folder is a laptop restart.
+func NewDepsIn(t *testing.T, dataDir string) server.Deps {
+	t.Helper()
+	log, lines, err := eventlog.Open(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,20 +87,59 @@ func Record(t *testing.T, deps server.Deps, payloads ...contest.Payload) {
 // "http://127.0.0.1:40123". Pass server.NewLocalhostRouter(deps), or any router.
 func Serve(t *testing.T, router http.Handler, deps server.Deps) string {
 	t.Helper()
+	return StartServer(t, router, deps.Log).URL
+}
+
+// Server serves a router on one 127.0.0.1 port until the test ends. Stop then Start on the same port is a laptop
+// restart: a browser keeps its origin, and with it its IndexedDB and service worker.
+type Server struct {
+	URL  string
+	t    *testing.T
+	addr string
+	log  *slog.Logger
+	stop func()
+}
+
+func StartServer(t *testing.T, router http.Handler, log *slog.Logger) *Server {
+	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
+	s := &Server{t: t, addr: listener.Addr().String(), log: log, stop: func() {}}
+	s.URL = "http://" + s.addr
+	s.serve(listener, router)
+	t.Cleanup(s.Stop)
+	return s
+}
+
+// Stop closes the port and every open connection at once, as a laptop app that quits.
+func (s *Server) Stop() {
+	s.stop()
+	s.stop = func() {}
+}
+
+// Start serves the router on the port again, after Stop.
+func (s *Server) Start(router http.Handler, log *slog.Logger) {
+	s.t.Helper()
+	listener, err := net.Listen("tcp", s.addr)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	s.log = log
+	s.serve(listener, router)
+}
+
+func (s *Server) serve(listener net.Listener, router http.Handler) {
 	ctx, cancel := context.WithCancel(context.Background())
-	served := make(chan error)
-	go func() { served <- server.Serve(ctx, listener, router, deps.Log) }()
-	t.Cleanup(func() {
+	served := make(chan error, 1)
+	go func() { served <- server.Serve(ctx, listener, router, s.log) }()
+	s.stop = func() {
 		cancel()
 		if err := <-served; err != nil {
-			t.Error(err)
+			s.t.Error(err)
 		}
-	})
-	return "http://" + listener.Addr().String()
+	}
 }
 
 // Browser gives a context in which chromedp actions drive one headless Chrome tab; it ends after the timeout or when

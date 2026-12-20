@@ -294,6 +294,8 @@
   "judge.signin_again_help": "L'organisateur vous a déconnecté. Reconnectez-vous : ce qui n'est pas envoyé est gardé et partira ensuite.",
   "judge.signed_out": "Déconnecté : tout est gardé ici, rien ne part.",
   "judge.sign_in_again": "Se reconnecter",
+  "judge.clock_off": "⚠ Horloge décalée de {n} s : activez l'heure automatique",
+  "judge.laptop_unreachable": "📵 Ordinateur injoignable : tout est gardé ici",
   "judge.back": "‹ Retour",
   "judge.judge": "Juge : {name}",
   "judge.not_sent_one": "{n} non envoyé · Envoyer",
