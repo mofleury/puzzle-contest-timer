@@ -92,6 +92,10 @@ _Avoid_: Score, tally
 A mark on a finish or count that needs the organizer's decision, such as a number already finished or a finish past the time limit; flagged items are kept, never refused.
 _Avoid_: Error, rejection, warning
 
+**Correction**:
+An organizer's decision about a finish, a count or a round's start, such as discarding a duplicate or fixing a number, recorded as an event of its own; the original stays in the log.
+_Avoid_: Edit, override, fix
+
 **Event**:
 Something that happened during a contest and was recorded, such as a round's start or a finish; the contest's state is everything its events say.
 _Avoid_: Log entry, record, fact

@@ -17,3 +17,4 @@ restart, switching judges to the local network, the Windows firewall prompt), an
 
 ## Comments
 - 2026-12-20: From [Access control](09_access_control.md): check admin routes are unreachable on the local network and the tunnel, the tunnel big screen refuses a missing or wrong screen key, a revoked judge's queued messages resend after a new sign-in, and a QR code joins in one step on both phone platforms.
+- 2026-12-20: From [Resolving flags](10_resolving_flags.md): a test rebuilds the state from shuffled orders of the same judge messages and expects the same ranking; the rehearsal tunes the 30 s "arrived late" threshold and should provoke each of the six flags.

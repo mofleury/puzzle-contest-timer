@@ -47,6 +47,10 @@ tasks in `docs/tasks/` that are ready for an agent to pick up.
 - [Access control](09_access_control.md): judges sign in with their name and a shared 6-digit judge PIN carried by
   the QR code, valid the whole contest, revocable without losing queued messages; admin pages on localhost only; the
   big screen is also served on the local network (open) and the tunnel (screen key, 10 s refresh)
+- [Resolving flags](10_resolving_flags.md): flags are computed from the log, never stored; each organizer decision
+  (discard, restore, number or time correction, accept, add) is its own event with the laptop time, latest wins;
+  provisional rules rank flagged items until decided; judge messages are order-independent; item, team and full log
+  views
 
 ## Not yet specified
 
