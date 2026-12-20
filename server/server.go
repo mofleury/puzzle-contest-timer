@@ -69,6 +69,7 @@ func (h handlers) addShared(mux *http.ServeMux) {
 	mux.HandleFunc("GET /screen/{$}", h.screenPage)
 	mux.HandleFunc("GET /screen/ranking", h.screenRankingPart)
 	h.addJudgeAPI(mux)
+	h.addJudgePage(mux)
 }
 
 // AppHeader is on every response the app serves: the judge page's service worker caches and trusts only those.

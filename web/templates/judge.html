@@ -1,0 +1,17 @@
+{{define "page"}}<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{t "judge.title"}}</title>
+<link rel="stylesheet" href="/judge/judge.css">
+<script type="application/json" id="judge-texts">{{.Texts}}</script>
+<script type="module" src="/judge/app.js"></script>
+</head>
+<body class="judge">
+<div id="app"><p class="loading">{{t "judge.loading"}}</p></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<noscript><p>{{t "judge.no_script"}}</p></noscript>
+</body>
+</html>
+{{end}}

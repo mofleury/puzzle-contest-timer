@@ -117,3 +117,9 @@ func Browser(t *testing.T, timeout time.Duration) context.Context {
 	t.Cleanup(cancelTimeout)
 	return ctx
 }
+
+// Phone makes the tab the smallest phone the judge page supports: 360 x 740 CSS pixels, portrait. Run it after
+// Browser, before navigating: chromedp.Do(ctx, apptest.Phone(), chromedp.Navigate(url)).
+func Phone() chromedp.Action[chromedp.Void] {
+	return chromedp.EmulateViewport(360, 740, chromedp.EmulatePortrait)
+}

@@ -1,0 +1,110 @@
+/* The judge page, phone first: fits 360 px wide in French. The keypad never moves: the name line above it has a
+   fixed height and every warning sits below it. */
+
+:root {
+  --bg: #f6f6f4; --card: #fff; --ink: #1d1d1f; --mute: #6b6b70; --line: #e2e2e0;
+  --accent: #1f6feb; --ok: #1a7f37; --warn: #b35900; --bad: #c62828;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+button { font: inherit; color: inherit; border: 1px solid var(--line); background: var(--card);
+  border-radius: 10px; padding: 10px 12px; min-height: 44px; cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: .4; }
+button.link { border: 0; background: none; padding: 0 4px; min-height: 0; color: var(--accent);
+  text-decoration: underline; }
+h2 { margin: 18px 0 8px; font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); }
+.small { font-size: 13px; color: var(--mute); }
+.center { text-align: center; margin-top: 10px; }
+.empty, .hint { color: var(--mute); font-size: 14px; overflow-wrap: anywhere; }
+.loading { padding: 24px; color: var(--mute); }
+
+#app { height: 100dvh; display: flex; flex-direction: column; max-width: 520px; margin: 0 auto; }
+
+.top { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--card);
+  border-bottom: 1px solid var(--line); }
+.who { flex: 1; min-width: 0; }
+.clock { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.name { font-size: 13px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pill { border-radius: 999px; padding: 6px 10px; font-size: 14px; font-weight: 600; border: 0; max-width: 60%;
+  text-align: center; }
+.pill.ok { background: #e6f4ea; color: var(--ok); }
+.pill.warn { background: #fff0e0; color: var(--warn); }
+.lang { padding: 6px 8px; font-size: 13px; font-weight: 700; }
+
+.main { flex: 1; overflow-y: auto; padding: 10px 12px; }
+.issues { padding: 4px 12px 6px; background: var(--card); border-top: 1px solid var(--line); }
+.issue { display: flex; align-items: center; gap: 8px; margin-top: 4px; padding: 3px 8px; border-radius: 6px;
+  font-size: 13px; background: #fde8e8; color: var(--bad); }
+.issue span { flex: 1; }
+.issue button { min-height: 36px; padding: 4px 10px; }
+.tabs { display: flex; border-top: 1px solid var(--line); background: var(--card); }
+.tabs button { flex: 1; border: 0; border-radius: 0; padding: 12px 4px; background: none; }
+.tabs button.on { color: var(--accent); font-weight: 700; box-shadow: inset 0 3px 0 var(--accent); }
+
+.finish { width: 100%; height: 28vh; min-height: 140px; border: 0; border-radius: 18px;
+  background: var(--accent); color: #fff; font-size: 34px; font-weight: 800; letter-spacing: .04em; }
+.finish:active { filter: brightness(.85); }
+.finish small { display: block; font-size: 14px; font-weight: 400; letter-spacing: 0; opacity: .85; }
+.finish-mini { background: var(--accent); color: #fff; border: 0; font-weight: 700; white-space: nowrap; }
+.wide { width: 100%; }
+
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--card);
+  border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 8px; }
+.row .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.row.waiting { flex-wrap: nowrap; border-color: #9cc0f5; }
+.row.gone .grow { text-decoration: line-through; color: var(--mute); }
+.big { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.marks { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.badge { font-size: 12px; font-weight: 700; padding: 3px 7px; border-radius: 6px; white-space: nowrap; }
+.b-not_sent, .b-signed_out { background: #fff0e0; color: var(--warn); }
+.b-sent { background: #e6f4ea; color: var(--ok); }
+.b-flagged { background: #fde8e8; color: var(--bad); }
+.b-error, .b-invalid { background: var(--bad); color: #fff; }
+.flag { flex-basis: 100%; color: var(--bad); font-size: 14px; overflow-wrap: anywhere; }
+.actions { flex-basis: 100%; display: flex; gap: 6px; justify-content: flex-end; }
+.danger { color: var(--bad); }
+.armed { background: var(--bad); color: #fff; border-color: var(--bad); }
+
+.entry-head { display: flex; align-items: center; gap: 8px; }
+.entry-head .grow { flex: 1; min-width: 0; }
+.tap-time { text-align: center; margin-top: 6px; }
+.adjust { display: flex; gap: 6px; justify-content: center; margin: 6px 0; }
+.adjust button { padding: 6px 8px; flex: 0 1 auto; }
+.display { font-size: 36px; font-weight: 800; text-align: center; min-height: 52px; letter-spacing: .05em;
+  background: var(--card); border: 2px solid var(--line); border-radius: 12px; margin: 8px 0 4px;
+  font-variant-numeric: tabular-nums; }
+.display.focus { border-color: var(--accent); }
+.display .hint { font-size: 15px; font-weight: 400; letter-spacing: 0; line-height: 48px; }
+.team { text-align: center; height: 46px; overflow: hidden; }
+.team .names { font-size: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.team .names.unknown { color: var(--mute); }
+.derived { text-align: center; height: 18px; }
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+.keypad button { font-size: 26px; font-weight: 700; padding: 8px 0; }
+.keypad .confirm { background: var(--ok); color: #fff; border: 0; font-size: 17px; line-height: 1.1; padding: 0 4px; }
+.warns { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.warnbox { background: #fff0e0; color: var(--warn); border-radius: 8px; padding: 6px 8px; text-align: center;
+  overflow-wrap: anywhere; }
+.toggle { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-top: 4px; }
+.toggle button { flex: 1; border: 0; border-radius: 0; }
+.toggle button.on { background: var(--accent); color: #fff; font-weight: 700; }
+
+/* The issues footer takes room from the bottom: shorter keys keep the confirm key above it. */
+#app:has(.issues) .keypad { gap: 6px; }
+#app:has(.issues) .keypad button { padding: 3px 0; }
+
+.toast { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); background: var(--ink); color: #fff;
+  padding: 10px 14px; border-radius: 10px; max-width: 90vw; z-index: 20; font-weight: 600; text-align: center; }
+.toast[hidden] { display: none; }
+
+.signin { padding: 16px; max-width: 420px; margin: 0 auto; width: 100%; }
+.signin-head { display: flex; align-items: center; gap: 8px; }
+.signin-head h1 { flex: 1; font-size: 22px; }
+.signin form { display: flex; flex-direction: column; gap: 12px; }
+.signin label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+.signin input { font: inherit; font-size: 20px; padding: 10px; min-height: 48px; border: 2px solid var(--line);
+  border-radius: 10px; width: 100%; }
+.signin .primary { background: var(--accent); color: #fff; border: 0; font-weight: 700; font-size: 18px; }
+.signin-error { margin: 0; min-height: 1.35em; color: var(--bad); }
+.note { background: #fff0e0; color: var(--warn); border-radius: 8px; padding: 8px; }

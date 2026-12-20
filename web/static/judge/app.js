@@ -1,0 +1,340 @@
+// The judge page: wires the reducer to IndexedDB, the laptop's API and the screens. A state change that must outlive
+// the page is saved before it is shown, so the screen never says recorded before the phone has kept it.
+
+import * as Judge from "./judge.js";
+import * as api from "./api.js";
+import { openStore } from "./store.js";
+import { makeTexts, langs, timeOfDay } from "./i18n.js";
+import { renderApp, renderSignIn, contestView, agoText } from "./view.js";
+
+const root = document.getElementById("app");
+const toastBox = document.getElementById("toast");
+const allTexts = JSON.parse(document.getElementById("judge-texts").textContent);
+
+const store = await openStore();
+const saved = await store.load();
+let state = Judge.initial(saved.judge);
+let signIn = saved.signIn;
+let contest = saved.contest;
+let lang = langs.includes(saved.lang) ? saved.lang : "fr";
+let texts = makeTexts(allTexts, lang);
+let signedOut = false;
+let armed = null;
+let armedTimer = 0;
+let toastTimer = 0;
+let form = null;
+
+const fragmentPin = () => new URLSearchParams(location.hash.slice(1)).get("pin");
+let pinInFragment = fragmentPin();
+if (signIn) {
+  dropFragment();
+} else {
+  form = signInForm(false);
+}
+
+// The QR URL opened again in the tab already showing the page changes only the fragment: no reload.
+addEventListener("hashchange", () => {
+  if (signIn) {
+    dropFragment();
+    return;
+  }
+  pinInFragment = fragmentPin();
+  if (form && pinInFragment) {
+    form = { ...form, needsPin: form.again };
+    render();
+  }
+});
+
+function signInForm(again) {
+  return { again, name: signIn?.name ?? "", pin: "", needsPin: again || !pinInFragment, error: "", busy: false };
+}
+
+function dropFragment() {
+  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+}
+
+function newId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function ui() {
+  const issues = signedOut && !form
+    ? [{ text: texts.t("signed_out"), act: "signin_again", button: texts.t("sign_in_again") }]
+    : [];
+  return { texts, contest: contestView(contest?.data), name: signIn?.name ?? "", armed, now: Date.now(), issues };
+}
+
+// A render replaces the buttons; one landing between a press and its release would swallow the tap, so it waits.
+let pointerDown = false;
+let renderPending = false;
+document.addEventListener("pointerdown", () => { pointerDown = true; }, true);
+for (const type of ["pointerup", "pointercancel"]) {
+  document.addEventListener(type, () => {
+    pointerDown = false;
+    if (renderPending) setTimeout(render, 0);
+  }, true);
+}
+
+function render() {
+  if (pointerDown) {
+    renderPending = true;
+    return;
+  }
+  renderPending = false;
+  document.documentElement.lang = lang;
+  document.title = texts.t("title");
+  if (form) {
+    const focused = document.activeElement?.id;
+    root.innerHTML = renderSignIn(form, ui());
+    if (focused) document.getElementById(focused)?.focus();
+    return;
+  }
+  root.innerHTML = renderApp(state, ui());
+}
+
+function tick() {
+  const view = ui();
+  for (const clock of root.querySelectorAll("[data-clock]")) clock.textContent = timeOfDay(view.now);
+  for (const label of root.querySelectorAll("[data-ago]")) label.textContent = agoText(+label.dataset.ago, view);
+}
+setInterval(tick, 1000);
+
+function toast(text) {
+  toastBox.textContent = text;
+  toastBox.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toastBox.hidden = true; }, 2500);
+}
+
+// Actions run one at a time, in order. onDone runs once the new state is saved and shown.
+let queue = Promise.resolve();
+function dispatch(action, onDone = () => {}) {
+  queue = queue.then(async () => {
+    const next = Judge.reduce(state, action);
+    if (Judge.persistedChanged(state, next)) {
+      try {
+        await store.saveJudge(Judge.persisted(next));
+      } catch (err) {
+        console.error("cannot save on the phone", err);
+        toast(texts.t("not_saved"));
+        return;
+      }
+    }
+    state = next;
+    render();
+    onDone(next);
+  });
+  return queue;
+}
+
+function arm(key, act) {
+  clearTimeout(armedTimer);
+  if (armed === key) {
+    armed = null;
+    act();
+    return;
+  }
+  armed = key;
+  armedTimer = setTimeout(() => { armed = null; render(); }, 3000);
+  render();
+}
+
+async function keepContest(reply) {
+  if (!reply.body?.data) return;
+  contest = { data: reply.body.data, dataVersion: reply.body.data_version };
+  try {
+    await store.saveContest(contest);
+  } catch (err) {
+    console.error("cannot keep the contest data", err);
+  }
+  render();
+}
+
+function laptopTimeOf(reply) {
+  return Date.parse(reply.body?.laptop_time);
+}
+
+async function refreshContest() {
+  if (!signIn) return;
+  let reply;
+  try {
+    reply = await api.fetchContest(signIn.token);
+  } catch {
+    return;
+  }
+  if (reply.status === 401) {
+    signedOut = true;
+    render();
+    return;
+  }
+  if (reply.status !== 200) return;
+  await dispatch({ type: "clock", laptopTime: laptopTimeOf(reply), rtt: reply.rtt, phoneAt: reply.phoneAt });
+  await keepContest(reply);
+}
+
+async function send() {
+  if (!signIn || state.sending) return;
+  const items = Judge.unsent(state);
+  if (!items.length) return;
+  await dispatch({ type: "send_started" });
+  let reply;
+  try {
+    reply = await api.sendBatch(signIn.token, items, contest?.dataVersion ?? "");
+  } catch {
+    await dispatch({ type: "send_failed", at: Date.now() });
+    return;
+  }
+  if (reply.status === 401) {
+    signedOut = true;
+    await dispatch({ type: "reply", results: {}, laptopTime: laptopTimeOf(reply), rtt: reply.rtt, phoneAt: reply.phoneAt });
+    return;
+  }
+  if (reply.status !== 200 || !reply.body?.results) {
+    await dispatch({ type: "send_failed", at: Date.now() });
+    return;
+  }
+  const results = reply.body.results;
+  signedOut = Object.values(results).some(r => r.status === "signed_out");
+  await dispatch({ type: "reply", results, laptopTime: laptopTimeOf(reply), rtt: reply.rtt, phoneAt: reply.phoneAt });
+  await keepContest(reply);
+  const sentIds = new Set(items.map(i => i.id));
+  if (Judge.unsent(state).some(i => !sentIds.has(i.id))) send();
+}
+
+async function submitSignIn(name, pin) {
+  form = { ...form, name, pin, busy: true, error: "" };
+  render();
+  let reply;
+  try {
+    reply = await api.signIn(name, pin);
+  } catch {
+    form = { ...form, busy: false, error: "signin_unreachable" };
+    render();
+    return;
+  }
+  if (reply.status !== 200) {
+    const known = ["wrong_pin", "name_missing"];
+    const code = reply.body?.error;
+    form = { ...form, busy: false, error: known.includes(code) ? `signin_${code}` : "signin_failed" };
+    render();
+    return;
+  }
+  const next = { token: reply.body.token, judgeId: reply.body.judge_id, name: reply.body.name };
+  try {
+    await store.saveSignIn(next);
+  } catch (err) {
+    console.error("cannot keep the sign-in", err);
+    form = { ...form, busy: false, error: "signin_not_saved" };
+    render();
+    return;
+  }
+  signIn = next;
+  signedOut = false;
+  form = null;
+  dropFragment();
+  render();
+  await refreshContest();
+  send();
+}
+
+root.addEventListener("submit", event => {
+  event.preventDefault();
+  const data = new FormData(event.target);
+  submitSignIn(String(data.get("name") ?? "").trim(), String(data.get("pin") ?? pinInFragment ?? "").trim());
+});
+
+root.addEventListener("input", event => {
+  if (form && (event.target.name === "name" || event.target.name === "pin")) form[event.target.name] = event.target.value;
+});
+
+async function switchLang() {
+  const next = lang === "fr" ? "en" : "fr";
+  try {
+    await store.saveLang(next);
+  } catch (err) {
+    console.error("cannot keep the language", err);
+  }
+  lang = next;
+  texts = makeTexts(allTexts, lang);
+  render();
+}
+
+function parseTimeOfDay(text, near) {
+  const m = text?.trim().match(/^(\d{1,2})[:h](\d{2})(?::(\d{2}))?$/);
+  if (!m) return null;
+  const day = new Date(near);
+  day.setHours(+m[1], +m[2], +(m[3] ?? 0), 0);
+  return day.getTime();
+}
+
+root.addEventListener("click", event => {
+  const el = event.target.closest("[data-act]");
+  if (!el) return;
+  const t = texts.t;
+  const id = el.dataset.id;
+  const view = contestView(contest?.data);
+  switch (el.dataset.act) {
+    case "lang": switchLang(); break;
+    case "signin_again": form = signInForm(true); render(); break;
+    case "signin_cancel": form = null; render(); break;
+    case "send": send(); break;
+    case "tap": {
+      const at = Date.now();
+      dispatch({ type: "tap", id: newId(), at }, () => toast(t("toast_tap", { time: timeOfDay(at) })));
+      break;
+    }
+    case "open": dispatch({ type: "open_waiting", id }); break;
+    case "delete_waiting":
+      arm(`delete:${id}`, () => dispatch({ type: "delete_waiting", id }, () => toast(t("toast_deleted"))));
+      break;
+    case "adjust": dispatch({ type: "adjust", delta: +el.dataset.delta }); break;
+    case "undo": dispatch({ type: "undo_adjust" }); break;
+    case "set_time": {
+      const w = Judge.current(state);
+      if (!w) break;
+      const time = parseTimeOfDay(prompt(t("time_prompt"), timeOfDay(Judge.timeOf(w))), w.tapTime);
+      if (time != null) dispatch({ type: "set_time", time });
+      break;
+    }
+    case "key": dispatch({ type: "key", key: el.dataset.key }); break;
+    case "confirm_finish": {
+      const w = Judge.current(state);
+      const number = +state.draft.number;
+      const fixing = state.editing === "fix";
+      if (!w) break;
+      dispatch({ type: "confirm_finish", id: newId(), cancelId: newId(), at: Date.now() }, () => {
+        toast(t(fixing ? "toast_fixed" : "toast_finish", { number, elapsed: view.elapsed(number, Judge.timeOf(w)) }));
+        send();
+      });
+      break;
+    }
+    case "cancel":
+      arm(`cancel:${id}`, () => {
+        const f = Judge.finishOf(state, id);
+        dispatch({ type: "cancel_finish", of: id, id: newId(), at: Date.now() }, () => {
+          toast(t("toast_cancelled", { number: f.number }));
+          send();
+        });
+      });
+      break;
+    case "fix": dispatch({ type: "fix_open", of: id, returnTo: state.screen }); break;
+    case "count_next": dispatch({ type: "count_field", field: "pieces" }); break;
+    case "count_field": dispatch({ type: "count_field", field: el.dataset.field }); break;
+    case "count_mode": dispatch({ type: "count_mode", mode: el.dataset.mode }); break;
+    case "confirm_count": {
+      const d = state.draft;
+      dispatch({ type: "confirm_count", id: newId(), at: Date.now() }, () => {
+        toast(t(`toast_count_${d.mode}`, { number: d.countNumber, pieces: d.pieces }));
+        send();
+      });
+      break;
+    }
+    case "nav": dispatch({ type: "nav", screen: el.dataset.screen }); break;
+  }
+});
+
+render();
+if (signIn) {
+  refreshContest().then(send);
+}

@@ -1,0 +1,646 @@
+package server_test
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/emulation"
+	"github.com/chromedp/cdproto/page"
+	"github.com/chromedp/chromedp"
+
+	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/internal/apptest"
+	"github.com/mofleury/puzzle-contest-timer/server"
+)
+
+const judgePin = "424242"
+
+// judgePageContest is a contest whose Solo round started now (90 min limit), with the Duo round not started.
+func judgePageContest(t *testing.T, deps server.Deps) {
+	t.Helper()
+	setupContest(t, deps)
+	record(t, deps,
+		contest.JudgePinSet{Pin: judgePin},
+		contest.TeamAdded{Number: 1, Names: "Anna Martin", RoundID: "r1"},
+		contest.TeamAdded{Number: 2, Names: "Paul Durand", RoundID: "r1"},
+		contest.TeamAdded{Number: 3, Names: "Zoé Leroy", RoundID: "r1"},
+		contest.TeamAdded{Number: 4, Names: "Duo team", RoundID: "r2"},
+		contest.RoundStarted{RoundID: "r1"},
+	)
+}
+
+// phone drives the judge page in a 360 px wide headless Chrome, in UTC so times read the same as in Go. It records the
+// page's uncaught errors, and fails the test on any at the end.
+type phone struct {
+	t    *testing.T
+	ctx  context.Context
+	base string
+}
+
+const recordErrors = `window.jsErrors = [];
+addEventListener("error", e => jsErrors.push(String(e.message)));
+addEventListener("unhandledrejection", e => jsErrors.push(String(e.reason)));`
+
+func newPhone(t *testing.T, deps server.Deps) phone {
+	t.Helper()
+	p := phone{t: t, ctx: apptest.Browser(t, 60*time.Second), base: apptest.Serve(t, server.NewLocalNetworkRouter(deps), deps)}
+	p.do(apptest.Phone(), chromedp.Func(func(ctx context.Context, target *chromedp.Target) error {
+		if _, err := cdp.Call(ctx, target, emulation.SetTimezoneOverride, emulation.SetTimezoneOverrideParams{TimezoneID: "UTC"}); err != nil {
+			return err
+		}
+		_, err := cdp.Call(ctx, target, page.AddScriptToEvaluateOnNewDocument, page.AddScriptToEvaluateOnNewDocumentParams{Source: recordErrors})
+		return err
+	}))
+	t.Cleanup(func() {
+		if errs := evaluate[[]string](p, `window.jsErrors ?? []`); len(errs) > 0 {
+			t.Errorf("errors on the page: %v", errs)
+		}
+	})
+	return p
+}
+
+func (p phone) do(actions ...chromedp.Action[chromedp.Void]) {
+	p.t.Helper()
+	if err := chromedp.Do(p.ctx, actions...); err != nil {
+		p.t.Fatal(err)
+	}
+}
+
+func evaluate[T any](p phone, js string) T {
+	p.t.Helper()
+	v, err := chromedp.Run(p.ctx, chromedp.Evaluate[T](js, chromedp.EvalAwaitPromise))
+	if err != nil {
+		p.t.Fatalf("%s: %v", js, err)
+	}
+	return v
+}
+
+// waitFor polls a JavaScript condition until it holds. A navigation briefly leaves no page to ask; polling goes on.
+func (p phone) waitFor(condition string) {
+	p.t.Helper()
+	var err error
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		var holds bool
+		if holds, err = chromedp.Run(p.ctx, chromedp.Evaluate[bool](condition)); err == nil && holds {
+			return
+		}
+	}
+	p.t.Fatalf("still not true after 5 s: %s (%v)\npage: %s", condition, err, p.text("body"))
+}
+
+// run runs a script for its effect.
+func (p phone) run(js string) {
+	p.t.Helper()
+	evaluate[any](p, js+"; null")
+}
+
+func (p phone) text(selector string) string {
+	p.t.Helper()
+	return evaluate[string](p, fmt.Sprintf(`document.querySelector(%q)?.innerText ?? ""`, selector))
+}
+
+// click clicks like a finger. A render may replace the element between finding it and clicking it; the click is
+// then tried again on the new element.
+func (p phone) click(selector string) {
+	p.t.Helper()
+	var err error
+	for range 5 {
+		if err = chromedp.Do(p.ctx, chromedp.Click(chromedp.CSS(selector))); err == nil || !strings.Contains(err.Error(), "node") {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if err != nil {
+		p.t.Fatalf("click %s: %v", selector, err)
+	}
+}
+
+// keys taps digits on the keypad; "<" is the erase key.
+func (p phone) keys(digits string) {
+	p.t.Helper()
+	for _, d := range digits {
+		key := string(d)
+		if d == '<' {
+			key = "⌫"
+		}
+		p.click(fmt.Sprintf(`.keypad [data-key=%q]`, key))
+	}
+}
+
+func (p phone) open(fragment string) {
+	p.t.Helper()
+	p.do(chromedp.Navigate(p.base + "/judge/" + fragment))
+	p.waitFor(`document.querySelector("#signin-name, .tabs") !== null`)
+}
+
+func (p phone) signIn(name string) {
+	p.t.Helper()
+	p.open("#pin=" + judgePin)
+	p.do(chromedp.SendKeys(chromedp.CSS("#signin-name"), name))
+	p.click(`.signin button[type=submit]`)
+	p.waitFor(`document.querySelector(".tabs") !== null`)
+}
+
+func (p phone) tab(screen string) {
+	p.t.Helper()
+	p.click(fmt.Sprintf(`.tabs [data-screen=%q]`, screen))
+}
+
+// recordFinish taps TERMINÉ, opens the tap and confirms it with the number.
+func (p phone) recordFinish(number string) {
+	p.t.Helper()
+	p.tab("finish")
+	p.click(`[data-act=tap]`)
+	p.waitFor(`document.querySelector(".row.waiting button[data-act=open]") !== null`)
+	p.click(`.row.waiting button[data-act=open]`)
+	p.keys(number)
+	p.click(`[data-act=confirm_finish]`)
+}
+
+// itemText is the text of Ma liste's row for the latest item whose first line starts with prefix.
+func (p phone) itemText(prefix string) string {
+	p.t.Helper()
+	return evaluate[string](p, fmt.Sprintf(`[...document.querySelectorAll("[data-item]")]
+		.find(row => row.querySelector(".big").innerText.startsWith(%q))?.innerText ?? ""`, prefix))
+}
+
+func (p phone) waitItem(prefix, want string) {
+	p.t.Helper()
+	p.waitFor(fmt.Sprintf(`[...document.querySelectorAll("[data-item]")]
+		.some(row => row.querySelector(".big").innerText.startsWith(%q) && row.innerText.includes(%q))`, prefix, want))
+}
+
+// fitsPhone fails when anything on the page reaches past the 360 px wide screen.
+func (p phone) fitsPhone(screen string) {
+	p.t.Helper()
+	wide := evaluate[[]string](p, `[...document.querySelectorAll("body *")]
+		.filter(el => el.getClientRects().length && el.getBoundingClientRect().right > innerWidth + 0.5)
+		.map(el => el.outerHTML.slice(0, 80))`)
+	if len(wide) > 0 {
+		p.t.Errorf("%s: wider than the screen: %v", screen, wide)
+	}
+	if width := evaluate[int](p, `innerWidth`); width != 360 {
+		p.t.Errorf("viewport %d px wide, want 360", width)
+	}
+}
+
+func judgeFinishes(deps server.Deps) []contest.Finish {
+	var finishes []contest.Finish
+	for _, f := range deps.Store.State().Finishes {
+		if f.Judge != "j-other" {
+			finishes = append(finishes, f)
+		}
+	}
+	return finishes
+}
+
+func TestJudgeJoinsFromTheQRCodeAndKeepsTheSignInWhenReopeningIt(t *testing.T) {
+	deps := newDeps(t)
+	judgePageContest(t, deps)
+	p := newPhone(t, deps)
+
+	p.open("#pin=" + judgePin)
+	if evaluate[bool](p, `document.querySelector("#signin-pin") !== null`) {
+		t.Error("the PIN is asked although the QR URL carries it")
+	}
+	if lang := evaluate[string](p, `document.documentElement.lang`); lang != "fr" {
+		t.Errorf("page language %q, want fr by default", lang)
+	}
+	p.fitsPhone("sign-in")
+	p.do(chromedp.SendKeys(chromedp.CSS("#signin-name"), "Léa"))
+	p.click(`.signin button[type=submit]`)
+	p.waitFor(`document.querySelector(".tabs") !== null`)
+
+	if name := p.text(".top .name"); name != "Juge : Léa" {
+		t.Errorf("header name %q", name)
+	}
+	if href := evaluate[string](p, `location.href`); strings.Contains(href, "#") || strings.Contains(href, judgePin) {
+		t.Errorf("the address bar still shows the fragment: %s", href)
+	}
+	judges := contest.SignedInJudges(deps.Store.State())
+	if len(judges) != 1 || judges[0].Name != "Léa" {
+		t.Fatalf("signed-in judges %+v, want Léa", judges)
+	}
+
+	p.recordFinish("1")
+	p.tab("finish")
+	p.click(`[data-act=tap]`)
+	p.waitFor(`document.querySelectorAll(".row.waiting").length === 1`)
+
+	p.do(chromedp.Navigate("about:blank"))
+	p.open("#pin=" + judgePin)
+	p.waitFor(`document.querySelector(".tabs") !== null`)
+	if href := evaluate[string](p, `location.href`); strings.Contains(href, "#") {
+		t.Errorf("the address bar still shows the fragment after reopening: %s", href)
+	}
+	if n := len(contest.SignedInJudges(deps.Store.State())); n != 1 {
+		t.Errorf("%d sign-ins after reopening the QR URL, want the first one kept", n)
+	}
+	if rows := evaluate[int](p, `document.querySelectorAll(".row.waiting").length`); rows != 1 {
+		t.Errorf("%d waiting taps after reopening, want 1", rows)
+	}
+	p.tab("list")
+	p.waitItem("1 ·", "envoyé")
+}
+
+func TestJudgeWithoutTheQRCodeTypesThePin(t *testing.T) {
+	deps := newDeps(t)
+	judgePageContest(t, deps)
+	p := newPhone(t, deps)
+
+	p.open("")
+	p.do(
+		chromedp.SendKeys(chromedp.CSS("#signin-name"), "Marc"),
+		chromedp.SendKeys(chromedp.CSS("#signin-pin"), "000000"),
+	)
+	p.click(`.signin button[type=submit]`)
+	p.waitFor(`document.querySelector(".signin-error").innerText.includes("Code PIN incorrect")`)
+	p.run(`document.querySelector("#signin-pin").value = ""`)
+	p.do(chromedp.SendKeys(chromedp.CSS("#signin-pin"), judgePin))
+	p.click(`.signin button[type=submit]`)
+	p.waitFor(`document.querySelector(".tabs") !== null`)
+	if n := len(contest.SignedInJudges(deps.Store.State())); n != 1 {
+		t.Errorf("%d sign-ins, want 1", n)
+	}
+}
+
+func TestJudgeRecordsAFinishAndAnUnknownNumber(t *testing.T) {
+	deps := newDeps(t)
+	judgePageContest(t, deps)
+	p := newPhone(t, deps)
+	p.signIn("Léa")
+
+	p.click(`[data-act=tap]`)
+	p.waitFor(`document.querySelector(".row.waiting") !== null`)
+	p.fitsPhone("finish screen with a waiting tap")
+	p.click(`.row.waiting button[data-act=open]`)
+	p.keys("2")
+	if names := p.text(".team .names"); names != "Paul Durand" {
+		t.Errorf("name line %q, want Paul Durand", names)
+	}
+	if label := p.text(".confirm"); label != "Valider" {
+		t.Errorf("confirm key %q, want Valider", label)
+	}
+	p.click(`[data-act=confirm_finish]`)
+	p.waitFor(`document.querySelector("#toast").innerText.startsWith("2 · ")`)
+	p.waitItem("2 ·", "envoyé")
+	finishes := judgeFinishes(deps)
+	if len(finishes) != 1 || finishes[0].Number != 2 {
+		t.Fatalf("logged finishes %+v, want one for 2", finishes)
+	}
+
+	p.click(`[data-act=tap]`)
+	p.waitFor(`document.querySelector(".row.waiting") !== null`)
+	p.click(`.row.waiting button[data-act=open]`)
+	keypadTop := evaluate[float64](p, `document.querySelector(".keypad").getBoundingClientRect().top`)
+	p.keys("77")
+	if names := p.text(".team .names"); names != "?" {
+		t.Errorf("name line %q for an unknown number, want ?", names)
+	}
+	if warning := p.text(".warns"); !strings.Contains(warning, "77 n'est pas dans la liste. Vérifiez le badge.") {
+		t.Errorf("warning %q", warning)
+	}
+	if label := p.text(".confirm"); label != "Valider quand même" {
+		t.Errorf("confirm key %q, want Valider quand même", label)
+	}
+	if top := evaluate[float64](p, `document.querySelector(".keypad").getBoundingClientRect().top`); top != keypadTop {
+		t.Errorf("the keypad moved from %v to %v when the warning showed", keypadTop, top)
+	}
+	p.fitsPhone("number pad with a warning")
+	p.click(`[data-act=confirm_finish]`)
+	p.tab("list")
+	p.waitItem("77 ·", "envoyé, signalé")
+	if got := p.itemText("77 ·"); !strings.Contains(got, "77 n'est pas dans la liste des équipes.") {
+		t.Errorf("Ma liste row %q, want the unknown number worded", got)
+	}
+}
+
+func TestPadMovesToTheOldestWaitingTapAfterConfirming(t *testing.T) {
+	deps := newDeps(t)
+	judgePageContest(t, deps)
+	p := newPhone(t, deps)
+	p.signIn("Léa")
+
+	p.click(`[data-act=tap]`)
+	p.waitFor(`document.querySelectorAll(".row.waiting").length === 1`)
+	p.click(`[data-act=tap]`)
+	p.waitFor(`document.querySelectorAll(".row.waiting").length === 2`)
+	if tab := p.text(`.tabs .on`); tab != "Terminé (2)" {
+		t.Errorf("tab %q, want Terminé (2)", tab)
+	}
+	firstTap := p.text(".row.waiting .big")
+	p.click(`.row.waiting button[data-act=open]`)
+	if shown := p.text(".tap-time .big"); shown != firstTap {
+		t.Errorf("pad opened on %q, want the oldest tap %q", shown, firstTap)
+	}
+	p.keys("1")
+	p.click(`[data-act=confirm_finish]`)
+	p.waitFor(`document.querySelector("[data-display=number]")?.innerText.trim() === ""`)
+	if others := p.text(".entry-head .grow"); others != "" {
+		t.Errorf("pad says %q, want no other tap waiting", others)
+	}
+	p.click(`[data-act="nav"][data-screen="back"]`)
+	if rows := evaluate[int](p, `document.querySelectorAll(".row.waiting").length`); rows != 1 {
+		t.Errorf("%d waiting taps, want the second one left", rows)
+	}
+}
+
+func TestJudgeFixesAndDeletesOwnFinishesAndWaitingTaps(t *testing.T) {
+	deps := newDeps(t)
+	judgePageContest(t, deps)
+	p := newPhone(t, deps)
+	p.signIn("Léa")
+
+	p.recordFinish("1")
+	p.tab("list")
+	p.waitItem("1 ·", "envoyé")
+	first := judgeFinishes(deps)[0]
+
+	p.click(`[data-item] [data-act=fix]`)
+	if shown := p.text("[data-display=number]"); shown != "1" {
+		t.Errorf("Corriger opened the pad with %q, want 1", shown)
+	}
+	p.keys("<3")
+	p.click(`[data-act="nav"][data-screen="back"]`)
+	if n := evaluate[int](p, `document.querySelectorAll("[data-item]").length`); n != 1 {
+		t.Errorf("‹ Retour from a fix left %d items, want 1", n)
+	}
+	p.click(`[data-item] [data-act=fix]`)
+	p.keys("<3")
+	if label := p.text(".confirm"); label != "Enregistrer" {
+		t.Errorf("confirm key %q while fixing, want Enregistrer", label)
+	}
+	p.click(`[data-act=confirm_finish]`)
+	p.waitItem("3 ·", "envoyé")
+	p.waitItem("1 ·", "corrigé")
+	state := deps.Store.State()
+	if _, cancelled := cancelledFinishes(state)[first.FinishID]; !cancelled {
+		t.Errorf("the fixed finish %s is not cancelled on the laptop", first.FinishID)
+	}
+	var fixed *contest.Finish
+	for _, f := range judgeFinishes(deps) {
+		if f.Number == 3 {
+			fixed = &f
+		}
+	}
+	if fixed == nil || !fixed.TapTime.Equal(first.TapTime) {
+		t.Fatalf("fixed finish %+v, want number 3 with the tap time %s", fixed, first.TapTime)
+	}
+
+	p.click(`[data-item] [data-act=cancel]`)
+	if label := p.text(`[data-item] [data-act=cancel]`); label != "Supprimer ?" {
+		t.Errorf("first tap on Supprimer shows %q, want Supprimer ?", label)
+	}
+	p.click(`[data-item] [data-act=cancel]`)
+	p.waitItem("3 ·", "supprimé")
+	p.waitFor(`document.querySelector(".pill.ok") !== null`)
+	if _, cancelled := cancelledFinishes(deps.Store.State())[fixed.FinishID]; !cancelled {
+		t.Errorf("Supprimer did not cancel %s on the laptop", fixed.FinishID)
+	}
+	p.tab("finish")
+	if rows := evaluate[int](p, `document.querySelectorAll(".row.waiting").length`); rows != 0 {
+		t.Errorf("%d waiting taps after Supprimer, want none", rows)
+	}
+
+	p.click(`[data-act=tap]`)
+	p.waitFor(`document.querySelectorAll(".row.waiting").length === 1`)
+	p.click(`.row.waiting [data-act=delete_waiting]`)
+	if label := p.text(`.row.waiting [data-act=delete_waiting]`); label != "Supprimer ?" {
+		t.Errorf("first tap on the bin shows %q, want Supprimer ?", label)
+	}
+	p.waitFor(`document.querySelector(".row.waiting [data-act=delete_waiting]").innerText === "🗑"`)
+	p.click(`.row.waiting [data-act=delete_waiting]`)
+	p.click(`.row.waiting [data-act=delete_waiting]`)
+	p.waitFor(`document.querySelectorAll(".row.waiting").length === 0`)
+	if n := len(deps.Store.State().Messages); n != 4 {
+		t.Errorf("%d judge messages on the laptop, want 4 (a waiting tap is never sent)", n)
+	}
+}
+
+func cancelledFinishes(state contest.State) map[string]bool {
+	cancelled := map[string]bool{}
+	for _, c := range state.Cancels {
+		cancelled[c.FinishID] = true
+	}
+	return cancelled
+}
+
+func TestJudgeCountsPiecesPlacedOrRemaining(t *testing.T) {
+	deps := newDeps(t)
+	judgePageContest(t, deps)
+	p := newPhone(t, deps)
+	p.signIn("Léa")
+
+	p.tab("count")
+	p.keys("2")
+	if names := p.text(".team .names"); names != "Paul Durand" {
+		t.Errorf("name line %q, want Paul Durand", names)
+	}
+	p.click(`[data-act=count_next]`)
+	p.click(`[data-act=count_mode][data-mode=remaining]`)
+	p.keys("120")
+	if derived := p.text(".derived"); derived != "= 380 posées sur 500" {
+		t.Errorf("derived %q", derived)
+	}
+	if label := p.text(".confirm"); label != "Valider quand même" {
+		t.Errorf("confirm key %q before the time limit, want Valider quand même", label)
+	}
+	p.fitsPhone("count screen")
+	p.click(`[data-act=confirm_count]`)
+	p.waitItem("Comptage 2 · 120 restantes", "envoyé, signalé")
+	if got := p.itemText("Comptage 2"); !strings.Contains(got, "Compté avant la fin du temps de Solo") {
+		t.Errorf("count row %q, want the early flag worded", got)
+	}
+
+	p.keys("2")
+	p.click(`[data-act=count_next]`)
+	p.click(`[data-act=count_mode][data-mode=placed]`)
+	p.keys("400")
+	if warning := p.text(".warns"); !strings.Contains(warning, "Vous avez déjà compté 2 : 120 restantes.") {
+		t.Errorf("warning %q, want the earlier count", warning)
+	}
+	p.click(`[data-act=confirm_count]`)
+	p.waitItem("Comptage 2 · 400 posées", "envoyé")
+	p.waitItem("Comptage 2 · 120 restantes", "remplacé")
+
+	counts := map[string]contest.Count{}
+	for _, c := range deps.Store.State().Counts {
+		counts[c.Mode] = c
+	}
+	if c := counts[contest.CountRemaining]; c.Number != 2 || c.Pieces != 120 {
+		t.Errorf("remaining count %+v", c)
+	}
+	if c := counts[contest.CountPlaced]; c.Number != 2 || c.Pieces != 400 {
+		t.Errorf("placed count %+v", c)
+	}
+}
+
+func TestFlagIsWordedUnderItsItemInMaListe(t *testing.T) {
+	deps := newDeps(t)
+	judgePageContest(t, deps)
+	start := deps.Store.State().Rounds[0].Start()
+	otherAt := start.Add(-2 * time.Second)
+	record(t, deps,
+		contest.JudgeSignedIn{JudgeID: "j-other", Name: "Anna", TokenHash: "x"},
+		contest.FinishRecorded{FinishID: "f-anna", Number: 1, TapTime: otherAt, Judge: "j-other"},
+	)
+	p := newPhone(t, deps)
+	p.signIn("Léa")
+
+	p.recordFinish("1")
+	p.tab("list")
+	p.waitItem("1 ·", "envoyé, signalé")
+	want := fmt.Sprintf("1 déjà terminé, par Anna à %s.", otherAt.UTC().Format("15:04:05"))
+	if got := p.itemText("1 ·"); !strings.Contains(got, want) {
+		t.Errorf("Ma liste row %q, want %q", got, want)
+	}
+	layout := evaluate[map[string]float64](p, `(() => {
+		const row = document.querySelector("[data-item]");
+		const flag = row.querySelector(".flag").getBoundingClientRect();
+		const actions = row.querySelector(".actions").getBoundingClientRect();
+		const big = row.querySelector(".grow").getBoundingClientRect();
+		return {flagWidth: flag.width, rowWidth: row.clientWidth, flagTop: flag.top, bigBottom: big.bottom,
+			actionsTop: actions.top, flagBottom: flag.bottom};
+	})()`)
+	if layout["flagWidth"] < layout["rowWidth"]-24 || layout["flagTop"] < layout["bigBottom"] || layout["actionsTop"] < layout["flagBottom"] {
+		t.Errorf("the flag is not full width under its item with the actions below: %v", layout)
+	}
+	p.fitsPhone("Ma liste with a flag")
+
+	p.click(`.top [data-act=lang]`)
+	p.waitFor(`document.documentElement.lang === "en"`)
+	want = fmt.Sprintf("1 already finished, by Anna at %s.", otherAt.UTC().Format("15:04:05"))
+	if got := p.itemText("1 ·"); !strings.Contains(got, want) || !strings.Contains(got, "sent, flagged") {
+		t.Errorf("English row %q, want %q", got, want)
+	}
+	p.open("")
+	if tab := p.text(".tabs .on"); tab != "My list" && tab != "Finish" {
+		t.Errorf("after a reload the tab reads %q, want the English kept", tab)
+	}
+}
+
+func TestEveryActionIsSavedOnThePhoneBeforeItIsShown(t *testing.T) {
+	deps := newDeps(t)
+	judgePageContest(t, deps)
+	p := newPhone(t, deps)
+	p.signIn("Léa")
+
+	p.click(`[data-act=tap]`)
+	p.waitFor(`document.querySelector(".row.waiting") !== null`)
+	saved := evaluate[string](p, `new Promise((resolve, reject) => {
+		const open = indexedDB.open("puzzle-judge");
+		open.onerror = () => reject(open.error);
+		open.onsuccess = () => {
+			const get = open.result.transaction("kv").objectStore("kv").get("judge");
+			get.onsuccess = () => resolve(JSON.stringify(get.result));
+		};
+	})`)
+	var judge struct {
+		Waiting []struct{ ID string } `json:"waiting"`
+	}
+	if err := json.Unmarshal([]byte(saved), &judge); err != nil || len(judge.Waiting) != 1 {
+		t.Errorf("IndexedDB holds %s, want the waiting tap (%v)", saved, err)
+	}
+
+	p.run(`
+		window.realTransaction = IDBDatabase.prototype.transaction;
+		IDBDatabase.prototype.transaction = function () { throw new DOMException("disk full", "QuotaExceededError"); };
+		console.error = () => {};`)
+	p.click(`[data-act=tap]`)
+	p.waitFor(`document.querySelector("#toast").innerText.includes("Impossible d'enregistrer")`)
+	if rows := evaluate[int](p, `document.querySelectorAll(".row.waiting").length`); rows != 1 {
+		t.Errorf("%d waiting taps shown while the phone could not save, want only the saved one", rows)
+	}
+	p.run(`IDBDatabase.prototype.transaction = window.realTransaction`)
+	p.click(`[data-act=tap]`)
+	p.waitFor(`document.querySelectorAll(".row.waiting").length === 2`)
+}
+
+// The reducer's rules that the screens do not show directly, checked in the browser on the module the page loads.
+func TestJudgeReducerInTheBrowser(t *testing.T) {
+	deps := newDeps(t)
+	p := newPhone(t, deps)
+	p.do(chromedp.Navigate(p.base + "/judge/judge.css"))
+	failures := evaluate[[]string](p, `(async () => {
+		const J = await import("/judge/judge.js");
+		const failures = [];
+		const check = (what, got, want) => {
+			if (JSON.stringify(got) !== JSON.stringify(want)) failures.push(what + ": got " + JSON.stringify(got) + ", want " + JSON.stringify(want));
+		};
+		const run = (s, ...actions) => actions.reduce(J.reduce, s);
+
+		let s = run(J.initial(), {type: "tap", id: "w1", at: 10000}, {type: "tap", id: "w2", at: 5000});
+		check("a tap never opens the pad", s.screen, "finish");
+		s = run(s, {type: "open_waiting", id: "w1"}, {type: "adjust", delta: -1000}, {type: "adjust", delta: -5000});
+		check("adjustments add up from the tap time", J.current(s).adjustedTime, 4000);
+		check("the judge tap time never changes", J.current(s).tapTime, 10000);
+		s = run(s, {type: "undo_adjust"});
+		check("undo drops the adjustment", J.current(s).adjustedTime, null);
+		s = run(s, ...["0", "0", "1", "2", "3", "4", "5"].map(key => ({type: "key", key})));
+		check("leading zeros dropped, 4 digits at most", s.draft.number, "1234");
+		s = run(s, {type: "key", key: "⌫"}, {type: "confirm_finish", id: "f1", cancelId: "c0", at: 11000});
+		check("confirm queues the finish", s.outbox.map(i => [i.kind, i.number, i.tapTime, i.status]), [["finish", 123, 10000, "not_sent"]]);
+		check("the pad moves to the oldest waiting tap", [s.screen, s.editing], ["number", "w2"]);
+		s = run(s, {type: "delete_waiting", id: "w2"});
+		check("deleting the tap on the pad goes back to Terminé", [s.screen, s.editing, s.waiting.length], ["finish", null, 0]);
+		check("a waiting tap is never queued", s.outbox.length, 1);
+
+		const confirmEmpty = run(J.initial(), {type: "tap", id: "w", at: 1}, {type: "open_waiting", id: "w"}, {type: "key", key: "0"});
+		check("number 0 cannot be confirmed", J.reduce(confirmEmpty, {type: "confirm_finish", id: "x", cancelId: "y", at: 2}), confirmEmpty);
+
+		s = run(s, {type: "reply", results: {f1: {status: "flagged", flag: {code: "dup"}}}, laptopTime: 20000, rtt: 400, phoneAt: 21000});
+		check("the reply sets status and flag", [s.outbox[0].status, s.outbox[0].flag.code], ["flagged", "dup"]);
+		check("clock gap allows half the round trip", s.clockGap, 800);
+		check("nothing unsent", J.unsent(s).length, 0);
+		s = run(s, {type: "reply", results: {f1: {status: "signed_out"}}, laptopTime: 0, rtt: 0, phoneAt: 0});
+		check("a signed-out item stays to send", J.unsent(s).map(i => i.id), ["f1"]);
+
+		s = run(s, {type: "fix_open", of: "f1", returnTo: "list"}, {type: "key", key: "⌫"}, {type: "nav", screen: "back"});
+		check("Retour from a fix changes nothing", [s.screen, s.outbox.length], ["list", 1]);
+		s = run(s, {type: "fix_open", of: "f1", returnTo: "list"}, {type: "key", key: "⌫"},
+			{type: "confirm_finish", id: "f2", cancelId: "c1", at: 30000});
+		check("a fix queues a cancel and a finish with the same tap time",
+			s.outbox.slice(1).map(i => [i.kind, i.of ?? i.number, i.tapTime ?? null]), [["cancel", "f1", null], ["finish", 12, 10000]]);
+		check("a fix returns where it started", s.screen, "list");
+		check("a cancelled finish cannot be fixed again", J.reduce(s, {type: "fix_open", of: "f1", returnTo: "list"}), s);
+		s = run(s, {type: "cancel_finish", of: "f2", id: "c2", at: 31000});
+		check("Supprimer queues a cancel and brings back no tap", [s.outbox.at(-1).kind, s.waiting.length], ["cancel", 0]);
+		check("a second Supprimer does nothing", J.reduce(s, {type: "cancel_finish", of: "f2", id: "c3", at: 32000}), s);
+
+		s = run(J.initial(), {type: "nav", screen: "count"}, {type: "key", key: "7"}, {type: "count_field", field: "pieces"},
+			{type: "count_mode", mode: "remaining"}, {type: "key", key: "4"}, {type: "key", key: "0"},
+			{type: "confirm_count", id: "k1", at: 1000}, {type: "key", key: "7"}, {type: "count_field", field: "pieces"},
+			{type: "key", key: "5"}, {type: "confirm_count", id: "k2", at: 2000});
+		check("counts keep their mode", s.outbox.map(i => [i.number, i.pieces, i.mode]), [[7, 40, "remaining"], [7, 5, "remaining"]]);
+		check("a recount replaces the earlier count", s.outbox.map(i => J.isReplaced(s, i)), [true, false]);
+		return failures;
+	})()`)
+	for _, f := range failures {
+		t.Error(f)
+	}
+}
+
+func TestEveryRouterServesTheJudgePageUnderJudge(t *testing.T) {
+	deps := newDeps(t)
+	for name, router := range map[string]http.Handler{
+		"localhost":     server.NewLocalhostRouter(deps),
+		"local network": server.NewLocalNetworkRouter(deps),
+		"tunnel":        server.NewTunnelRouter(deps),
+	} {
+		t.Run(name, func(t *testing.T) {
+			assertPage(t, get(t, router, "/judge/"), http.StatusOK, `id="judge-texts"`, `"judge.finish_button":"TERMINÉ"`, `"judge.finish_button":"FINISH"`)
+			for _, file := range []string{"app.js", "judge.js", "store.js", "api.js", "i18n.js", "view.js"} {
+				res := get(t, router, "/judge/"+file)
+				if res.Code != http.StatusOK || !strings.Contains(res.Header().Get("Content-Type"), "javascript") {
+					t.Errorf("/judge/%s: %d %s", file, res.Code, res.Header().Get("Content-Type"))
+				}
+			}
+		})
+	}
+}

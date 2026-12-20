@@ -87,6 +87,26 @@ func (w *Web) Translate(lang, key string, args ...any) (string, error) {
 	return a.translate(lang, key, args...)
 }
 
+// Texts gives every text of a language whose key starts with prefix, by key: a page that words things in the browser
+// embeds them.
+func (w *Web) Texts(lang, prefix string) (map[string]string, error) {
+	a, err := w.assets()
+	if err != nil {
+		return nil, err
+	}
+	texts, ok := a.translations[lang]
+	if !ok {
+		return nil, fmt.Errorf("no language %q", lang)
+	}
+	found := map[string]string{}
+	for key, text := range texts {
+		if strings.HasPrefix(key, prefix) {
+			found[key] = text
+		}
+	}
+	return found, nil
+}
+
 func (w *Web) Static() http.Handler {
 	static, err := fs.Sub(w.files, "static")
 	if err != nil {
