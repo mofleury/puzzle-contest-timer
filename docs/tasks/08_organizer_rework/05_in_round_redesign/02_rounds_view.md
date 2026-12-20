@@ -1,4 +1,4 @@
-Status: todo; depends on: 08_organizer_rework/05_in_round_redesign/01_shared_frame, 08_organizer_rework/09_to_do_list_behaviour, 08_organizer_rework/10_judge_page_and_to_do_wording
+Status: todo; depends on: 08_organizer_rework/05_in_round_redesign/01_shared_frame, 08_organizer_rework/09_to_do_list_behaviour, 08_organizer_rework/10_judge_page_and_to_do_wording, 08_organizer_rework/12_date_fields_in_french
 Labels:
 
 # 02: Rounds view
@@ -15,7 +15,8 @@ view is one to-do list).
   list): unknown numbers, then each round's flags oldest first, then its teams with no result; filter by round.
 - Each line decides in place in its own panel with its own note; actions on the other item of a flag set apart;
   destructive actions look destructive (L8); add a count or a finish from a line or a team, the time preset to now
-  (L11), without leaving the view.
+  (L11), without leaving the view; time fields as text, 24 h, as `08_organizer_rework/12_date_fields_in_french`
+  decided (not `type="time"`, which shows AM/PM in an English browser).
 - A decision that succeeds greys its line in place, saying what was decided, with Undo on the line, until the next
   refresh; one refused keeps what was typed and shows the error next to it (L1).
 - The live refresh updates the list while a decision panel is open, keeping that line and what is typed in it (L9).
