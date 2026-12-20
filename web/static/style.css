@@ -266,3 +266,15 @@ nav a[aria-current="page"] {
   font-size: 0.9em;
   margin-right: 0.5rem;
 }
+
+.log-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem 1rem;
+}
+
+.log-table pre {
+  max-width: 30rem;
+  overflow-x: auto;
+}

@@ -11,6 +11,7 @@
   <nav>
     <a href="/" aria-current="page">{{t "nav.live"}}</a>
     <a href="/setup">{{t "nav.setup"}}</a>
+    <a href="/log">{{t "nav.log"}}</a>
     {{if .HasContest}}<a href="/screen/" target="_blank">{{t "admin.screen_link"}}</a>{{end}}
     {{if eq lang "fr"}}<a href="?lang=en" hreflang="en">{{t "lang.en"}}</a>{{else}}<a href="?lang=fr" hreflang="fr">{{t "lang.fr"}}</a>{{end}}
   </nav>

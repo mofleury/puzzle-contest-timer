@@ -1,4 +1,4 @@
-Status: todo; depends on: 03_v1_build/09_organizer_page
+Status: done; depends on: 03_v1_build/09_organizer_page; item history, team history and the filterable full log with raw JSON
 Labels: ready-for-agent
 
 # 10: Log views
@@ -18,10 +18,14 @@ Read `CODING_CONVENTIONS.md` and `UX_GUIDELINES.md` first.
 Design: [Organizer views](../../design.md#organizer-views). Read-only views.
 
 ## State
-Not started.
+Done: the three views, their tests and the translations are in; `go vet` and the full suite pass.
 
 ## Open questions
 -
 
 ## Outcome
-(filled when done)
+Three read-only pages on the localhost router, plain page loads: `/history/item/{id}`, `/history/team/{number}` and `/log` (a "Log" link was added to the Live page's nav). Code: `server/history.go`, `web/templates/history.html`, `contest/history.go` (`ItemOf`, `DecisionKind`, `ItemHistory`: the events about an item by laptop time, with the decision in effect per kind; none after a judge's cancel). No change to event shapes or existing APIs.
+- Item history: time, who, what, what changed (number 81 -> 18, time before -> after, discarded, restored, accepted, cancelled), note and a "current" / "no effect" mark on decisions.
+- Team history: the team's `team_added` and its round's start and corrections, then one group per item (original or current number is the team's), items in time order, each linking to its item history.
+- Full log: every event in log order; filters number, judge, round and kind (GET form, combinable); a raw JSON toggle per row; a link to the item history when the event targets an item.
+- Tests: `server/history_test.go` (each view, an overridden decision, a decision made moot by a cancel, number correction before -> after, team picking up a moved item, each filter alone and combined, raw JSON, FR, 404 on the phone routers) and `contest/history_test.go`. Choices are in DECISIONS_FOR_REVIEW.md.

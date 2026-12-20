@@ -38,6 +38,7 @@ func (h handlers) addOrganizer(mux *http.ServeMux) {
 	mux.HandleFunc("POST /add/finish", h.addFinish)
 	mux.HandleFunc("POST /add/count", h.addCount)
 	mux.HandleFunc("GET /export/{file}", h.exportRound)
+	h.addHistory(mux)
 }
 
 func (h handlers) livePage(w http.ResponseWriter, r *http.Request) {
