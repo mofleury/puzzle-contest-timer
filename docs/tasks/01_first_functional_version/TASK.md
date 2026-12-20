@@ -61,6 +61,9 @@ tasks in `docs/tasks/` that are ready for an agent to pick up.
 - [Judge page flow prototype](14_judge_page_flow_prototype.md): the flow holds; Fix (cancel plus new finish, same tap
   time) and Cancel split; no pad after a tap, next waiting tap after confirming; judge page in French ("participant",
   TERMINÉ, Corriger / Supprimer); the keypad never moves, warnings below it, issues in a footer; flags sent as codes
+- [Build task breakdown](12_build_task_breakdown.md): `docs/design.md` replaces the inception document; a walking
+  skeleton then vertical slices in `docs/tasks/03_v1_build/`, each task's tests as its Done when, ending with the Solo
+  check and the Rehearsal; teams by CSV import or by hand; prototype UX leftovers dropped
 
 ## Not yet specified
 
