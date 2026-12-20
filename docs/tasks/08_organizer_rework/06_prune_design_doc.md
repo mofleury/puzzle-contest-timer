@@ -1,4 +1,4 @@
-Status: todo; depends on: 08_organizer_rework/03_setup_storage, 08_organizer_rework/04_setup_tooling, 08_organizer_rework/05_in_round_ux_fixes
+Status: todo; depends on: 08_organizer_rework/03_setup_storage, 08_organizer_rework/04_setup_tooling, 08_organizer_rework/05_in_round_redesign
 Labels:
 
 # 06: Prune the design document

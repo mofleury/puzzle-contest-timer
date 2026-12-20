@@ -5,11 +5,11 @@ Labels:
 
 **Goal:** the organizer sets up and runs a contest comfortably. The contest's setup (contest, participants, teams,
 who plays in each round) lives in an editable store of its own with good tooling. The event log keeps only what
-happens while rounds run. The organizer views pass a UX review.
+happens while rounds run. The contest-day views are organized by the organizer's jobs.
 
 ## Scope
 - In: the setup model and its storage, the setup tooling (pages, CSV, badges), a UX review of the organizer views
-  and the fixes it calls for.
+  and the redesign of the in-round views it calls for.
 - Not now: the judge page and the big screen, unless the setup change touches the data they receive.
 
 ## Settled with the organizer (2026-12-20)
@@ -18,10 +18,12 @@ happens while rounds run. The organizer views pass a UX review.
 - The setup is not edited while a round is running.
 
 ## Pivots
-- YYYY-MM-DD: what changed, why.
+- 2026-12-20: 05 becomes a redesign of the in-round views (was: fixes), prototype first: the review found that
+  Live mixes every job of the day, which no list of fixes solves.
 
 ## State
-01 done: the model is in `docs/design.md` (Setup and its edits), the storage decision in `DESIGN.md`. 02 and 03 can start.
+01 and 02 done: the setup model is in `docs/design.md` (Setup and its edits); the storage decision and the direction
+of the in-round views are in `DESIGN.md`. 03 can start.
 
 ## Outcome
 (filled when done)

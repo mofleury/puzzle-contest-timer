@@ -53,4 +53,4 @@ Decisions the later tasks rely on:
 - No migration: the v1 setup events go away.
 
 Found on the way: the judge page says "participant" for a team's number ("Participant ›", "En attente d'un
-participant"), which now clashes with the glossary; added to `08_organizer_rework/05_in_round_ux_fixes`.
+participant"), which now clashes with the glossary; added to `08_organizer_rework/05_in_round_redesign`.
