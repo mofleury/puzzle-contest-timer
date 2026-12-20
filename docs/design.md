@@ -22,12 +22,43 @@ Scale: about 5 judges, up to about 200 teams, one or two big screens.
 - A **contest** is the whole day: a name and a date. One contest per data folder.
 - It holds one or more **rounds**. Each round has a name, one puzzle with its piece total, a time limit, its own teams,
   one start and its own ranking. The organizer starts each round separately; rounds may overlap.
-- A **team** has one number, the people's names as free text and exactly one round. Team size is not modelled. A
-  person in two rounds is in two teams.
-- **Numbers** are unique across the contest, so a number tells the judge's phone the round. Judges never pick a round.
-- Teams come from a CSV import (number, names, round; numbers are assigned when the column is empty) or a form on the
-  admin page. A team registered on the day is added the same way, at any time.
-- **Badges** are a printable page, one large number per team.
+- A **participant** is a person, known by name only. Two participants never share a name: homonyms are told apart in
+  the name itself ("Marie Martin (Lyon)"). Names match ignoring case and extra spaces.
+- A **team** has one number, one round, one or more participants and an optional team name; with no team name it is
+  shown by its participants' names. A participant is in at most one team per round, and in as many rounds as they
+  like: the same people in another round are another team.
+- **Numbers** belong to teams and are unique across the contest, so a number tells the judge's phone the round. Judges
+  never pick a round.
+- Everyone sees the team name: the big screen, the judge's number pad, the organizer's ranking. The results export has
+  both a team name and a participants column.
+- **Badges** are a printable page, one per team: the number large, the team name and round small.
+
+### Setup and its edits
+
+The contest, its rounds, participants and teams are the **setup**, an editable document kept apart from the event
+log, saved in place with no change history. The organizer edits it on the setup pages, the
+main tool, or by CSV for bulk.
+
+| What | Before its round starts | Once its round has started |
+| --- | --- | --- |
+| Contest name and date | Editable | Editable |
+| Round | Fully editable, or deleted with its teams after a confirmation giving their count | Only its name |
+| Team | Fully editable, or deleted | Members and team name editable; number, round and deletion locked |
+| Adding a team | Allowed | Allowed, even while the round runs |
+| Participant | Name editable; deleted only when in no team | Same |
+
+Edits that contradict the log are not refused: they show up as the existing flags (a finish for a number that is no
+longer any team's is `unknown`).
+
+CSV, one row per participant in a team, columns `number, round, team name, participant`:
+- Rows with the same number form one team; rows without a number but with the same team name in the same round form
+  one team, numbered automatically; a row with neither is a solo team, numbered automatically. Numbers are assigned
+  from the smallest unused.
+- An import is the complete list of teams: a preview shows the teams added, changed and removed and the participants
+  created, and nothing is saved until the organizer confirms. Any line breaking a rule (an unknown round, a started
+  round's team removed or renumbered, a participant in two teams of one round) refuses the whole import, listing the
+  lines at fault. Rounds are created on the setup page, never by an import.
+- The export gives the same columns; with no teams yet it is the headers only, a template to fill in.
 - A **Practice** round with practice badges (for example 901-905) is used to train judges in the real contest, so
   sign-ins and outboxes carry over and the real rankings and exports are untouched.
 
@@ -60,11 +91,12 @@ organizer's rule, applied when counting.
 
 ### Events
 
-The contest's state is everything its events say. Every change, setup included, is an immutable event; nothing is
-edited in place. Every data change goes through one entry point that logs the event, then updates the state.
+The contest's state is its setup plus everything its events say. Everything that happens while the contest runs is an
+immutable event; nothing is edited in place. Every data change goes through one entry point that logs the event, then
+updates the state. The setup is not events ([Setup and its edits](#setup-and-its-edits)).
 
-- Setup and organizer actions: contest and rounds created, `team_added`, round started, `round_start_corrected`, judge
-  signed in (sign-in ID, token), judge signed out, judge PIN renewed.
+- Organizer actions: round started, `round_start_corrected`, judge signed in (sign-in ID, token), judge signed out,
+  judge PIN renewed, screen key created.
 - Judge messages, logged as received: finish, cancel, count.
 - Organizer decisions: `finish_discarded`, `count_discarded`, `finish_restored`, `count_restored`,
   `finish_number_corrected`, `finish_time_corrected`, `item_accepted`, `finish_added`, `count_added`.
@@ -74,7 +106,9 @@ edited in place. Every data change goes through one entry point that logs the ev
 
 ### On disk
 
-- The data folder sits next to the executable. Only the `eventlog` package touches it.
+- The data folder sits next to the executable and holds the event log and the setup. Only the storage packages touch
+  it.
+- The setup is saved whole on each edit, keeping its previous versions as a rolling backup; it has no change history.
 - Each event is written and synced before anything depends on it: a judge's item is acknowledged only once its event
   is on disk.
 - At start the whole log is read back and the state rebuilt. Restarting the app is always safe.
@@ -136,7 +170,7 @@ source of truth once items reach it.
 - **Waiting taps**, saved at the tap.
 - The sign-in token.
 - The last team list and round data, cached by the service worker (network first), so an offline reload still shows
-  names.
+  team names.
 
 Storage loss (cleared data, another origin) loses unsent actions; this is accepted. The own list, the "N not sent"
 counter and the organizer's paper list mitigate it. There is no Home Screen icon: judges stay in their browser tab
@@ -151,7 +185,8 @@ and reopen the link or the QR code if it closes.
   - **count**: number, pieces, placed or remaining as entered.
 - A finish is sent only once confirmed with a number. A waiting tap never reaches the laptop.
 - One request carries the whole outbox, in order, with the sign-in token. The reply gives a result per item and the
-  laptop's time, plus the contest data (teams, rounds, starts) when its version changed.
+  laptop's time, plus the contest data (teams, rounds, starts) when its version changed. Setup edits change the
+  version, so phones get them during a round.
 - Results per item: **sent**; **sent, flagged** with a flag code and its values, worded on the phone in its language;
   **error** when an ID already logged comes with a different body (a bug); **signed out** for a revoked token, the item
   staying queued. An ID already logged with the same body is acknowledged again, so resending is always safe.
@@ -165,7 +200,7 @@ French by default, English available. On screen, "participant" stands for the te
 - Tabs **Terminé (n en attente)**, **Comptage**, **Ma liste**. The header shows the clock, the judge's name and
   "N non envoyés · Envoyer" or "Tout est envoyé ✓".
 - **TERMINÉ** records a tap and stays one tap: it never opens the number pad. Waiting taps are listed with their times.
-- The **number pad** shows the team's names and round as the number is typed. An unknown number warns ("not in the
+- The **number pad** shows the team name and round as the number is typed. An unknown number warns ("not in the
   list, check the badge") but can be confirmed. It has its own "+ TERMINÉ" and the time adjustment. After confirming
   it shows the elapsed time (or the time of day if the round's start is unknown) and moves to the oldest waiting tap.
 - **The keypad never moves**: the name line above it has a fixed height ("?" for an unknown number) and every warning
@@ -174,7 +209,7 @@ French by default, English available. On screen, "participant" stands for the te
   the same judge tap time, together. **‹ Retour** changes nothing.
 - **Supprimer** on an own finish is for a team that was not done: the finish is cancelled and no tap comes back.
 - Deleting a waiting tap and Supprimer take a second tap on the same button within 3 s, never a dialog.
-- **Comptage**: type the number, see the names, enter pieces with a placed/remaining toggle. A recount replaces the
+- **Comptage**: type the number, see the team name, enter pieces with a placed/remaining toggle. A recount replaces the
   count on the phone (the laptop flags `counted`). Counts have no Corriger or Supprimer.
 - **Ma liste**: every own item with its status. A flag runs full width under its item, with Corriger / Supprimer below.
 - **Issues footer** above the tabs, only while there is an issue, one line each: the clock gap, the laptop

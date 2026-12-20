@@ -11,6 +11,7 @@ spreadsheet.
   following `UX_GUIDELINES.md`.
 - A CSV round trip: export the setup, edit it in a spreadsheet, import it again with a preview of what changes before
   anything is saved.
+- With no data yet, the export gives a blank CSV with only the headers, as a template to fill in.
 - Badges follow the new model.
 - The setup findings of `08_organizer_rework/02_ux_review` are addressed, or written down as not addressed, with the
   reason.

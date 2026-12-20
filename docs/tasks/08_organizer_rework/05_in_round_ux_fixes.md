@@ -7,6 +7,8 @@ Labels:
 
 ## Done when
 - Each in-round finding of `08_organizer_rework/02_ux_review` is fixed, or written down as not fixed, with the reason.
+- The judge page no longer says "participant" for a team's number ("Participant ›", "En attente d'un participant"):
+  a participant is now a person (`GLOSSARY.md`). Wording checked with the organizer, since judges are trained on it.
 - `./test.sh` passes.
 
 ## Approach

@@ -21,7 +21,7 @@ happens while rounds run. The organizer views pass a UX review.
 - YYYY-MM-DD: what changed, why.
 
 ## State
-Not started. 01 and 02 can start now, in parallel.
+01 done: the model is in `docs/design.md` (Setup and its edits), the storage decision in `DESIGN.md`. 02 and 03 can start.
 
 ## Outcome
 (filled when done)

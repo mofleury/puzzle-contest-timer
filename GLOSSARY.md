@@ -15,11 +15,24 @@ One puzzle competition within a contest: one puzzle, its teams, one start, a tim
 _Avoid_: Race, heat, category, session
 
 **Team**:
-One or more people solving a round's puzzle together, identified by their number; a solo entrant is a team of one.
-_Avoid_: Participant, entrant, competitor, player
+One or more participants solving one round's puzzle together, identified by their number; a solo entrant is a team of
+one. The same people in another round are another team.
+_Avoid_: Entrant, competitor, player
+
+**Team name**:
+The name a team is shown by; when the organizer gives none, it is its participants' names.
+_Avoid_: Label, nickname
+
+**Participant**:
+A person taking part in the contest, known by name; they can be in several teams, one per round they play.
+_Avoid_: Person, player, competitor, entrant
+
+**Setup**:
+The contest's name and date, its rounds, participants and teams, as the organizer prepares and edits them.
+_Avoid_: Configuration, frame, registration
 
 **Number**:
-The short number that identifies a team, unique within the contest and printed on its badge.
+The short number that identifies a team (never a participant), unique within the contest and printed on its badge.
 _Avoid_: Bib, ID, code
 
 **Badge**:
