@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"crypto/rand"
 	"net/http"
 	"net/url"
@@ -94,7 +95,7 @@ func (h handlers) livePart(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) decideItem(w http.ResponseWriter, r *http.Request) {
-	h.redirectAfter(w, r, h.doDecide(r))
+	h.redirectTo(w, r, cmp.Or(localPath(r.FormValue("back")), "/"), h.doDecide(r))
 }
 
 func (h handlers) doDecide(r *http.Request) error {
