@@ -68,11 +68,9 @@ type adminData struct {
 	HasContest bool
 	Rounds     []struct{}
 	Screen     screenData
-	Judges     struct {
-		Pin      string
-		SignedIn []struct{}
-	}
-	Error string
+	JudgePin   string
+	Number     string
+	Error      string
 }
 type screenData struct {
 	Local  []struct{}
@@ -82,7 +80,7 @@ type screenData struct {
 func TestRenderTranslatesThePage(t *testing.T) {
 	w := newWeb(t, web.Embedded, false)
 	page := render(t, w, "fr", adminData{Contest: contestData{Name: "Puzzle <day>", Date: "2026-12-20"}, HasContest: true})
-	for _, want := range []string{`<html lang="fr">`, "Concours de puzzle", "Puzzle &lt;day&gt;, le 2026-12-20"} {
+	for _, want := range []string{`<html lang="fr">`, "Préparation du concours", "Puzzle &lt;day&gt;, le 2026-12-20"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page has no %q:\n%s", want, page)
 		}

@@ -54,6 +54,14 @@ var errorPlaceholders = map[string][]string{
 	"csv_unknown_round":    {"line", "round"},
 	"csv_duplicate_number": {"line", "number"},
 	"judge_unknown":        nil,
+	"item_unknown":         nil,
+	"item_not_finish":      nil,
+	"item_number":          nil,
+	"item_time":            nil,
+	"add_number":           nil,
+	"add_time":             nil,
+	"add_pieces":           nil,
+	"add_mode":             nil,
 }
 
 type adminView struct {
@@ -61,7 +69,8 @@ type adminView struct {
 	HasContest bool
 	Rounds     []roundView
 	Screen     screenLinks
-	Judges     judgesView
+	JudgePin   string
+	Number     string
 	Error      string
 }
 
@@ -105,10 +114,10 @@ func sortTeams(teams []contest.Team) {
 	slices.SortFunc(teams, func(a, b contest.Team) int { return a.Number - b.Number })
 }
 
-func (h handlers) adminPage(w http.ResponseWriter, r *http.Request) {
+func (h handlers) setupPage(w http.ResponseWriter, r *http.Request) {
 	lang := pickLang(w, r, "en")
 	state := h.Store.State()
-	view := adminView{Contest: state.Contest, HasContest: state.Contest.Name != "", Judges: newJudgesView(state)}
+	view := adminView{Contest: state.Contest, HasContest: state.Contest.Name != "", JudgePin: state.JudgePin, Number: r.URL.Query().Get("number")}
 	if view.HasContest {
 		links, err := h.screenLinks(r, state.ScreenKey)
 		if err != nil {
@@ -121,26 +130,40 @@ func (h handlers) adminPage(w http.ResponseWriter, r *http.Request) {
 	for _, round := range state.Rounds {
 		view.Rounds = append(view.Rounds, newRoundView(round, state.Teams))
 	}
-	if code := r.URL.Query().Get("error"); code != "" {
-		placeholders, known := errorPlaceholders[code]
-		if known {
-			var args []any
-			for _, name := range placeholders {
-				args = append(args, name, r.URL.Query().Get(name))
-			}
-			message, err := h.Web.Translate(lang, "error."+code, args...)
-			if err != nil {
-				h.Log.Error("cannot translate form error", "code", code, "err", err)
-			}
-			view.Error = message
-		}
-	}
+	view.Error = h.errorMessage(lang, r)
 	h.render(w, lang, "admin", view)
 }
 
-// redirectAfter answers a form post: back to the admin page, with the error if the form was refused.
+// errorMessage is the translated refusal a form redirect carries in its query string, if any.
+func (h handlers) errorMessage(lang string, r *http.Request) string {
+	code := r.URL.Query().Get("error")
+	placeholders, known := errorPlaceholders[code]
+	if !known {
+		return ""
+	}
+	var args []any
+	for _, name := range placeholders {
+		args = append(args, name, r.URL.Query().Get(name))
+	}
+	message, err := h.Web.Translate(lang, "error."+code, args...)
+	if err != nil {
+		h.Log.Error("cannot translate form error", "code", code, "err", err)
+	}
+	return message
+}
+
+// redirectAfter answers a form post of the live page: back to it, with the error if the form was refused.
 func (h handlers) redirectAfter(w http.ResponseWriter, r *http.Request, err error) {
-	target := "/"
+	h.redirectTo(w, r, "/", err)
+}
+
+// redirectSetup answers a form post of the setup page.
+func (h handlers) redirectSetup(w http.ResponseWriter, r *http.Request, err error) {
+	h.redirectTo(w, r, "/setup", err)
+}
+
+func (h handlers) redirectTo(w http.ResponseWriter, r *http.Request, base string, err error) {
+	target := base
 	if err != nil {
 		refusal, ok := err.(formError)
 		if !ok {
@@ -152,13 +175,13 @@ func (h handlers) redirectAfter(w http.ResponseWriter, r *http.Request, err erro
 		for name, value := range refusal.Args {
 			query.Set(name, value)
 		}
-		target = "/?" + query.Encode()
+		target = base + "?" + query.Encode()
 	}
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
 func (h handlers) createContest(w http.ResponseWriter, r *http.Request) {
-	h.redirectAfter(w, r, h.doCreateContest(r))
+	h.redirectSetup(w, r, h.doCreateContest(r))
 }
 
 func (h handlers) doCreateContest(r *http.Request) error {
@@ -182,7 +205,7 @@ func (h handlers) doCreateContest(r *http.Request) error {
 }
 
 func (h handlers) addRound(w http.ResponseWriter, r *http.Request) {
-	h.redirectAfter(w, r, h.doAddRound(r))
+	h.redirectSetup(w, r, h.doAddRound(r))
 }
 
 func (h handlers) doAddRound(r *http.Request) error {
@@ -255,7 +278,7 @@ func smallestUnused(used map[int]bool) int {
 }
 
 func (h handlers) addTeam(w http.ResponseWriter, r *http.Request) {
-	h.redirectAfter(w, r, h.doAddTeam(r))
+	h.redirectSetup(w, r, h.doAddTeam(r))
 }
 
 func (h handlers) doAddTeam(r *http.Request) error {
@@ -316,16 +339,11 @@ func (h handlers) doCorrectStart(r *http.Request) error {
 	if !round.Started() {
 		return refuse("start_not_started")
 	}
-	text := strings.TrimSpace(r.FormValue("time"))
-	timeOfDay, err := time.Parse(time.TimeOnly, text)
-	if err != nil {
-		if timeOfDay, err = time.Parse("15:04", text); err != nil {
-			return refuse("start_time")
-		}
+	corrected, ok := timeOfDayOn(round.StartedAt, r.FormValue("time"))
+	if !ok {
+		return refuse("start_time")
 	}
-	year, month, day := round.StartedAt.Date()
-	corrected := time.Date(year, month, day, timeOfDay.Hour(), timeOfDay.Minute(), timeOfDay.Second(), 0, round.StartedAt.Location())
-	_, err = h.Store.Record(contest.RoundStartCorrected{
+	_, err := h.Store.Record(contest.RoundStartCorrected{
 		RoundID:   round.ID,
 		StartedAt: corrected,
 		Note:      strings.TrimSpace(r.FormValue("note")),
@@ -356,4 +374,17 @@ func (h handlers) badgePage(w http.ResponseWriter, r *http.Request) {
 		view.Teams = append(view.Teams, b)
 	}
 	h.render(w, pickLang(w, r, "en"), "badges", view)
+}
+
+// timeOfDayOn reads HH:MM:SS (or HH:MM) as that time on the date of day, in its zone.
+func timeOfDayOn(day time.Time, text string) (time.Time, bool) {
+	text = strings.TrimSpace(text)
+	timeOfDay, err := time.Parse(time.TimeOnly, text)
+	if err != nil {
+		if timeOfDay, err = time.Parse("15:04", text); err != nil {
+			return time.Time{}, false
+		}
+	}
+	year, month, date := day.Date()
+	return time.Date(year, month, date, timeOfDay.Hour(), timeOfDay.Minute(), timeOfDay.Second(), 0, day.Location()), true
 }

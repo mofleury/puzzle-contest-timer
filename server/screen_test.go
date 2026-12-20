@@ -122,7 +122,7 @@ func TestAdminPageGivesTheBigScreenLinksWithQRCodes(t *testing.T) {
 	deps := newDeps(t)
 	deps.TunnelURL = func() string { return "https://example.ngrok.app" }
 	runningContest(t, deps)
-	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/"), http.StatusOK,
+	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/setup"), http.StatusOK,
 		"Big screen on another device", `href="/screen/"`,
 		`<a href="https://example.ngrok.app/screen/?key=`+screenKey+`">`, `<svg class="qr"`)
 }
@@ -130,7 +130,7 @@ func TestAdminPageGivesTheBigScreenLinksWithQRCodes(t *testing.T) {
 func TestAdminPageHasNoTunnelLinkWhileNoTunnelIsKnown(t *testing.T) {
 	deps := newDeps(t)
 	runningContest(t, deps)
-	res := get(t, server.NewLocalhostRouter(deps), "/", "Accept-Language", "fr")
+	res := get(t, server.NewLocalhostRouter(deps), "/setup", "Accept-Language", "fr")
 	assertPage(t, res, http.StatusOK, "Grand écran sur un autre appareil")
 	if strings.Contains(res.Body.String(), screenKey) {
 		t.Errorf("admin page shows the screen key without a tunnel:\n%s", res.Body)

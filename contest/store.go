@@ -3,6 +3,7 @@ package contest
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 )
@@ -98,4 +99,11 @@ func (s *Store) State() State {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.state
+}
+
+// Events are the logged events in log order, with their laptop times: what the organizer's activity views read.
+func (s *Store) Events() []Event {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return slices.Clone(s.events)
 }

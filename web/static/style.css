@@ -190,3 +190,79 @@ body.screen {
   display: inline;
   line-height: normal;
 }
+
+nav a[aria-current="page"] {
+  font-weight: bold;
+}
+
+.open-flags {
+  background: #fde8e8;
+  border: 1px solid #c00;
+  font-weight: bold;
+  padding: 0 0.75rem;
+}
+
+.rounds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+}
+
+.flag-list,
+.activity-list {
+  list-style: none;
+  padding: 0;
+}
+
+.flag {
+  border: 1px solid #c00;
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.flag p {
+  margin: 0.25rem 0;
+}
+
+.flag summary {
+  cursor: pointer;
+  min-height: 2.75rem;
+  line-height: 2.75rem;
+}
+
+.activity {
+  border-bottom: 1px solid #ddd;
+  padding: 0.25rem 0;
+}
+
+.activity form {
+  display: inline-flex;
+}
+
+.activity-struck strong {
+  text-decoration: line-through;
+}
+
+.arrived-late,
+.export-warning,
+.flagged {
+  color: #a00;
+  font-weight: bold;
+}
+
+.clock-gap-bad {
+  background: #c00;
+  color: #fff;
+  font-weight: bold;
+  padding: 0 0.5rem;
+}
+
+.tap-time {
+  color: #555;
+  font-size: 0.9em;
+}
+
+.history-link {
+  font-size: 0.9em;
+  margin-right: 0.5rem;
+}

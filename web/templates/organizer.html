@@ -1,0 +1,220 @@
+{{define "title"}}{{t "admin.title"}}{{end}}
+
+{{define "scripts"}}
+<script type="module" src="/static/refresh.js"></script>
+{{end}}
+
+{{define "content"}}
+<header>
+  <h1>{{t "admin.title"}}</h1>
+  <p id="open-flags" class="open-flags-slot" data-refresh-url="/live/open-flags?lang={{lang}}" data-refresh-seconds="2">{{template "open_flags" .OpenFlags}}</p>
+  <nav>
+    <a href="/" aria-current="page">{{t "nav.live"}}</a>
+    <a href="/setup">{{t "nav.setup"}}</a>
+    {{if .HasContest}}<a href="/screen/" target="_blank">{{t "admin.screen_link"}}</a>{{end}}
+    {{if eq lang "fr"}}<a href="?lang=en" hreflang="en">{{t "lang.en"}}</a>{{else}}<a href="?lang=fr" hreflang="fr">{{t "lang.fr"}}</a>{{end}}
+  </nav>
+</header>
+<main>
+  {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+
+  {{if .HasContest}}
+  <h2>{{t "admin.contest" "name" .Contest.Name "date" .Contest.Date}}</h2>
+
+  {{if .Rounds}}
+  <section class="rounds">
+    {{range .Rounds}}
+    <div class="round-control">
+      <h3>{{.Name}}</h3>
+      {{if .Started}}
+      <p>{{t "admin.started_at" "time" .StartTime "date" .StartDate}}{{if .Corrected}} {{t "admin.corrected"}}{{if .Note}} {{.Note}}{{end}}{{end}}</p>
+      <details>
+        <summary>{{t "admin.correct_start"}}</summary>
+        <form method="post" action="/rounds/{{.ID}}/start-correction">
+          <label>{{t "admin.correct_time"}} <input name="time" type="time" step="1" value="{{.StartTime}}" required></label>
+          <label>{{t "admin.correct_note"}} <input name="note"></label>
+          <button type="submit">{{t "admin.correct_button"}}</button>
+        </form>
+      </details>
+      {{else}}
+      <form method="post" action="/rounds/{{.ID}}/start">
+        <button type="submit">{{t "admin.start"}}</button>
+      </form>
+      {{end}}
+    </div>
+    {{end}}
+  </section>
+  {{else}}
+  <p>{{t "admin.no_rounds"}} <a href="/setup">{{t "live.go_setup"}}</a></p>
+  {{end}}
+
+  <section class="live-flags">
+    <h3>{{t "live.flags"}}</h3>
+    <div id="flags" data-refresh-url="/live/flags?lang={{lang}}" data-refresh-seconds="2">{{template "flags" .Flags}}</div>
+  </section>
+
+  <section class="live-ranking">
+    <h3>{{t "live.ranking"}}</h3>
+    <div id="ranking" data-refresh-url="/live/ranking?lang={{lang}}" data-refresh-seconds="2">{{template "ranking" .Ranking}}</div>
+  </section>
+
+  <section class="live-activity">
+    <h3>{{t "live.activity"}}</h3>
+    <div id="activity" data-refresh-url="/live/activity?lang={{lang}}" data-refresh-seconds="2">{{template "activity" .Activity}}</div>
+  </section>
+
+  <section class="live-judges">
+    <h3>{{t "admin.judges"}}</h3>
+    <div id="judges" data-refresh-url="/live/judges?lang={{lang}}" data-refresh-seconds="2">{{template "judges" .Judges}}</div>
+  </section>
+
+  <section class="add-by-hand">
+    <h3>{{t "add.title"}}</h3>
+    <details>
+      <summary>{{t "add.finish"}}</summary>
+      <form method="post" action="/add/finish">
+        <label>{{t "add.number"}} <input name="number" type="number" min="1" required></label>
+        <label>{{t "add.time"}} <input name="time" type="time" step="1" required></label>
+        <label>{{t "add.note"}} <input name="note"></label>
+        <button type="submit">{{t "add.finish_button"}}</button>
+      </form>
+    </details>
+    <details id="add-count"{{if .AddCountOpen}} open{{end}}>
+      <summary>{{t "add.count"}}</summary>
+      <form method="post" action="/add/count">
+        <label>{{t "add.number"}} <input name="number" type="number" min="1" value="{{.AddCountValue}}" required></label>
+        <label>{{t "add.pieces"}} <input name="pieces" type="number" min="0" required></label>
+        <label>{{t "add.mode"}}
+          <select name="mode"><option value="placed">{{t "add.mode_placed"}}</option><option value="remaining">{{t "add.mode_remaining"}}</option></select>
+        </label>
+        <label>{{t "add.note"}} <input name="note"></label>
+        <button type="submit">{{t "add.count_button"}}</button>
+      </form>
+    </details>
+  </section>
+  {{else}}
+  <p>{{t "admin.no_contest"}} <a href="/setup">{{t "live.go_setup"}}</a></p>
+  {{end}}
+</main>
+{{end}}
+
+{{define "open_flags"}}{{if .}}<a class="open-flags" href="#flags">{{if eq . 1}}{{t "live.open_flags_one"}}{{else}}{{t "live.open_flags" "count" .}}{{end}}</a>{{else}}<span>{{t "live.no_open_flags"}}</span>{{end}}{{end}}
+
+{{define "item_label"}}{{if eq .Item "finish"}}{{t "live.item_finish" "number" .Number}}{{else}}{{t (print "live.item_count_" .Mode) "number" .Number "pieces" .Pieces}}{{end}}{{end}}
+
+{{define "flags"}}
+{{range .Groups}}
+<h4>{{.Round}}</h4>
+<ul class="flag-list">
+  {{range .Flags}}
+  <li class="flag flag-{{.Code}}">
+    <p><strong>{{template "item_label" .}}</strong>{{if .Names}} ({{.Names}}){{end}}, {{t "live.by_judge_at" "judge" .Judge "time" .Time}}
+      <a class="history-link" href="{{.HistoryURL}}">{{t "live.item_history"}}</a></p>
+    <p class="flag-reason">{{if eq .Code "dup"}}{{t "flag.dup" "other_time" .Other.Time "other_judge" .Other.Judge}}
+      {{else if eq .Code "unknown"}}{{if eq .Item "finish"}}{{t "flag.unknown_finish"}}{{else}}{{t "flag.unknown_count"}}{{end}}
+      {{else if eq .Code "late"}}{{t "flag.late" "elapsed" .Elapsed "limit" .Limit}}
+      {{else if eq .Code "counted"}}{{t "flag.counted" "other" (t (print "count." .Other.Mode) "pieces" .Other.Pieces) "other_judge" .Other.Judge}}
+      {{else if eq .Code "hasFinish"}}{{t "flag.has_finish" "other_time" .Other.Time "other_judge" .Other.Judge}}
+      {{else if eq .Code "early"}}{{if .LimitEnd}}{{t "flag.early" "limit_end" .LimitEnd}}{{else}}{{t "flag.early_not_started"}}{{end}}{{end}}</p>
+    <details>
+      <summary>{{t "live.decide"}}</summary>
+      <form method="post" action="/items/{{.ItemID}}/discard">
+        <label>{{t "live.note"}} <input name="note"></label>
+        {{if or (eq .Code "dup") (eq .Code "unknown")}}{{if eq .Item "finish"}}
+        <label>{{t "live.new_number"}} <input name="number" type="number" min="1"></label>
+        <button type="submit" formaction="/items/{{.ItemID}}/correct-number">{{t "live.correct_number"}}</button>
+        {{end}}{{end}}
+        {{if eq .Code "late"}}
+        <label>{{t "live.new_time"}} <input name="time" type="time" step="1" value="{{.Time}}"></label>
+        <button type="submit" formaction="/items/{{.ItemID}}/correct-time">{{t "live.correct_time"}}</button>
+        <button type="submit" formaction="/items/{{.ItemID}}/accept">{{t "live.accept_finish"}}</button>
+        {{end}}
+        {{if eq .Code "early"}}<button type="submit" formaction="/items/{{.ItemID}}/accept">{{t "live.accept_count"}}</button>{{end}}
+        <button type="submit">{{if eq .Item "finish"}}{{t "live.discard_finish"}}{{else}}{{t "live.discard_count"}}{{end}}</button>
+        {{if eq .Code "dup"}}<button type="submit" formaction="/items/{{.Other.ItemID}}/discard">{{t "live.discard_earlier_finish"}}</button>{{end}}
+        {{if eq .Code "hasFinish"}}<button type="submit" formaction="/items/{{.Other.ItemID}}/discard">{{t "live.discard_counting_finish"}}</button>{{end}}
+      </form>
+      {{if eq .Code "unknown"}}<a href="/setup?number={{.Number}}#add-team">{{t "live.add_team"}}</a>{{end}}
+      {{if eq .Code "counted"}}<a href="/?add_count={{.Number}}#add-count">{{t "live.add_organizer_count"}}</a>{{end}}
+    </details>
+  </li>
+  {{end}}
+</ul>
+{{else}}
+<p>{{t "live.no_flags"}}</p>
+{{end}}
+{{end}}
+
+{{define "ranking"}}
+{{range .Rounds}}
+<h4>{{.Name}}</h4>
+<p class="export">
+  <a href="/export/{{.ID}}.csv">{{t "live.export"}}</a>
+  {{if .OpenFlags}}<span class="export-warning" role="status">{{if eq .OpenFlags 1}}{{t "live.export_warning_one"}}{{else}}{{t "live.export_warning" "count" .OpenFlags}}{{end}}</span>{{end}}
+</p>
+{{if .Rows}}
+<table class="organizer-ranking">
+  <thead><tr><th>{{t "live.col_rank"}}</th><th>{{t "admin.col_number"}}</th><th>{{t "admin.col_names"}}</th><th>{{t "live.col_result"}}</th><th></th></tr></thead>
+  <tbody>
+    {{range .Rows}}
+    <tr>
+      <td>{{if .Rank}}{{.Rank}}{{end}}</td>
+      <td>{{.Number}}</td>
+      <td>{{.Names}}</td>
+      <td>{{if .Finished}}{{.Time}}{{if .LateAccepted}} {{t "live.late_accepted"}}{{end}}{{if .TapTime}} <span class="tap-time">{{t "live.tap_time" "time" .TapTime}}</span>{{end}}{{else if .Counted}}{{t "screen.pieces" "pieces" .PiecesPlaced}}{{end}}</td>
+      <td>{{if .Flagged}}<span class="flagged">{{t "live.flagged"}}</span> {{end}}{{if .ItemURL}}<a class="history-link" href="{{.ItemURL}}">{{t "live.item_history"}}</a> {{end}}<a class="history-link" href="{{.TeamURL}}">{{t "live.team_history"}}</a></td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{else}}
+<p>{{t "live.no_teams"}}</p>
+{{end}}
+{{else}}
+<p>{{t "screen.no_round"}}</p>
+{{end}}
+{{end}}
+
+{{define "activity"}}
+{{if .Rows}}
+<ul class="activity-list">
+  {{range .Rows}}
+  <li class="activity activity-{{.Kind}}{{if or .Discarded .Cancelled}} activity-struck{{end}}">
+    <strong>{{if eq .Kind "finish"}}{{t "live.item_finish" "number" .Number}}{{else if eq .Kind "count"}}{{t (print "live.item_count_" .Mode) "number" .Number "pieces" .Pieces}}{{else}}{{t "live.item_cancel" "number" .Number}}{{end}}</strong>
+    {{if .Names}}({{.Names}}){{end}}
+    {{.Judge}}{{if .Time}}, {{t "live.time" "time" .Time}}{{end}}, {{t "live.arrived" "time" .Arrived}}
+    {{if .Late}}<span class="arrived-late">{{if ge .LateMinutes 1}}{{t "live.arrived_late_min" "minutes" .LateMinutes}}{{else}}{{t "live.arrived_late_s" "seconds" .LateSeconds}}{{end}}</span>{{end}}
+    {{if .FlagCode}}<span class="flagged">{{t (print "flag.short_" .FlagCode)}}</span>{{end}}
+    {{if .Cancelled}}<span class="state">{{t "live.cancelled"}}</span>{{end}}
+    {{if .Discarded}}<span class="state">{{t "live.discarded"}}</span>
+    <form method="post" action="/items/{{.ID}}/restore"><button type="submit">{{t "live.restore"}}</button></form>{{end}}
+    <a class="history-link" href="{{.HistoryURL}}">{{t "live.item_history"}}</a>
+  </li>
+  {{end}}
+</ul>
+{{else}}
+<p>{{t "live.no_activity"}}</p>
+{{end}}
+{{end}}
+
+{{define "judges"}}
+{{if .Rows}}
+<table class="judges-table">
+  <thead><tr><th>{{t "admin.col_judge"}}</th><th>{{t "admin.col_signed_in"}}</th><th>{{t "live.col_last_message"}}</th><th>{{t "live.col_clock_gap"}}</th><th>{{t "live.col_items"}}</th><th></th></tr></thead>
+  <tbody>
+    {{range .Rows}}
+    <tr>
+      <td>{{.Name}}</td>
+      <td>{{.SignedInAt}}</td>
+      <td>{{if .LastMessage}}{{.LastMessage}}{{else}}-{{end}}</td>
+      <td>{{if .HasGap}}<span class="clock-gap{{if .ClockGapBad}} clock-gap-bad{{end}}">{{.ClockGap}}</span>{{else}}-{{end}}</td>
+      <td>{{.Items}}</td>
+      <td><form method="post" action="/judges/{{.ID}}/sign-out"><button type="submit">{{t "admin.sign_out"}}</button></form></td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{else}}
+<p>{{t "admin.no_judges"}}</p>
+{{end}}
+{{end}}

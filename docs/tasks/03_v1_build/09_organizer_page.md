@@ -1,4 +1,4 @@
-Status: todo; depends on: 03_v1_build/04_flags_and_decisions, 03_v1_build/05_judge_signin_and_batch_api
+Status: done; depends on: 03_v1_build/04_flags_and_decisions, 03_v1_build/05_judge_signin_and_batch_api; Live page with flags and their actions, ranking, activity feed, judges panel, add by hand, CSV export; Setup page for contest forms
 Labels: ready-for-agent
 
 # 09: Organizer page: flags, activity, judges, export
@@ -25,10 +25,26 @@ Design: [Organizer views](../../design.md#organizer-views), [Flags](../../design
 The item, team and full log views are in Log views; leave the links to them for that task.
 
 ## State
-Not started.
+Done: tests and `go vet` pass.
 
 ## Open questions
 -
 
 ## Outcome
-(filled when done)
+Built. Decisions taken are in [DECISIONS_FOR_REVIEW.md](DECISIONS_FOR_REVIEW.md) (lines marked 09).
+
+- **Pages** (localhost router only): Live `GET /` and Setup `GET /setup` (`?number=N` prefills the add-team form). Setup forms
+  redirect to `/setup`, live actions to `/` (`redirectTo`, `redirectSetup`, `redirectAfter`); both pages show `?error=` messages.
+- **Live fragments** (`GET /live/{open-flags|flags|ranking|activity|judges}`, rendered with `RenderPart` from the `organizer`
+  template, every 2 s through `refresh.js`; the script now skips a part with an open `<details>` or a focused field).
+- **Actions**: `POST /items/{id}/{discard|restore|accept|correct-number|correct-time}` (form: `note`, `number`, `time`),
+  `POST /add/finish` (`number`, `time`, `note`), `POST /add/count` (`number`, `pieces`, `mode`, `note`). User mistakes
+  redirect with `error.item_*` / `error.add_*` codes.
+- **Export**: `GET /export/<round_id>.csv`.
+- **Code**: `server/organizer.go` (page, actions), `server/organizer_views.go` (views, export), `web/templates/organizer.html`;
+  `contest.Store.Events()` was added as a helper (arrival times).
+- **Where task 10 plugs its links**: the views already link to `/history/item/<id>` (flags, ranking rows, activity rows) and
+  `/history/team/<number>` (ranking rows), built by `historyItemURL` and `historyTeamURL` in `server/organizer.go`; register
+  the routes with the same paths or change those two functions.
+- Tests: `server/organizer_test.go` (each flag action, add by hand, errors, feed marker, judges gap class, CSV, warning),
+  `server/organizer_browser_test.go` (a refresh leaves an open flag form alone).

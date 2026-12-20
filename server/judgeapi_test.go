@@ -234,12 +234,13 @@ func assertRecentLaptopTime(t *testing.T, text string) {
 func TestCreatingTheContestMakesASixDigitPinShownOnTheAdminPage(t *testing.T) {
 	deps := newDeps(t)
 	router := server.NewLocalhostRouter(deps)
-	assertRedirect(t, post(t, router, "/contest", url.Values{"name": {"Puzzle day"}, "date": {"2026-12-20"}}), "/")
+	assertRedirect(t, post(t, router, "/contest", url.Values{"name": {"Puzzle day"}, "date": {"2026-12-20"}}), "/setup")
 	pin := deps.Store.State().JudgePin
 	if !regexp.MustCompile(`^\d{6}$`).MatchString(pin) {
 		t.Fatalf("PIN %q is not 6 digits", pin)
 	}
-	assertPage(t, get(t, router, "/"), http.StatusOK, pin, "New PIN", "No judge signed in yet.")
+	assertPage(t, get(t, router, "/setup"), http.StatusOK, pin, "New PIN")
+	assertPage(t, get(t, router, "/"), http.StatusOK, "No judge signed in yet.")
 }
 
 func TestNewPinReplacesThePinForNewSignInsOnly(t *testing.T) {
@@ -248,12 +249,12 @@ func TestNewPinReplacesThePinForNewSignInsOnly(t *testing.T) {
 	router := server.NewLocalhostRouter(deps)
 	before := signedIn(t, router, "Léa")
 
-	assertRedirect(t, post(t, router, "/judges/pin", nil), "/")
+	assertRedirect(t, post(t, router, "/judges/pin", nil), "/setup")
 	pin := deps.Store.State().JudgePin
 	if pin == testPin || !regexp.MustCompile(`^\d{6}$`).MatchString(pin) {
 		t.Fatalf("new PIN %q", pin)
 	}
-	assertPage(t, get(t, router, "/"), http.StatusOK, pin)
+	assertPage(t, get(t, router, "/setup"), http.StatusOK, pin)
 
 	decode[contestReply](t, sendJSON(t, router, http.MethodGet, "/api/judge/contest", before.Token, nil), http.StatusOK)
 	if got := decode[errorReply](t, signIn(t, router, "Paul", testPin), http.StatusForbidden); got.Error != "wrong_pin" {

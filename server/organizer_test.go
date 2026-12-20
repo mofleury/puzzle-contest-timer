@@ -1,0 +1,390 @@
+package server_test
+
+import (
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/server"
+)
+
+// liveContest starts round r1 (limit 90 min) at 09:00 yesterday, so every time of the scenarios is past and on one day with teams 1 to 3; round r2 has team 4.
+func liveContest(t *testing.T, deps server.Deps) time.Time {
+	t.Helper()
+	setupContest(t, deps)
+	now := time.Now()
+	start := time.Date(now.Year(), now.Month(), now.Day()-1, 9, 0, 0, 0, now.Location())
+	record(t, deps,
+		contest.TeamAdded{Number: 1, Names: "Anna", RoundID: "r1"},
+		contest.TeamAdded{Number: 2, Names: "Paul", RoundID: "r1"},
+		contest.TeamAdded{Number: 3, Names: "Zoé", RoundID: "r1"},
+		contest.TeamAdded{Number: 4, Names: "Duo team", RoundID: "r2"},
+		contest.RoundStarted{RoundID: "r1"},
+		contest.RoundStartCorrected{RoundID: "r1", StartedAt: start},
+	)
+	return start
+}
+
+func openFlags(deps server.Deps) map[string]string {
+	codes := map[string]string{}
+	for id, f := range contest.FlagByItem(deps.Store.State()) {
+		codes[id] = f.Code
+	}
+	return codes
+}
+
+func lastEvent(deps server.Deps) contest.Event {
+	events := deps.Store.Events()
+	return events[len(events)-1]
+}
+
+func TestFlagActionsLogTheirDecisionWithTheNoteAndClearTheFlag(t *testing.T) {
+	const minute = time.Minute
+	type scenario struct {
+		name   string
+		items  func(start time.Time) []contest.Payload
+		flag   string
+		item   string
+		action string
+		form   url.Values
+		want   contest.Payload
+	}
+	dup := func(start time.Time) []contest.Payload {
+		return []contest.Payload{
+			contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(10 * minute), Judge: "j1"},
+			contest.FinishRecorded{FinishID: "f2", Number: 1, TapTime: start.Add(20 * minute), Judge: "j1"},
+		}
+	}
+	late := func(start time.Time) []contest.Payload {
+		return []contest.Payload{contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * minute), Judge: "j1"}}
+	}
+	unknown := func(start time.Time) []contest.Payload {
+		return []contest.Payload{contest.FinishRecorded{FinishID: "f1", Number: 99, TapTime: start.Add(10 * minute), Judge: "j1"}}
+	}
+	counted := func(start time.Time) []contest.Payload {
+		return []contest.Payload{
+			contest.CountRecorded{ID: "c1", Number: 1, Pieces: 100, Mode: contest.CountPlaced, Judge: "j1", CountedAt: start.Add(100 * minute)},
+			contest.CountRecorded{ID: "c2", Number: 1, Pieces: 120, Mode: contest.CountPlaced, Judge: "j2", CountedAt: start.Add(101 * minute)},
+		}
+	}
+	hasFinish := func(start time.Time) []contest.Payload {
+		return []contest.Payload{
+			contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(10 * minute), Judge: "j1"},
+			contest.CountRecorded{ID: "c1", Number: 1, Pieces: 100, Mode: contest.CountPlaced, Judge: "j2", CountedAt: start.Add(100 * minute)},
+		}
+	}
+	early := func(start time.Time) []contest.Payload {
+		return []contest.Payload{contest.CountRecorded{ID: "c1", Number: 1, Pieces: 100, Mode: contest.CountPlaced, Judge: "j1", CountedAt: start.Add(10 * minute)}}
+	}
+	note := url.Values{"note": {"checked with the judge"}}
+	withNote := func(extra url.Values) url.Values {
+		form := url.Values{"note": note["note"]}
+		for k, v := range extra {
+			form[k] = v
+		}
+		return form
+	}
+	for _, test := range []scenario{
+		{"dup, discard the flagged finish", dup, "dup", "f2", "discard", note, contest.FinishDiscarded{FinishID: "f2", Note: "checked with the judge"}},
+		{"dup, discard the earlier finish", dup, "dup", "f1", "discard", note, contest.FinishDiscarded{FinishID: "f1", Note: "checked with the judge"}},
+		{"dup, correct the number", dup, "dup", "f2", "correct-number", withNote(url.Values{"number": {"2"}}), contest.FinishNumberCorrected{FinishID: "f2", Number: 2, Note: "checked with the judge"}},
+		{"unknown, correct the number", unknown, "unknown", "f1", "correct-number", withNote(url.Values{"number": {"3"}}), contest.FinishNumberCorrected{FinishID: "f1", Number: 3, Note: "checked with the judge"}},
+		{"unknown, discard", unknown, "unknown", "f1", "discard", note, contest.FinishDiscarded{FinishID: "f1", Note: "checked with the judge"}},
+		{"late, accept", late, "late", "f1", "accept", note, contest.ItemAccepted{ItemID: "f1", Note: "checked with the judge"}},
+		{"late, discard", late, "late", "f1", "discard", url.Values{}, contest.FinishDiscarded{FinishID: "f1"}},
+		{"counted, discard", counted, "counted", "c1", "discard", note, contest.CountDiscarded{CountID: "c1", Note: "checked with the judge"}},
+		{"hasFinish, discard the count", hasFinish, "hasFinish", "c1", "discard", note, contest.CountDiscarded{CountID: "c1", Note: "checked with the judge"}},
+		{"hasFinish, discard the finish", hasFinish, "hasFinish", "f1", "discard", note, contest.FinishDiscarded{FinishID: "f1", Note: "checked with the judge"}},
+		{"early, accept", early, "early", "c1", "accept", note, contest.ItemAccepted{ItemID: "c1", Note: "checked with the judge"}},
+		{"early, discard", early, "early", "c1", "discard", note, contest.CountDiscarded{CountID: "c1", Note: "checked with the judge"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			deps := newDeps(t)
+			start := liveContest(t, deps)
+			record(t, deps, test.items(start)...)
+			router := server.NewLocalhostRouter(deps)
+			if len(openFlags(deps)) == 0 {
+				t.Fatal("no flag to resolve")
+			}
+			page := get(t, router, "/")
+			assertPage(t, page, http.StatusOK, `action="/items/`+test.item+`/`+test.action+`"`, "1 open flag")
+			flagged := ""
+			for id, code := range openFlags(deps) {
+				if code == test.flag {
+					flagged = id
+				}
+			}
+			if flagged == "" {
+				t.Fatalf("no %s flag in %v", test.flag, openFlags(deps))
+			}
+
+			assertRedirect(t, post(t, router, "/items/"+test.item+"/"+test.action, test.form), "/")
+			got := lastEvent(deps).Payload
+			if got != test.want {
+				t.Errorf("logged %#v, want %#v", got, test.want)
+			}
+			if code, open := openFlags(deps)[flagged]; open {
+				t.Errorf("the %s flag on %s is still open", code, flagged)
+			}
+		})
+	}
+}
+
+func TestLateFinishTimeCorrectionClearsTheFlag(t *testing.T) {
+	deps := newDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), Judge: "j1"})
+	router := server.NewLocalhostRouter(deps)
+
+	assertRedirect(t, post(t, router, "/items/f1/correct-time", url.Values{"time": {start.Add(30 * time.Minute).Format(time.TimeOnly)}, "note": {"misread"}}), "/")
+	got, ok := lastEvent(deps).Payload.(contest.FinishTimeCorrected)
+	if !ok || got.FinishID != "f1" || got.Note != "misread" || !got.Time.Equal(start.Add(30*time.Minute)) {
+		t.Errorf("logged %#v", lastEvent(deps).Payload)
+	}
+	if len(openFlags(deps)) != 0 {
+		t.Errorf("flags %v", openFlags(deps))
+	}
+}
+
+func TestOrganizerCountResolvesCountedAndAddingTheTeamResolvesUnknown(t *testing.T) {
+	deps := newDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps,
+		contest.CountRecorded{ID: "c1", Number: 1, Pieces: 100, Mode: contest.CountPlaced, Judge: "j1", CountedAt: start.Add(100 * time.Minute)},
+		contest.CountRecorded{ID: "c2", Number: 1, Pieces: 120, Mode: contest.CountPlaced, Judge: "j2", CountedAt: start.Add(101 * time.Minute)},
+		contest.FinishRecorded{FinishID: "f9", Number: 9, TapTime: start.Add(10 * time.Minute), Judge: "j1"},
+	)
+	router := server.NewLocalhostRouter(deps)
+	assertPage(t, get(t, router, "/"), http.StatusOK, `href="/setup?number=9#add-team"`, `href="/?add_count=1#add-count"`, "Unknown numbers")
+	assertPage(t, get(t, router, "/setup?number=9"), http.StatusOK, `value="9"`)
+	assertPage(t, get(t, router, "/?add_count=1"), http.StatusOK, `<details id="add-count" open>`, `value="1"`)
+
+	assertRedirect(t, post(t, router, "/add/count", url.Values{"number": {"1"}, "pieces": {"130"}, "mode": {"placed"}}), "/")
+	assertRedirect(t, post(t, router, "/teams", url.Values{"names": {"Newcomers"}, "round_id": {"r1"}, "number": {"9"}}), "/setup")
+	for id, code := range openFlags(deps) {
+		t.Errorf("flag %s on %s still open", code, id)
+	}
+}
+
+func TestAddByHandLogsAFinishAndACountWithServerMadeIDs(t *testing.T) {
+	deps := newDeps(t)
+	liveContest(t, deps)
+	router := server.NewLocalhostRouter(deps)
+
+	assertRedirect(t, post(t, router, "/add/finish", url.Values{"number": {"2"}, "time": {"09:31:15"}, "note": {"judge phone died"}}), "/")
+	added, ok := lastEvent(deps).Payload.(contest.FinishAdded)
+	now := time.Now()
+	if !ok || added.FinishID == "" || added.Number != 2 || added.Note != "judge phone died" ||
+		added.Time.Format(time.TimeOnly) != "09:31:15" || added.Time.YearDay() != now.YearDay() {
+		t.Errorf("logged %#v", lastEvent(deps).Payload)
+	}
+	assertRedirect(t, post(t, router, "/add/finish", url.Values{"number": {"2"}, "time": {"09:40:00"}}), "/")
+	if again := lastEvent(deps).Payload.(contest.FinishAdded); again.FinishID == added.FinishID {
+		t.Error("two added finishes share an ID")
+	}
+
+	assertRedirect(t, post(t, router, "/add/count", url.Values{"number": {"3"}, "pieces": {"150"}, "mode": {"remaining"}, "note": {"counted by me"}}), "/")
+	count, ok := lastEvent(deps).Payload.(contest.CountAdded)
+	if !ok || count.ID == "" || count.Number != 3 || count.Pieces != 150 || count.Mode != contest.CountRemaining || count.Note != "counted by me" {
+		t.Errorf("logged %#v", lastEvent(deps).Payload)
+	}
+	assertPage(t, get(t, router, "/"), http.StatusOK, "organizer", "Finish, number 2", "Count, number 3: 150 pieces remaining")
+}
+
+func TestOrganizerFormMistakesAreShownTranslatedNotAsErrors(t *testing.T) {
+	deps := newDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps,
+		contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(10 * time.Minute), Judge: "j1"},
+		contest.CountRecorded{ID: "c1", Number: 2, Pieces: 5, Mode: contest.CountPlaced, Judge: "j1", CountedAt: start.Add(100 * time.Minute)},
+	)
+	router := server.NewLocalhostRouter(deps)
+	before := len(deps.Store.Events())
+
+	assertRefused(t, router, post(t, router, "/items/nope/discard", nil), "This finish or count does not exist.")
+	assertRefused(t, router, post(t, router, "/items/f1/explode", nil), "This finish or count does not exist.")
+	assertRefused(t, router, post(t, router, "/items/c1/correct-number", url.Values{"number": {"3"}}), "Only a finish has a number or a time to correct.")
+	assertRefused(t, router, post(t, router, "/items/f1/correct-number", url.Values{"number": {"zero"}}), "Enter the right number")
+	assertRefused(t, router, post(t, router, "/items/f1/correct-time", url.Values{"time": {"late"}}), "Enter the time as HH:MM:SS.")
+	assertRefused(t, router, post(t, router, "/add/finish", url.Values{"number": {"0"}, "time": {"09:00:00"}}), "Enter the number")
+	assertRefused(t, router, post(t, router, "/add/finish", url.Values{"number": {"1"}, "time": {"noon"}}), "Enter the time as HH:MM:SS.")
+	assertRefused(t, router, post(t, router, "/add/count", url.Values{"number": {"1"}, "pieces": {"-3"}, "mode": {"placed"}}), "Enter the pieces")
+	assertRefused(t, router, post(t, router, "/add/count", url.Values{"number": {"1"}, "pieces": {"3"}, "mode": {"some"}}), "Choose whether the pieces")
+	assertPage(t, get(t, router, "/?error=add_mode", "Accept-Language", "fr"), http.StatusOK, "Choisissez si les pièces")
+	if after := len(deps.Store.Events()); after != before {
+		t.Errorf("refused forms logged %d events", after-before)
+	}
+}
+
+func TestFlagListsFlagsPerRoundWithItsReasonJudgeAndTime(t *testing.T) {
+	deps := newDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps,
+		contest.JudgeSignedIn{JudgeID: "j1", Name: "Judith", TokenHash: "h1"},
+		contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), Judge: "j1"},
+	)
+	router := server.NewLocalhostRouter(deps)
+	res := get(t, router, "/")
+	assertPage(t, res, http.StatusOK, "1 open flag", "Solo", "Finish, number 1", "Anna", "judge Judith, at "+start.Add(100*time.Minute).Format(time.TimeOnly),
+		"past the time limit (1:30:00)", "Accept this finish", "Correct the time", "Discard this finish", `href="/history/item/f1"`)
+	assertPage(t, get(t, router, "/live/open-flags"), http.StatusOK, "1 open flag")
+	assertPage(t, get(t, router, "/live/flags", "Accept-Language", "fr"), http.StatusOK, "Accepter cette arrivée", "au-delà du temps limite")
+	if got := get(t, router, "/live/flags"); strings.Contains(got.Body.String(), "<html") {
+		t.Error("the fragment has a layout")
+	}
+
+	assertRedirect(t, post(t, router, "/items/f1/accept", nil), "/")
+	assertPage(t, get(t, router, "/live/open-flags"), http.StatusOK, "No open flag")
+	assertPage(t, get(t, router, "/live/flags"), http.StatusOK, "No open flag.")
+	assertPage(t, get(t, router, "/live/nothing"), http.StatusNotFound)
+}
+
+func TestRankingShowsTheJudgeTapTimeNextToAnAdjustedOrCorrectedTime(t *testing.T) {
+	deps := newDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps,
+		contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(10 * time.Minute), AdjustedTime: start.Add(9 * time.Minute), Judge: "j1"},
+		contest.FinishRecorded{FinishID: "f2", Number: 2, TapTime: start.Add(20 * time.Minute), Judge: "j1"},
+		contest.FinishRecorded{FinishID: "f3", Number: 3, TapTime: start.Add(40 * time.Minute), Judge: "j1"},
+		contest.FinishTimeCorrected{FinishID: "f3", Time: start.Add(30 * time.Minute)},
+	)
+	res := get(t, server.NewLocalhostRouter(deps), "/live/ranking")
+	assertPage(t, res, http.StatusOK, "0:09:00", "judge tap time 0:10:00", "0:30:00", "judge tap time 0:40:00", "0:20:00", `href="/export/r1.csv"`, `href="/history/team/1"`)
+	if strings.Count(res.Body.String(), "judge tap time") != 2 {
+		t.Errorf("the tap time shows for an unchanged time:\n%s", res.Body)
+	}
+}
+
+func TestActivityMarksItemsThatArrivedMoreThan30SecondsLate(t *testing.T) {
+	deps := newDeps(t)
+	liveContest(t, deps)
+	now := time.Now()
+	record(t, deps,
+		contest.JudgeSignedIn{JudgeID: "j1", Name: "Judith", TokenHash: "h1"},
+		contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: now.Add(-12*time.Minute - 5*time.Second), Judge: "j1"},
+		contest.FinishRecorded{FinishID: "f2", Number: 2, TapTime: now.Add(-10 * time.Second), Judge: "j1"},
+		contest.CountRecorded{ID: "c1", Number: 3, Pieces: 80, Mode: contest.CountPlaced, Judge: "j1", CountedAt: now.Add(-45 * time.Second)},
+		contest.FinishCancelled{ID: "x1", FinishID: "f2", Judge: "j1"},
+	)
+	router := server.NewLocalhostRouter(deps)
+	res := get(t, router, "/live/activity")
+	assertPage(t, res, http.StatusOK, "arrived late (&#43;12 min)", "arrived late (&#43;45 s)", "Finish cancelled by the judge, number 2", "Judith",
+		"Cancelled by the judge", "Count, number 3: 80 pieces placed", "Zoé", "arrived "+lastEvent(deps).At.Format(time.TimeOnly))
+	if n := strings.Count(res.Body.String(), "arrived late"); n != 2 {
+		t.Errorf("%d late markers, want 2:\n%s", n, res.Body)
+	}
+	body := res.Body.String()
+	if strings.Index(body, "Finish cancelled") > strings.Index(body, "Count, number 3") || strings.Index(body, "Count, number 3") > strings.Index(body, "Finish, number 1") {
+		t.Errorf("the feed is not newest first:\n%s", body)
+	}
+}
+
+func TestActivityKeepsTheLatest50AndOffersRestoreOnDiscardedItems(t *testing.T) {
+	deps := newDeps(t)
+	start := liveContest(t, deps)
+	for i := range 55 {
+		record(t, deps, contest.CountRecorded{ID: "c" + string(rune('A'+i%26)) + string(rune('a'+i/26)), Number: 1, Pieces: i, Mode: contest.CountPlaced, Judge: "j1", CountedAt: start})
+	}
+	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 2, TapTime: start.Add(time.Minute), Judge: "j1"}, contest.FinishDiscarded{FinishID: "f1"})
+	router := server.NewLocalhostRouter(deps)
+	res := get(t, router, "/live/activity")
+	if n := strings.Count(res.Body.String(), `<li class="activity`); n != 50 {
+		t.Errorf("%d rows, want 50", n)
+	}
+	assertPage(t, res, http.StatusOK, "Discarded", `action="/items/f1/restore"`)
+
+	assertRedirect(t, post(t, router, "/items/f1/restore", url.Values{}), "/")
+	if _, ok := lastEvent(deps).Payload.(contest.FinishRestored); !ok {
+		t.Errorf("logged %#v", lastEvent(deps).Payload)
+	}
+	if strings.Contains(get(t, router, "/live/activity").Body.String(), `/items/f1/restore`) {
+		t.Error("a restored item still offers Restore")
+	}
+}
+
+func TestJudgesPanelShowsTheClockGapInRedBeyondOneSecond(t *testing.T) {
+	deps := newDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps,
+		contest.JudgeSignedIn{JudgeID: "j1", Name: "Judith", TokenHash: "h1"},
+		contest.JudgeSignedIn{JudgeID: "j2", Name: "Paul", TokenHash: "h2"},
+		contest.JudgeSignedIn{JudgeID: "j3", Name: "Silent", TokenHash: "h3"},
+		contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(10 * time.Minute), ClockGapMS: 200, Judge: "j1"},
+		contest.FinishRecorded{FinishID: "f2", Number: 2, TapTime: start.Add(11 * time.Minute), ClockGapMS: -1500, Judge: "j1"},
+		contest.FinishRecorded{FinishID: "f3", Number: 3, TapTime: start.Add(12 * time.Minute), ClockGapMS: 900, Judge: "j2"},
+		contest.CountRecorded{ID: "c1", Number: 3, Pieces: 5, Mode: contest.CountPlaced, Judge: "j2", CountedAt: start},
+	)
+	router := server.NewLocalhostRouter(deps)
+	res := get(t, router, "/live/judges")
+	body := res.Body.String()
+	assertPage(t, res, http.StatusOK, "Judith", "Paul", "Silent", `action="/judges/j1/sign-out"`, "Last message", "Clock gap", "-1.5 s", "&#43;0.9 s")
+	if n := strings.Count(body, "clock-gap-bad"); n != 1 || !strings.Contains(body, `<span class="clock-gap clock-gap-bad">-1.5 s</span>`) {
+		t.Errorf("%d red gaps, want only -1.5 s:\n%s", n, body)
+	}
+	if !strings.Contains(body, "<td>2</td>") {
+		t.Errorf("no item count of 2:\n%s", body)
+	}
+}
+
+func TestExportGivesTheRoundAsAnExcelFriendlyCSVAndWarnsAboutOpenFlags(t *testing.T) {
+	deps := newDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps,
+		contest.FinishRecorded{FinishID: "f1", Number: 2, TapTime: start.Add(10*time.Minute + 5*time.Second), Judge: "j1"},
+		contest.CountRecorded{ID: "c1", Number: 1, Pieces: 100, Mode: contest.CountRemaining, Judge: "j1", CountedAt: start.Add(100 * time.Minute)},
+		contest.FinishRecorded{FinishID: "f2", Number: 2, TapTime: start.Add(20 * time.Minute), Judge: "j1"},
+	)
+	router := server.NewLocalhostRouter(deps)
+	res := get(t, router, "/export/r1.csv")
+	if res.Code != http.StatusOK || !strings.HasPrefix(res.Header().Get("Content-Type"), "text/csv") || !strings.Contains(res.Header().Get("Content-Disposition"), "attachment") {
+		t.Fatalf("status %d, headers %v", res.Code, res.Header())
+	}
+	want := "\xEF\xBB\xBFRank;Number;Names;Time;Pieces placed;Flagged\r\n" +
+		"1;2;Paul;0:10:05;;yes\r\n" +
+		"2;1;Anna;;400;\r\n" +
+		";3;Zoé;;;\r\n"
+	if res.Body.String() != want {
+		t.Errorf("csv:\n%q\nwant:\n%q", res.Body.String(), want)
+	}
+	assertPage(t, get(t, router, "/live/ranking"), http.StatusOK, "1 open flag: the file marks the flagged teams.")
+	assertPage(t, get(t, router, "/export/r1.csv", "Accept-Language", "fr"), http.StatusOK, "Rang;Numéro;Noms;Temps;Pièces posées;Alerte", ";oui\r\n")
+
+	record(t, deps, contest.FinishDiscarded{FinishID: "f2"})
+	assertPage(t, get(t, router, "/export/r1.csv"), http.StatusOK, "1;2;Paul;0:10:05;;\r\n")
+	if strings.Contains(get(t, router, "/live/ranking").Body.String(), "export-warning") {
+		t.Error("the export warns without an open flag")
+	}
+	assertPage(t, get(t, router, "/export/r9.csv"), http.StatusNotFound)
+	assertPage(t, get(t, router, "/export/r1"), http.StatusNotFound)
+}
+
+func TestExportNeverBlocksAndNamesTheOpenFlagsOfAManyFlagRound(t *testing.T) {
+	deps := newDeps(t)
+	start := liveContest(t, deps)
+	for _, n := range []int{1, 2, 3} {
+		record(t, deps, contest.FinishRecorded{FinishID: "late" + string(rune('0'+n)), Number: n, TapTime: start.Add(2 * time.Hour), Judge: "j1"})
+	}
+	router := server.NewLocalhostRouter(deps)
+	assertPage(t, get(t, router, "/live/ranking"), http.StatusOK, "3 open flags")
+	assertPage(t, get(t, router, "/export/r1.csv"), http.StatusOK, ";1;Anna;;;yes\r\n")
+}
+
+func TestOrganizerRoutesAreOnTheLocalhostRouterOnly(t *testing.T) {
+	deps := newDeps(t)
+	liveContest(t, deps)
+	for _, router := range []http.Handler{server.NewLocalNetworkRouter(deps), server.NewTunnelRouter(deps)} {
+		for _, path := range []string{"/live/flags", "/export/r1.csv", "/setup"} {
+			if res := get(t, router, path); res.Code != http.StatusNotFound {
+				t.Errorf("GET %s answered %d", path, res.Code)
+			}
+		}
+		for _, path := range []string{"/items/f1/discard", "/add/finish", "/add/count"} {
+			if res := post(t, router, path, url.Values{}); res.Code != http.StatusNotFound && res.Code != http.StatusMethodNotAllowed {
+				t.Errorf("POST %s answered %d", path, res.Code)
+			}
+		}
+	}
+}

@@ -33,7 +33,8 @@ func NewLocalhostRouter(deps Deps) http.Handler {
 	h := handlers{Deps: deps, screen: openScreen}
 	mux := http.NewServeMux()
 	h.addShared(mux)
-	mux.HandleFunc("GET /{$}", h.adminPage)
+	mux.HandleFunc("GET /setup", h.setupPage)
+	h.addOrganizer(mux)
 	mux.HandleFunc("GET /badges", h.badgePage)
 	mux.HandleFunc("POST /contest", h.createContest)
 	mux.HandleFunc("POST /rounds", h.addRound)

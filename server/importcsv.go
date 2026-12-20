@@ -16,7 +16,7 @@ const maxImportBytes = 5 << 20
 
 func (h handlers) importTeams(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxImportBytes+1<<20)
-	h.redirectAfter(w, r, h.doImportTeams(r))
+	h.redirectSetup(w, r, h.doImportTeams(r))
 }
 
 func (h handlers) doImportTeams(r *http.Request) error {

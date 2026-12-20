@@ -5,35 +5,11 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
-	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
 )
 
-// The admin page's judges section: the judge PIN, New PIN, and the signed-in judges with their Sign out.
-
-type judgesView struct {
-	Pin      string
-	SignedIn []judgeRow
-}
-
-type judgeRow struct {
-	ID         string
-	Name       string
-	SignedInAt string
-}
-
-func newJudgesView(state contest.State) judgesView {
-	view := judgesView{Pin: state.JudgePin}
-	for _, judge := range contest.SignedInJudges(state) {
-		view.SignedIn = append(view.SignedIn, judgeRow{
-			ID:         judge.ID,
-			Name:       judge.Name,
-			SignedInAt: judge.SignedInAt.Local().Format(time.TimeOnly),
-		})
-	}
-	return view
-}
+// The judge PIN and sign-out actions; the signed-in judges are listed on the live page.
 
 func newJudgePin() string {
 	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
@@ -44,7 +20,7 @@ func newJudgePin() string {
 }
 
 func (h handlers) newPin(w http.ResponseWriter, r *http.Request) {
-	h.redirectAfter(w, r, h.doNewPin())
+	h.redirectSetup(w, r, h.doNewPin())
 }
 
 func (h handlers) doNewPin() error {

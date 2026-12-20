@@ -49,7 +49,7 @@ func assertRedirect(t *testing.T, res *httptest.ResponseRecorder, want string) {
 
 func assertRefused(t *testing.T, router http.Handler, res *httptest.ResponseRecorder, wantMessage string) {
 	t.Helper()
-	if res.Code != http.StatusSeeOther || !strings.HasPrefix(res.Header().Get("Location"), "/?error=") {
+	if res.Code != http.StatusSeeOther || !strings.Contains(res.Header().Get("Location"), "?error=") {
 		t.Fatalf("status %d, location %q, want a redirect with an error", res.Code, res.Header().Get("Location"))
 	}
 	assertPage(t, get(t, router, res.Header().Get("Location")), http.StatusOK, wantMessage)
@@ -84,9 +84,9 @@ func TestCreateContestThenRound(t *testing.T) {
 	deps := newDeps(t)
 	router := server.NewLocalhostRouter(deps)
 
-	assertRedirect(t, post(t, router, "/contest", url.Values{"name": {"Puzzle day"}, "date": {"2026-12-20"}}), "/")
-	assertRedirect(t, post(t, router, "/rounds", url.Values{"name": {"Solo"}, "piece_total": {"500"}, "time_limit_minutes": {"90"}}), "/")
-	assertRedirect(t, post(t, router, "/rounds", url.Values{"name": {"Duo"}, "piece_total": {"1000"}, "time_limit_minutes": {"120"}}), "/")
+	assertRedirect(t, post(t, router, "/contest", url.Values{"name": {"Puzzle day"}, "date": {"2026-12-20"}}), "/setup")
+	assertRedirect(t, post(t, router, "/rounds", url.Values{"name": {"Solo"}, "piece_total": {"500"}, "time_limit_minutes": {"90"}}), "/setup")
+	assertRedirect(t, post(t, router, "/rounds", url.Values{"name": {"Duo"}, "piece_total": {"1000"}, "time_limit_minutes": {"120"}}), "/setup")
 
 	state := deps.Store.State()
 	if state.Contest.Name != "Puzzle day" || len(state.Rounds) != 2 || state.Rounds[0].ID != "r1" || state.Rounds[1].ID != "r2" {
@@ -95,8 +95,10 @@ func TestCreateContestThenRound(t *testing.T) {
 	if state.Rounds[0].TimeLimit != 90*time.Minute || state.Rounds[0].PieceTotal != 500 {
 		t.Errorf("round %+v", state.Rounds[0])
 	}
-	assertPage(t, get(t, router, "/"), http.StatusOK, "Puzzle day, 2026-12-20", "Solo", "500 pieces, time limit 90 min", "Start the round")
-	assertPage(t, get(t, router, "/", "Accept-Language", "fr"), http.StatusOK, "500 pièces, temps limite 90 min", "Démarrer la manche")
+	assertPage(t, get(t, router, "/setup"), http.StatusOK, "Puzzle day, 2026-12-20", "Solo", "500 pieces, time limit 90 min")
+	assertPage(t, get(t, router, "/setup", "Accept-Language", "fr"), http.StatusOK, "500 pièces, temps limite 90 min")
+	assertPage(t, get(t, router, "/"), http.StatusOK, "Puzzle day, 2026-12-20", "Solo", "Start the round")
+	assertPage(t, get(t, router, "/", "Accept-Language", "fr"), http.StatusOK, "Démarrer la manche")
 }
 
 func TestFormMistakesAreShownOnTheAdminPage(t *testing.T) {
@@ -112,8 +114,8 @@ func TestFormMistakesAreShownOnTheAdminPage(t *testing.T) {
 	assertRefused(t, router, post(t, router, "/rounds", url.Values{"name": {"Trio"}, "piece_total": {"x"}, "time_limit_minutes": {"5"}}), "The number of pieces")
 	assertRefused(t, router, post(t, router, "/rounds", url.Values{"name": {"Trio"}, "piece_total": {"5"}, "time_limit_minutes": {"0"}}), "The time limit")
 	assertRefused(t, router, post(t, router, "/teams", url.Values{"names": {"Anna"}, "round_id": {"r9"}}), "Choose an existing round.")
-	assertPage(t, get(t, router, "/?error=team_names", "Accept-Language", "fr"), http.StatusOK, "Saisissez les noms de l")
-	assertPage(t, get(t, router, "/?error=unknown_code"), http.StatusOK)
+	assertPage(t, get(t, router, "/setup?error=team_names", "Accept-Language", "fr"), http.StatusOK, "Saisissez les noms de l")
+	assertPage(t, get(t, router, "/setup?error=unknown_code"), http.StatusOK)
 }
 
 func TestAddTeamAssignsTheSmallestUnusedNumberAndWorksAfterTheStart(t *testing.T) {
@@ -122,8 +124,8 @@ func TestAddTeamAssignsTheSmallestUnusedNumberAndWorksAfterTheStart(t *testing.T
 	router := server.NewLocalhostRouter(deps)
 	record(t, deps, contest.TeamAdded{Number: 1, Names: "Anna", RoundID: "r1"}, contest.TeamAdded{Number: 3, Names: "Paul", RoundID: "r1"}, contest.RoundStarted{RoundID: "r1"})
 
-	assertRedirect(t, post(t, router, "/teams", url.Values{"names": {"Zoé, Léa"}, "round_id": {"r1"}}), "/")
-	assertRedirect(t, post(t, router, "/teams", url.Values{"names": {"Max"}, "round_id": {"r2"}, "number": {"10"}}), "/")
+	assertRedirect(t, post(t, router, "/teams", url.Values{"names": {"Zoé, Léa"}, "round_id": {"r1"}}), "/setup")
+	assertRedirect(t, post(t, router, "/teams", url.Values{"names": {"Max"}, "round_id": {"r2"}, "number": {"10"}}), "/setup")
 
 	want := []contest.Team{
 		{Number: 1, Names: "Anna", RoundID: "r1"}, {Number: 3, Names: "Paul", RoundID: "r1"},
@@ -147,7 +149,7 @@ func TestImportAssignsNumbersInFileOrder(t *testing.T) {
 	record(t, deps, contest.TeamAdded{Number: 2, Names: "Existing", RoundID: "r1"})
 
 	res := postCSV(t, router, "\xef\xbb\xbfround,names,number\nsolo,\"Anna, Paul\",\nDUO,Zoé,5\nSolo,Max,\n\n")
-	assertRedirect(t, res, "/")
+	assertRedirect(t, res, "/setup")
 	want := []contest.Team{
 		{Number: 2, Names: "Existing", RoundID: "r1"},
 		{Number: 1, Names: "Anna, Paul", RoundID: "r1"},
@@ -169,7 +171,7 @@ func TestImportReadsASemicolonFile(t *testing.T) {
 	deps := newDeps(t)
 	setupContest(t, deps)
 	router := server.NewLocalhostRouter(deps)
-	assertRedirect(t, postCSV(t, router, "number;names;round\r\n7;Anna, Paul;Solo\r\n;Zoé;Duo\r\n"), "/")
+	assertRedirect(t, postCSV(t, router, "number;names;round\r\n7;Anna, Paul;Solo\r\n;Zoé;Duo\r\n"), "/setup")
 	got := teamsOf(deps)
 	if len(got) != 2 || got[0] != (contest.Team{Number: 7, Names: "Anna, Paul", RoundID: "r1"}) || got[1] != (contest.Team{Number: 1, Names: "Zoé", RoundID: "r2"}) {
 		t.Fatalf("teams %+v", got)

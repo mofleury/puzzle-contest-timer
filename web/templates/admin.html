@@ -1,9 +1,11 @@
-{{define "title"}}{{t "admin.title"}}{{end}}
+{{define "title"}}{{t "setup.title"}}{{end}}
 
 {{define "content"}}
 <header>
-  <h1>{{t "admin.title"}}</h1>
+  <h1>{{t "setup.title"}}</h1>
   <nav>
+    <a href="/">{{t "nav.live"}}</a>
+    <a href="/setup" aria-current="page">{{t "nav.setup"}}</a>
     {{if .HasContest}}<a href="/badges">{{t "admin.badges_link"}}</a>
     <a href="/screen/" target="_blank">{{t "admin.screen_link"}}</a>{{end}}
     {{if eq lang "fr"}}<a href="?lang=en" hreflang="en">{{t "lang.en"}}</a>{{else}}<a href="?lang=fr" hreflang="fr">{{t "lang.fr"}}</a>{{end}}
@@ -17,19 +19,11 @@
 
   <section class="judges">
     <h3>{{t "admin.judges"}}</h3>
-    <p>{{t "admin.judge_pin"}} <strong class="pin">{{if .Judges.Pin}}{{.Judges.Pin}}{{else}}{{t "admin.judge_pin_none"}}{{end}}</strong></p>
+    <p>{{t "admin.judge_pin"}} <strong class="pin">{{if .JudgePin}}{{.JudgePin}}{{else}}{{t "admin.judge_pin_none"}}{{end}}</strong></p>
     <form method="post" action="/judges/pin">
       <button type="submit">{{t "admin.new_pin"}}</button>
     </form>
     <p>{{t "admin.new_pin_help"}}</p>
-    {{if .Judges.SignedIn}}
-    <table>
-      <thead><tr><th>{{t "admin.col_judge"}}</th><th>{{t "admin.col_signed_in"}}</th><th></th></tr></thead>
-      <tbody>{{range .Judges.SignedIn}}<tr><td>{{.Name}}</td><td>{{.SignedInAt}}</td><td><form method="post" action="/judges/{{.ID}}/sign-out"><button type="submit">{{t "admin.sign_out"}}</button></form></td></tr>{{end}}</tbody>
-    </table>
-    {{else}}
-    <p>{{t "admin.no_judges"}}</p>
-    {{end}}
   </section>
 
   <h3>{{t "admin.add_round"}}</h3>
@@ -41,13 +35,13 @@
   </form>
 
   {{if .Rounds}}
-  <h3>{{t "admin.add_team"}}</h3>
+  <h3 id="add-team">{{t "admin.add_team"}}</h3>
   <form method="post" action="/teams">
     <label>{{t "admin.team_names"}} <input name="names" required></label>
     <label>{{t "admin.team_round"}}
       <select name="round_id">{{range .Rounds}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select>
     </label>
-    <label>{{t "admin.team_number"}} <input name="number" type="number" min="1"></label>
+    <label>{{t "admin.team_number"}} <input name="number" type="number" min="1" value="{{.Number}}"></label>
     <button type="submit">{{t "admin.add_team_button"}}</button>
   </form>
 
@@ -81,21 +75,7 @@
   <section class="round">
     <h3>{{.Name}}</h3>
     <p>{{t "admin.round_summary" "pieces" .PieceTotal "minutes" .TimeLimitMinutes}}</p>
-    {{if .Started}}
-    <p>{{t "admin.started_at" "time" .StartTime "date" .StartDate}}{{if .Corrected}} {{t "admin.corrected"}}{{if .Note}} {{.Note}}{{end}}{{end}}</p>
-    <details>
-      <summary>{{t "admin.correct_start"}}</summary>
-      <form method="post" action="/rounds/{{.ID}}/start-correction">
-        <label>{{t "admin.correct_time"}} <input name="time" type="time" step="1" value="{{.StartTime}}" required></label>
-        <label>{{t "admin.correct_note"}} <input name="note"></label>
-        <button type="submit">{{t "admin.correct_button"}}</button>
-      </form>
-    </details>
-    {{else}}
-    <form method="post" action="/rounds/{{.ID}}/start">
-      <button type="submit">{{t "admin.start"}}</button>
-    </form>
-    {{end}}
+    {{if .Started}}<p>{{t "admin.started_at" "time" .StartTime "date" .StartDate}}{{if .Corrected}} {{t "admin.corrected"}}{{if .Note}} {{.Note}}{{end}}{{end}}</p>{{end}}
     {{if .Teams}}
     <table>
       <thead><tr><th>{{t "admin.col_number"}}</th><th>{{t "admin.col_names"}}</th></tr></thead>
