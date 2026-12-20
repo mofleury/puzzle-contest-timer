@@ -1,4 +1,4 @@
-Status: todo; depends on: 03_v1_build/01_skeleton, 03_v1_build/02_contest_setup, 03_v1_build/03_rebuild_and_ranking, 03_v1_build/04_flags_and_decisions, 03_v1_build/05_judge_signin_and_batch_api, 03_v1_build/06_judge_page_online, 03_v1_build/07_judge_page_offline, 03_v1_build/08_big_screen, 03_v1_build/09_organizer_page, 03_v1_build/10_log_views, 03_v1_build/11_tunnel_and_setup
+Status: done; every step passed on Android, once the prototype's leftover service worker was cleared from the phone
 Labels: ready-for-human
 
 # 12: Solo check
@@ -28,10 +28,17 @@ Human task. Design: [Tests and rehearsal](../../design.md#tests-and-rehearsal). 
 long run's duration and tunnel state history in **Outcome**.
 
 ## State
-Not started.
+Done (2026-12-20).
 
 ## Open questions
 -
 
 ## Outcome
-(filled when done)
+All eight steps passed, as the organizer reported, using the Windows build from `dist/windows` with an Android phone.
+The long tunnel run (step 8) passed too; its exact duration and tunnel state history were not written down.
+
+One failure, not a bug in the app: at first the tunnel route showed the old prototype page. The prototype's service
+worker, scoped to `/` on the same ngrok domain, was still installed on the phone. It replaced every response without
+the `X-Proto-App` header with its cached page, and it never updated, because the app serves no `/sw.js` at the root.
+Clearing the domain's site data (Chrome: Site settings → All sites → the domain → Delete & reset) fixed it. Only
+phones that opened the prototype are affected; Rehearsal (13) checks the iPhone for it first.

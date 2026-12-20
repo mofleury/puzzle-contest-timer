@@ -542,7 +542,7 @@ Each fails into a new task.
 ## State
 Tasks 01-11 built by subagents, reviewed and merged on `master` (2026-12-20). `go test ./...` needs headless Chrome
 (`CHROME_PATH`); see [DECISIONS_FOR_REVIEW.md](DECISIONS_FOR_REVIEW.md) for every decision taken while the user was
-away. Next: the Solo check (12), then the Rehearsal (13), both for the user.
+away. Solo check (12) passed (2026-12-20). Next: the Rehearsal (13), for the user.
 
 ## Outcome
 (filled when done)

@@ -38,7 +38,9 @@ situations, "stay in this browser tab; if closed, reopen the link or scan the QR
 means, and the three-step switch to the local network.
 
 ## State
-Not started.
+Not started. Before starting: if the iPhone ever opened the tunnel prototype, delete the ngrok domain's website data
+(Settings → Safari → Advanced → Website Data). The prototype's service worker otherwise shows the old prototype page in
+place of the judge page (found in the Solo check, 12).
 
 ## Open questions
 -
