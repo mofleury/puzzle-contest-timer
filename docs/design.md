@@ -221,7 +221,7 @@ and reopen the link or the QR code if it closes.
 
 ### Screens
 
-French by default, English available. On screen, "participant" stands for the team's number.
+French by default, English available. The team's number is called "Numéro" / "Number", never "participant" (a participant is a person). The judge page says "PIN des juges" / "Judge PIN", never "Code PIN".
 
 - Tabs **Terminé (n en attente)**, **Comptage**, **Ma liste**. The header shows the clock, the judge's name and
   "N non envoyés · Envoyer" or "Tout est envoyé ✓".

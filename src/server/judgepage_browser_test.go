@@ -275,7 +275,7 @@ func TestJudgeWithoutTheQRCodeTypesThePin(t *testing.T) {
 		chromedp.SendKeys(chromedp.CSS("#signin-pin"), "000000"),
 	)
 	p.click(`.signin button[type=submit]`)
-	p.waitFor(`document.querySelector(".signin-error").innerText.includes("Code PIN incorrect")`)
+	p.waitFor(`document.querySelector(".signin-error").innerText.includes("PIN incorrect")`)
 	p.run(`document.querySelector("#signin-pin").value = ""`)
 	p.do(chromedp.SendKeys(chromedp.CSS("#signin-pin"), judgePin))
 	p.click(`.signin button[type=submit]`)

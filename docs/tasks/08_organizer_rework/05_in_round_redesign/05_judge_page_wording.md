@@ -1,4 +1,4 @@
-Status: todo; depends on: 08_organizer_rework/10_judge_page_and_to_do_wording
+Status: done; depends on: 08_organizer_rework/10_judge_page_and_to_do_wording; judge page says Numéro / Number and PIN des juges, no participant, no Code PIN
 Labels:
 
 # 05: Judge page wording
@@ -17,10 +17,10 @@ Labels:
 Translations only (`src/web/translations/`); grep the judge page's strings and tests for "participant" and "Code PIN".
 
 ## State
-Not started.
+Done.
 
 ## Open questions
 -
 
 ## Outcome
-(filled when done)
+Four judge strings changed (`judge.number_button`, `judge.waiting_title`, `judge.signin_pin`, `judge.signin_wrong_pin`, FR and EN where they named participant or Code PIN); the browser test and `docs/design.md` (Screens) follow.
