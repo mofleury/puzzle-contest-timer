@@ -54,3 +54,61 @@ Taken by the subagent within the decided approach, accepted by the orchestrator:
 	`foreignCount`, `contest_seen`).
 - **The server does not check the contest ID** on the batches it receives: the phone deletes first, as the task
 	decided.
+
+## 08_organizer_rework/05_in_round_redesign/04_log_view
+
+- **Filters and detail are server-rendered**: `/log` stays a GET form (`round`, `number`, `sender`, `kind`,
+	`event`); a small script submits it on change, the number field after a short pause, focus kept. Why: the URL is
+	whole and shareable and the number link is the same URL. Alternatives: filtering in the browser (more script, the
+	state out of the URL), or swapping fragments by fetch.
+- **An event is selected by its position in the log** (`event=<n>`; the log is append-only, events have no ID).
+- **A number link marks, the number field filters**: `/log?round=<id>&number=<n>` opens the team's round tab with that
+	team's rows highlighted, the list not narrowed, the panel showing the team (result, open flags, items); typing the
+	number in the filter narrows the list.
+- **A way back**: `back=<local path>` in the URL, shown as "‹ Retour" / "‹ Back"; absent, no link. Only a local path
+	(starting with one `/`) is accepted. A number tapped inside the log keeps the original `back` (no back stack), so
+	Back always returns to where the organizer came from.
+- **The old history pages** `/history/item/{id}` and `/history/team/{number}` become redirects to the matching `/log`
+	URL until Live, which links to them, is retired.
+- **Restore from the log** uses the existing handler, which honours a `back` field (local path only), rather than a
+	second route doing the same.
+
+## 08_organizer_rework/05_in_round_redesign/02_rounds_view
+
+- **A decided line** stays grey with Undo through the live refreshes; it goes when the page is reloaded or left. Why:
+	read literally, "until the next refresh" gave Undo 2 s. Alternatives: a fixed time (1 min), or the literal 2 s.
+- **A grouped "teams with no result" line counts 1** in the header, the round cards and the filters ("count of open
+	to-do lines"); the line itself says how many teams.
+- **Undo of an acceptance** (late finish, early count): a new event kind withdrawing it, listed in `docs/design.md`
+	(Events); the other Undos use existing events (restore, a correction back, discarding the added item).
+- **Live becomes `/live`**, trimmed to the judges section (tunnel line, big screen, judges table, QR codes) and the
+	activity feed until judges and devices and the log replace them; its flags, ranking, start and add by hand go, so a
+	flag is decided in one place. The header's Judges and devices link and clock slot point to `/live`.
+- **The start correction** sits folded in the round's ranking side panel, keeping the cards small.
+- **"Add this team" on an unknown number** links to the setup's new team panel with the number filled
+	(`/setup/teams?team=new&number=N`); no team form in the to-do panel, since the team panel assigns existing
+	participants. L8's part on this is written down as not fixed, with that reason.
+- **Wording** of the view proposed by the subagent from the prototype and accepted (titles, card stages, start
+	dialog, to-do filters, decided lines, ranking panel); "Discard the other count" on a "counted" flag included.
+	Listed in the task's Outcome.
+
+## 08_organizer_rework/04_setup_tooling/01_setup_pages
+
+- **A participant name already taken is refused, not only warned**: the warning shows as the name is typed, Add
+	refused until the name differs. Why: `docs/design.md` (Contest model) and the store already forbid two participants
+	with one name (homonyms told apart in the name: "Marie Martin (Lyon)"), which keeps assigning by name and CSV rows
+	unambiguous; `DESIGN.md` and the prototype said "warns", and `DESIGN.md` is corrected.
+- **A script on the setup pages** (`static/setup.js`): saves stay plain form posts with a redirect; the script saves
+	fields as they are left, filters the lists, builds member suggestions, and asks Save / Discard / Keep editing when
+	leaving an unsaved team (the browser's own prompt on closing the tab). `docs/design.md` (Front-end stack) updated.
+- **Undo**: one level, the last save, in a message fixed at the bottom left that stays until the next action; it puts
+	back the setup as before that save through the edit rules, and is refused if the setup changed since.
+- **A new team's number** is prefilled with the round's automatic number, updated when the round changes, editable.
+- **Contest and rounds**: with no contest, name and date with "Create the contest"; then fields saved as they are
+	left; "Add a round" form; deleting a round asks, giving its team count. A participant's name saves as it is left.
+- **Placeholders**: the Import and export tab holds today's import form until 02; the Badges tab a link to `/badges`
+	until 03. The judge PIN, big-screen links and QR codes stay on the Contest and rounds tab until judges and devices
+	takes them.
+- **Wording** proposed by the subagent from the setup prototype and accepted; listed in the task's Outcome.
+- **Addresses**: `/setup`, `/setup/teams?team=N` (`team=new&number=N` for a new team), `/setup/participants?p=ID`,
+	`/setup/import`, `/setup/badges`.
