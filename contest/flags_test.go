@@ -182,7 +182,7 @@ func TestAcceptedLateFinishRanksAfterTheFinishersAndItsCountIsIgnored(t *testing
 		fin("f2", 2, 5000),
 		count("k3", 3, 450, "placed", 5600),
 		contest.ItemAccepted{ItemID: "f1", Note: "judge was late to tap"})
-	assertCodes(t, events, map[string]string{"k1": contest.FlagHasFinish})
+	assertCodes(t, events, nil)
 	rows := rank(events)
 	numbers, rankValues := ranks(rows)
 	assertInts(t, "numbers", numbers, []int{2, 1, 3})
@@ -281,14 +281,10 @@ func TestJudgesCancelRemovesTheFinishWhateverWasDecided(t *testing.T) {
 }
 
 func TestFlagsClearOrAppearWhenTheFactsChange(t *testing.T) {
-	t.Run("a later start brings a late finish within the limit", func(t *testing.T) {
+	t.Run("a start correction brings a late finish within the limit", func(t *testing.T) {
 		events := withTeams(0, fin("f1", 1, 5500))
 		assertCodes(t, events, map[string]string{"f1": contest.FlagLate})
-		for i, e := range events {
-			if _, ok := e.Payload.(contest.RoundStarted); ok {
-				events[i].At = at(200)
-			}
-		}
+		events = append(events, ev(6000, contest.RoundStartCorrected{RoundID: "r1", StartedAt: at(200), Note: "Start pressed late"}))
 		assertCodes(t, events, nil)
 		if r := row(t, events, 1); r.Elapsed != 5300*time.Second {
 			t.Errorf("row %+v", r)
@@ -379,7 +375,7 @@ func TestShuffledMessagesAndDecisionsGiveTheSameRankingAndFlags(t *testing.T) {
 	reference := contest.Rebuild(slices.Concat(setup, judgeEvents(payloads, nil), decisions))
 	want, wantFlags := contest.Ranking(reference, "r1"), contest.Flags(reference)
 	assertCodes(t, slices.Concat(setup, judgeEvents(payloads, nil), decisions), map[string]string{
-		"f6": contest.FlagDup, "k3": contest.FlagHasFinish, "k4": contest.FlagHasFinish, "k5": contest.FlagHasFinish,
+		"f6": contest.FlagDup, "k4": contest.FlagHasFinish, "k5": contest.FlagHasFinish,
 	})
 	numbers, _ := ranks(want)
 	assertInts(t, "reference numbers", numbers, []int{1, 2, 3, 5, 7, 6, 4, 8})

@@ -134,7 +134,9 @@ func assess(state State) assessment {
 			}
 		}
 		counts := countsByNumber[team.Number]
-		if out.finished {
+		if out.lateAccepted {
+			// Accepting a late finish is the organizer's decision about the team: its counts are ignored unflagged.
+		} else if out.finished {
 			for _, c := range counts {
 				a.flags = append(a.flags, withOther(countFlag(FlagHasFinish, round, c), finishOther(round, out.finish)))
 			}
