@@ -1,4 +1,4 @@
-Status: todo; depends on: 03_v1_build/01_skeleton
+Status: done; depends on: 03_v1_build/01_skeleton; judge finish, cancel and count events stored by ID, ranking computed after the rebuild, independent of arrival order
 Labels: ready-for-agent
 
 # 03: Rebuild and ranking
@@ -26,10 +26,23 @@ finish) are handled by Flags and organizer decisions; here, assume clean input, 
 can be computed over it.
 
 ## State
-Not started.
+Built, uncommitted. `go vet ./...` and `go test -count=1 ./...` pass. Waiting for review.
 
 ## Open questions
 -
 
 ## Outcome
-(filled when done)
+Built in `contest/judge.go` and `contest/ranking.go`, tests in `contest/ranking_test.go`.
+
+- Event kinds `finish_recorded` (finish_id, number, tap_time, adjusted_time optional, clock_gap_ms, judge),
+  `finish_cancelled` (id, finish_id, judge), `count_recorded` (id, number, pieces, mode `placed`|`remaining`, judge,
+  counted_at). Their `apply` only stores into `State.Finishes` (by finish_id), `State.Cancels` (by finish_id) and
+  `State.Counts` (by id), so the rebuild's laptop-time order does not matter to them. The maps are nil until used.
+- Derived, computed over the whole state: `LiveFinishes(state) []Finish` (not cancelled, by `Finish.Time()` then
+  finish ID), `Finish.Time()` (adjusted else tap), `Elapsed(round, finish)` (from `round.Start()`, truncated to the
+  second, never negative, 0 if not started), `Count.PiecesPlaced(pieceTotal)`.
+- `Ranking(state, roundID) []RankedTeam` with `RankedTeam{Rank, Number, Names, Finished, Elapsed, Counted,
+  PiecesPlaced, FinishID, CountID}`: finishers, then counted non-finishers, then unranked (rank 0, by number);
+  ranks 1, 2, 2, 4. Tasks 04 (flags) read `State.Finishes/Cancels/Counts` directly; the row's FinishID/CountID say
+  which item was used. Task 02's start correction plugs into `Round.Start()`.
+- Teams are matched to messages by number alone (a message carries no round).

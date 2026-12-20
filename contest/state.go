@@ -10,6 +10,10 @@ type State struct {
 	Contest Contest
 	Rounds  []Round
 	Teams   []Team
+
+	Finishes map[string]Finish
+	Cancels  map[string]Cancel
+	Counts   map[string]Count
 }
 
 type Contest struct {
@@ -26,6 +30,8 @@ type Round struct {
 }
 
 func (r Round) Started() bool { return !r.StartedAt.IsZero() }
+
+func (r Round) Start() time.Time { return r.StartedAt }
 
 type Team struct {
 	Number  int

@@ -32,3 +32,6 @@ Outcome, and its line is deleted here.
 - 2026-12-20, 01: a round is identified by a `round_id` string chosen by whoever records `round_added`; a team's number
   is an int; the round start is the `round_started` event's laptop time, and a second Start is ignored. Why: the
   docs do not say; a repeated press must not move the clock.
+- 2026-12-20, 03: a finish or count is matched to a team by its number alone; with several live finishes for one number the earliest counts, with several counts the latest by counted_at (ties: greater ID). Why: clean input is assumed; flags come in task 04.
+- 2026-12-20, 03: elapsed of a round not started is 0 and a finish before the start counts as 0. Why: simplest total function; the UI will not rank an unstarted round.
+- 2026-12-20, 03: ties inside a rank group are listed by team number. Why: deterministic order.

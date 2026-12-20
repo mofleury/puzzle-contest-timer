@@ -26,6 +26,9 @@ var payloadKinds = indexByKind(
 	RoundAdded{},
 	TeamAdded{},
 	RoundStarted{},
+	FinishRecorded{},
+	FinishCancelled{},
+	CountRecorded{},
 )
 
 type ContestCreated struct {
