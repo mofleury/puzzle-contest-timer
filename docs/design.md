@@ -170,10 +170,15 @@ A count next to a late finish that is not accepted is the normal case and is not
 - **Recent activity**: each finish and count with its time and its arrival time; items arriving more than 30 s after
   they happened are marked "arrived late (+12 min)".
 - **Judges**: name, sign-in time, last message time, latest clock gap (red beyond 1 s), number of items, sign out.
-- **Item history**: every event touching one finish or count, in order, with its time, who, before → after and which
-  decision is current. Opened from a flag, a ranking row or the feed.
-- **Team history**: the same for one number, opened from a ranking row.
-- **Full log**: every event, filterable by number, judge, round and event kind, each viewable as raw JSON.
+- **Log** (`/log`): a tab per round plus "No round" (sign-ins, numbers no team has). An event's tab is its round, or
+  that of its item's current number. Each tab lists its events newest first, one line each: laptop time, sender, kind,
+  number, detail. Filters (number, sender, kind) apply as they are changed (`web/static/log.js` submits the form). Tapping
+  an event shows beside the list the history of its finish or count (time, sender, what, whether the decision is
+  current), a Restore button when it is discarded, its raw JSON, and its team (result, open flags, its other finishes and
+  counts). The page's state is its URL: `round` (a round ID or `none`), `only` (the number filter), `sender`, `kind`,
+  `event` (the event's position in the log) and `back` (a local path, shown as "‹ Back").
+  `/log?round=<id>&number=<n>[&back=<path>]` is the link for a number tapped anywhere: that team's round tab with its
+  events marked, not filtered; `h.numberURL` builds it. `/history/item/{id}` and `/history/team/{n}` redirect to it.
 - **CSV export** per round: never blocked; it warns about open flags ("3 open flags") and marks flagged rows in a
   column.
 

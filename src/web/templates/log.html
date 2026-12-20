@@ -1,0 +1,108 @@
+{{define "title"}}{{t "log.title"}}{{end}}
+
+{{define "body_class"}}organizer{{end}}
+
+{{define "scripts"}}
+<script type="module" src="/static/log.js"></script>
+{{end}}
+
+{{define "content"}}
+{{template "app_header" .Header}}
+<main class="log-page">
+  <h1>{{t "log.title"}}</h1>
+  {{if .BackURL}}<p class="log-back"><a href="{{.BackURL}}">{{t "log.back"}}</a></p>{{end}}
+  <nav class="log-tabs" aria-label="{{t "log.tabs"}}">
+    {{range .Tabs}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}} <span class="log-count">{{.Count}}</span></a>{{end}}
+  </nav>
+  <div class="log-split">
+    <section class="log-list">
+      <form method="get" action="/log" class="log-filters" id="log-filters">
+        <input type="hidden" name="round" value="{{.Form.Round}}">
+        {{if .Form.Mark}}<input type="hidden" name="number" value="{{.Form.Mark}}">{{end}}
+        {{if .Form.Event}}<input type="hidden" name="event" value="{{.Form.Event}}">{{end}}
+        {{if .Form.Back}}<input type="hidden" name="back" value="{{.Form.Back}}">{{end}}
+        <label>{{t "log.col_number"}} <input name="only" inputmode="numeric" autocomplete="off" value="{{.Form.Only}}" data-after-pause></label>
+        <label>{{t "log.col_sender"}}
+          <select name="sender"><option value="">{{t "log.all"}}</option>
+            {{$sender := .Form.Sender}}{{range .Form.Senders}}<option value="{{.Value}}"{{if eq .Value $sender}} selected{{end}}>{{.Label}}</option>{{end}}
+          </select>
+        </label>
+        <label>{{t "log.col_kind"}}
+          <select name="kind"><option value="">{{t "log.all"}}</option>
+            {{$kind := .Form.Kind}}{{range .Form.Kinds}}<option value="{{.Value}}"{{if eq .Value $kind}} selected{{end}}>{{.Label}}</option>{{end}}
+          </select>
+        </label>
+        <noscript><button type="submit">{{t "log.filter"}}</button></noscript>
+        <a href="{{.ClearURL}}">{{t "log.clear"}}</a>
+      </form>
+      {{if .Rows}}
+      <table class="log-table">
+        <thead><tr>
+          <th class="col-time">{{t "history.col_time"}}</th><th class="col-sender">{{t "log.col_sender"}}</th>
+          <th class="col-kind">{{t "log.col_kind"}}</th><th class="col-number">{{t "log.col_number"}}</th><th>{{t "log.col_summary"}}</th>
+        </tr></thead>
+        <tbody>
+        {{range .Rows}}
+        <tr{{if or .Marked .Selected}} class="{{if .Marked}}marked{{end}}{{if .Selected}} selected{{end}}"{{end}}>
+          <td><a class="log-pick" href="{{.URL}}">{{.Time}}</a></td>
+          <td title="{{.Sender}}">{{.Sender}}</td><td title="{{.Kind}}">{{.Kind}}</td>
+          <td>{{if .NumberURL}}<a href="{{.NumberURL}}">{{.Number}}</a>{{end}}</td>
+          <td title="{{.Summary}}">{{.Summary}}</td>
+        </tr>
+        {{end}}
+        </tbody>
+      </table>
+      {{else}}
+      <p>{{t "log.empty"}}</p>
+      {{end}}
+    </section>
+
+    <aside class="log-detail">
+      {{if or .Detail.Event .Detail.Team}}
+      {{with .Detail.Event}}
+      <h2>{{.Title}}</h2>
+      {{if $.Detail.Item}}
+      <h3>{{t "log.item_history" "item" $.Detail.ItemName}}</h3>
+      {{template "entries" $.Detail.Item}}
+      {{end}}
+      {{if .RestoreURL}}
+      <form method="post" action="{{.RestoreURL}}">
+        <input type="hidden" name="back" value="{{.BackField}}">
+        <button type="submit">{{.Restore}}</button>
+      </form>
+      {{end}}
+      <details><summary>{{t "log.raw"}}</summary><pre>{{.Raw}}</pre></details>
+      {{end}}
+      {{with .Detail.Team}}
+      <h3>{{t "log.team" "number" .Number}}{{if .Name}}, {{.Name}}{{end}}</h3>
+      {{if .Known}}
+      <p>{{.Round}} · {{t "log.team_result" "result" .Result}}{{if .ToDo}} · <span class="flagged">{{t "log.team_to_do" "count" .ToDo}}</span>{{end}}</p>
+      {{else}}
+      <p>{{t "log.team_unknown"}}</p>
+      {{end}}
+      {{range .Items}}
+      <h4>{{.Label}} <a class="history-link" href="{{.URL}}">{{t "log.show_item"}}</a></h4>
+      {{template "entries" .Entries}}
+      {{end}}
+      {{end}}
+      {{else}}
+      <p class="log-hint">{{t "log.detail_hint"}}</p>
+      {{end}}
+    </aside>
+  </div>
+</main>
+{{end}}
+
+{{define "entries"}}
+<table class="history-table">
+  <thead><tr>
+    <th class="col-time">{{t "history.col_time"}}</th><th class="col-sender">{{t "history.col_who"}}</th>
+    <th>{{t "history.col_what"}}</th><th class="col-status">{{t "history.col_status"}}</th>
+  </tr></thead>
+  <tbody>
+  {{range .}}
+  <tr><td>{{.Time}}</td><td title="{{.Who}}">{{.Who}}</td><td>{{.What}}</td><td>{{.Status}}</td></tr>
+  {{end}}
+  </tbody>
+</table>
+{{end}}

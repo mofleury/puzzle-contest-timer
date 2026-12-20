@@ -1,0 +1,208 @@
+package server_test
+
+import (
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/server"
+)
+
+// historyContest logs, in order: setup events, then item f1 (number 81 corrected to 18, then 2, and its time), f2
+// (discarded, then cancelled by the judge) and the count c1 of team 3. Teams 1 to 3 are in r1, team 4 in r2.
+func historyContest(t *testing.T, deps server.Deps) {
+	t.Helper()
+	start := liveContest(t, deps)
+	minute := time.Minute
+	record(t, deps,
+		contest.JudgeSignedIn{JudgeID: "j1", Name: "Jade", TokenHash: "h1"},
+		contest.JudgeSignedIn{JudgeID: "j2", Name: "Jules", TokenHash: "h2"},
+		contest.FinishRecorded{FinishID: "f1", Number: 81, TapTime: start.Add(40*minute + 13*time.Second), Judge: "j1"},
+		contest.FinishNumberCorrected{FinishID: "f1", Number: 18, Note: "typo"},
+		contest.FinishNumberCorrected{FinishID: "f1", Number: 2, Note: "really"},
+		contest.FinishTimeCorrected{FinishID: "f1", Time: start.Add(40*minute + 10*time.Second)},
+		contest.FinishRecorded{FinishID: "f2", Number: 1, TapTime: start.Add(30 * minute), Judge: "j2"},
+		contest.FinishDiscarded{FinishID: "f2", Note: "wrong"},
+		contest.FinishCancelled{ID: "x2", FinishID: "f2", Judge: "j2"},
+		contest.CountRecorded{ID: "c1", Number: 3, Pieces: 100, Mode: contest.CountPlaced, Judge: "j1", CountedAt: start.Add(50 * minute)},
+	)
+}
+
+func eventIndex(t *testing.T, deps server.Deps, match func(contest.Payload) bool) int {
+	t.Helper()
+	for i, e := range deps.Store.Events() {
+		if match(e.Payload) {
+			return i
+		}
+	}
+	t.Fatal("no such event")
+	return -1
+}
+
+func rowCount(t *testing.T, router http.Handler, path string) int {
+	t.Helper()
+	res := get(t, router, path)
+	assertPage(t, res, http.StatusOK)
+	return strings.Count(res.Body.String(), `class="log-pick"`)
+}
+
+func TestEachRoundTabListsItsEventsNewestFirstAndTheLastTabWhatHasNoRound(t *testing.T) {
+	deps := newDeps(t)
+	historyContest(t, deps)
+	router := server.NewLocalhostRouter(deps)
+
+	r1, r2, none := rowCount(t, router, "/log?round=r1"), rowCount(t, router, "/log?round=r2"), rowCount(t, router, "/log?round=none")
+	if total := len(deps.Store.Events()); r1+r2+none != total {
+		t.Errorf("tabs hold %d + %d + %d events, the log %d", r1, r2, none, total)
+	}
+	if r1 != 10 || r2 != 0 || none < 2 {
+		t.Errorf("r1 %d, r2 %d, none %d", r1, r2, none)
+	}
+	body := get(t, router, "/log?round=r1").Body.String()
+	if newest, oldest := strings.Index(body, "event=11&amp;"), strings.Index(body, "event=0&amp;"); newest < 0 || oldest < 0 || newest > oldest {
+		t.Errorf("the newest event is not first (at %d, the oldest at %d)", newest, oldest)
+	}
+	assertPage(t, get(t, router, "/log?round=none"), http.StatusOK, "Jade", "Judge signed in", "No round")
+	if got := rowCount(t, router, "/log"); got != r1 {
+		t.Errorf("the default tab has %d events, want the first round's %d", got, r1)
+	}
+	assertPage(t, get(t, router, "/log?lang=fr"), http.StatusOK, "Journal", "Sans manche", "Heure de l&#39;ordinateur")
+}
+
+func TestFiltersApplyAloneAndTogetherWithinATab(t *testing.T) {
+	deps := newDeps(t)
+	historyContest(t, deps)
+	router := server.NewLocalhostRouter(deps)
+
+	cases := map[string]int{
+		"?round=r1&only=2":                         4,
+		"?round=r1&sender=j2":                      2,
+		"?round=r1&sender=organizer":               5,
+		"?round=r1&kind=finish_recorded":           2,
+		"?round=r1&only=2&kind=finish_recorded":    1,
+		"?round=r1&sender=j1&kind=finish_recorded": 1,
+		"?round=r1&only=1&sender=j2":               2,
+		"?round=r1&only=99":                        0,
+		"?round=r1&only=abc":                       0,
+		"?round=r2&only=2":                         0,
+	}
+	for query, want := range cases {
+		if got := rowCount(t, router, "/log"+query); got != want {
+			t.Errorf("%s: %d rows, want %d", query, got, want)
+		}
+	}
+	assertPage(t, get(t, router, "/log?round=r1&only=99"), http.StatusOK, "No event matches")
+}
+
+func TestAnEventShowsItsItemHistoryItsTeamAndRestoreWhereItIsDiscarded(t *testing.T) {
+	deps := newDeps(t)
+	historyContest(t, deps)
+	router := server.NewLocalhostRouter(deps)
+	isFinish := func(id string) func(contest.Payload) bool {
+		return func(p contest.Payload) bool { r, ok := p.(contest.FinishRecorded); return ok && r.FinishID == id }
+	}
+
+	f1 := strconv.Itoa(eventIndex(t, deps, isFinish("f1")))
+	res := get(t, router, "/log?round=r1&event="+f1)
+	assertPage(t, res, http.StatusOK, "History of: Finish, number 2", "number 81 → 18", "number 18 → 2", "typo", "really", "Team 2, Paul", "Raw JSON")
+	if strings.Count(res.Body.String(), ">no effect<") != 1 || strings.Count(res.Body.String(), ">current<") != 2 {
+		t.Errorf("want 1 no effect and 2 current:\n%s", res.Body)
+	}
+	if strings.Contains(res.Body.String(), "Restore this") {
+		t.Error("Restore offered for a finish that is not discarded")
+	}
+
+	f2 := strconv.Itoa(eventIndex(t, deps, isFinish("f2")))
+	res = get(t, router, "/log?round=r1&event="+f2)
+	assertPage(t, res, http.StatusOK, "discarded", "cancelled", "Jules", "Restore this finish", `action="/items/f2/restore"`, "Team 1, Anna")
+
+	count := strconv.Itoa(eventIndex(t, deps, func(p contest.Payload) bool { _, ok := p.(contest.CountRecorded); return ok }))
+	assertPage(t, get(t, router, "/log?round=r1&event="+count), http.StatusOK, "History of: Count, number 3", "100 pieces placed")
+	assertPage(t, get(t, router, "/log?round=r1&event=999"), http.StatusOK, "Tap an event")
+	assertPage(t, get(t, router, "/log?round=r1&event="+f1+"&lang=fr"), http.StatusOK, "Historique : Arrivée, numéro 2", "sans effet", "en vigueur")
+}
+
+func TestANumberLinkOpensItsRoundsTabWithThatTeamsEventsMarked(t *testing.T) {
+	deps := newDeps(t)
+	historyContest(t, deps)
+	router := server.NewLocalhostRouter(deps)
+
+	res := get(t, router, "/log?number=2")
+	assertPage(t, res, http.StatusOK, `aria-current="page">Solo`, "Team 2, Paul", "Finish, number 2")
+	body := res.Body.String()
+	if got := strings.Count(body, `class="marked"`); got != 4 {
+		t.Errorf("%d marked rows, want the 4 events of number 2", got)
+	}
+	if got := rowCount(t, router, "/log?number=2"); got != 10 {
+		t.Errorf("%d rows: marking must not filter", got)
+	}
+	if !strings.Contains(body, `<a href="/log?number=2&amp;round=r1">2</a>`) {
+		t.Errorf("the number cells do not link to the team's tab:\n%s", body)
+	}
+	withBack := get(t, router, "/log?number=2&back=/%23flags").Body.String()
+	if !strings.Contains(withBack, `<a href="/log?back=%2F%23flags&amp;number=2&amp;round=r1">2</a>`) {
+		t.Errorf("a number tapped in the log must keep the back target:\n%s", withBack)
+	}
+	assertPage(t, get(t, router, "/log?number=77"), http.StatusOK, `aria-current="page">No round`, "No team has this number.")
+}
+
+func TestBackLinksOnlyToALocalPath(t *testing.T) {
+	deps := newDeps(t)
+	historyContest(t, deps)
+	router := server.NewLocalhostRouter(deps)
+
+	assertPage(t, get(t, router, "/log?back=/%23flags"), http.StatusOK, `class="log-back"`, `href="/#flags"`, "‹ Back")
+	assertPage(t, get(t, router, "/log?back=/&lang=fr"), http.StatusOK, "‹ Retour")
+	for _, back := range []string{"//evil.example", "/%5Cevil.example", "https://evil.example", "javascript:alert(1)", "evil", "/a%0Ab", ""} {
+		res := get(t, router, "/log?back="+back)
+		assertPage(t, res, http.StatusOK)
+		if strings.Contains(res.Body.String(), "log-back") || strings.Contains(res.Body.String(), `name="back"`) {
+			t.Errorf("back=%q was kept:\n%s", back, res.Body)
+		}
+	}
+
+	f2 := eventIndex(t, deps, func(p contest.Payload) bool { r, ok := p.(contest.FinishRecorded); return ok && r.FinishID == "f2" })
+	logURL := "/log?event=" + strconv.Itoa(f2) + "&round=r1"
+	res := post(t, router, "/items/f2/restore", url.Values{"back": {logURL}})
+	assertRedirect(t, res, logURL)
+	for _, back := range []string{"//evil.example", "https://evil.example", "/\\evil"} {
+		assertRedirect(t, post(t, router, "/items/f2/restore", url.Values{"back": {back}}), "/")
+	}
+}
+
+func TestOldHistoryAddressesRedirectToTheLog(t *testing.T) {
+	deps := newDeps(t)
+	historyContest(t, deps)
+	router := server.NewLocalhostRouter(deps)
+	f1 := eventIndex(t, deps, func(p contest.Payload) bool { r, ok := p.(contest.FinishRecorded); return ok && r.FinishID == "f1" })
+
+	for path, want := range map[string]string{
+		"/history/item/f1":       "/log?event=" + strconv.Itoa(f1) + "&round=r1",
+		"/history/team/2":        "/log?number=2&round=r1",
+		"/history/team/81":       "/log?number=81&round=none",
+		"/history/team/2?back=/": "/log?back=%2F&number=2&round=r1",
+	} {
+		res := get(t, router, path)
+		if res.Code != http.StatusFound || res.Header().Get("Location") != want {
+			t.Errorf("%s: %d to %q, want 302 to %q", path, res.Code, res.Header().Get("Location"), want)
+		}
+	}
+	assertPage(t, get(t, router, "/history/item/nothing"), http.StatusNotFound)
+	assertPage(t, get(t, router, "/history/team/abc"), http.StatusNotFound)
+}
+
+func TestLogIsOnTheLocalhostRouterOnly(t *testing.T) {
+	deps := newDeps(t)
+	historyContest(t, deps)
+	for _, router := range []http.Handler{server.NewLocalNetworkRouter(deps), server.NewTunnelRouter(deps)} {
+		for _, path := range []string{"/history/item/f1", "/history/team/1", "/log"} {
+			if res := get(t, router, path); res.Code != http.StatusNotFound {
+				t.Errorf("%s answered %d", path, res.Code)
+			}
+		}
+	}
+}

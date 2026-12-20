@@ -178,6 +178,9 @@ func (h handlers) redirectTo(w http.ResponseWriter, r *http.Request, base string
 			query.Set(name, value)
 		}
 		target = base + "?" + query.Encode()
+		if strings.Contains(base, "?") {
+			target = base + "&" + query.Encode()
+		}
 	}
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }

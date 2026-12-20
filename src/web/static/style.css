@@ -375,15 +375,133 @@ body.organizer main {
   margin-right: 0.5rem;
 }
 
+.log-page {
+  max-width: 100rem;
+}
+
+.log-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.log-tabs a {
+  border: 1px solid #888;
+  border-radius: 6px;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  text-decoration: none;
+}
+
+.log-tabs a[aria-current="page"] {
+  background: #1f2937;
+  border-color: #1f2937;
+  color: #fff;
+}
+
+.log-count {
+  font-size: 0.85em;
+  opacity: 0.75;
+}
+
+.log-split {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(22rem, 2fr);
+  gap: 1rem;
+  align-items: start;
+}
+
 .log-filters {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
 }
 
-.log-table pre {
-  max-width: 30rem;
+.log-filters input[name="only"] {
+  width: 7rem;
+}
+
+.log-table,
+.history-table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+}
+
+.log-table th,
+.log-table td,
+.history-table th,
+.history-table td {
+  border-bottom: 1px solid #eee;
+  padding: 0.3rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.log-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-table td {
+  overflow-wrap: anywhere;
+}
+
+.log-table .col-time,
+.history-table .col-time {
+  width: 6.5rem;
+}
+
+.log-table .col-sender,
+.history-table .col-sender {
+  width: 8rem;
+}
+
+.log-table .col-kind {
+  width: 11rem;
+}
+
+.log-table .col-number {
+  width: 5rem;
+}
+
+.history-table .col-status {
+  width: 5.5rem;
+}
+
+.log-table tr.marked td {
+  background: #fef9c3;
+}
+
+.log-table tr.selected td {
+  background: #dbeafe;
+}
+
+.log-pick {
+  display: block;
+  min-height: 1.5rem;
+}
+
+.log-detail {
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 1rem;
+  position: sticky;
+  top: 4.5rem;
+  max-height: calc(100vh - 5.5rem);
+  overflow: auto;
+}
+
+.log-detail pre {
   overflow-x: auto;
 }
 
