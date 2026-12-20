@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: done; depends on: none; numbers by the round's hundreds, unsaved team edits ask, no Practice round (a practice contest instead), Print this badge, contest ID on phones
 Labels:
 
 # 11: Setup details
@@ -23,10 +23,20 @@ Questions (moved from `08_organizer_rework/04_setup_tooling`):
   and Badges.
 
 ## State
-Not started.
+Done.
 
 ## Open questions
 -
 
 ## Outcome
-(filled when done)
+Settled with the organizer (2026-12-20), written in `docs/design.md` and `DESIGN.md`:
+- **Numbers** (`docs/design.md`, Contest model, Automatic numbers): the n-th round numbers its teams n01-n99, then
+  1n01-1n99, best effort, with no field on the round; numbers by hand anywhere if free. Built in
+  `04_setup_tooling/01_setup_pages`.
+- **Unsaved team edit** (`DESIGN.md`, The setup is a page per thing): Save / Discard / Keep editing.
+- **No Practice round**: the training runs in a practice contest, another data folder deleted afterwards
+  (`docs/design.md`, Tests and rehearsal; `07_rehearsal` updated).
+- **Badges** (`docs/design.md`, Contest model): the tab prints all teams, "Print this badge" in the team panel.
+- Found on the way: signing in to another contest sends the phone's old outbox to it, so a training finish could land
+  on a real team. New task `13_contest_id_on_phones` (contest ID, old outbox deleted with a notice), and top-level
+  `10_multiple_contests` (several contests kept, one open at a time, URLs unchanged).

@@ -1,4 +1,4 @@
-Status: todo; depends on: 08_organizer_rework/11_setup_details, 08_organizer_rework/12_date_fields_in_french
+Status: todo; depends on: 08_organizer_rework/12_date_fields_in_french
 Labels:
 
 # 01: Setup pages
@@ -13,16 +13,20 @@ thing (`DESIGN.md`, The setup is a page per thing).
 - Participants added only in their tab, a name already taken warning; the team panel assigns existing participants by
   name, suggestions showing their other teams.
 - A team saved with an explicit button and checked as a whole; contest and round fields saved as they are left; every
-  save offers Undo; an unsaved team edit handled as `08_organizer_rework/11_setup_details` settles.
+  save offers Undo; leaving a team with unsaved changes asks Save / Discard / Keep editing (`DESIGN.md`, The setup is
+  a page per thing).
 - What is locked once a round has started shows greyed with its reason (`docs/design.md`, Setup and its edits).
-- New team numbers and the Practice round as `08_organizer_rework/11_setup_details` settles; date and time fields as
-  `08_organizer_rework/12_date_fields_in_french` found.
+- New team numbers by the round's hundreds (`docs/design.md`, Contest model, Automatic numbers), in the team panel
+  and the CSV import alike; date and time fields as `08_organizer_rework/12_date_fields_in_french` found.
 - Today's Setup forms are removed.
 - `./test.sh` passes, with chromedp tests of adding a participant, a team with members, an edit refused on a started
-  round, and Undo.
+  round, Undo, and leaving an unsaved team; unit tests of automatic numbers (n01-n99, then 1n01-1n99, a taken number
+  skipped).
 
 ## Approach
 Built on the store of `08_organizer_rework/03_setup_storage`, whose edit rules refuse with a code the page words.
+Today's automatic number is `smallestUnused` in `src/server/admin.go`, also used by `src/server/importcsv.go`: one
+function taking the round's position replaces it for both.
 
 ## State
 Not started.

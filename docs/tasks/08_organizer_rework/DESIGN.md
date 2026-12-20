@@ -124,6 +124,11 @@ with nothing selected, the panel says what to do.
   the participants it names (`docs/design.md`, Setup and its edits).
 - A team is saved with an explicit save button, checked as a whole (number taken, a participant already in another
   team of the round); the contest's and rounds' fields save as they are left. Every save offers Undo.
+- **A team edit is never dropped**: picking another team, changing tab or leaving the page with unsaved changes asks
+  "Save / Discard / Keep editing" (in the panel's words: "Team 12 has unsaved changes"). Why: the prototype dropped
+  the edit silently, against "nothing is lost silently"; saving on its own would skip the check of the whole team and
+  save what was not wanted, and drafts kept per team would pile up unseen and vanish on a reload (the organizer,
+  2026-12-20).
 - What is locked once a round has started shows as greyed fields with the reason next to them, not as an error after
   saving.
 

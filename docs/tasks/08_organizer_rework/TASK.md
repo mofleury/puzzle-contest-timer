@@ -23,14 +23,17 @@ happens while rounds run. The contest-day views are organized by the organizer's
   Live mixes every job of the day, which no list of fixes solves.
 - 2026-12-20: 04 and 05 split into subtasks; their open questions became decision tasks 09 to 12, so the decisions are
   taken before the builds that need them; 04 waits only on 05's shared frame, so the setup pages and the in-round views can be built in parallel.
+- 2026-12-20: the Practice round is dropped (11): training runs in a practice contest. Switching contests could send
+  a phone's old outbox to the new one, so 13 (contest ID on phones) is added; keeping several contests is
+  `10_multiple_contests`, after 08.
 
 ## State
 01 and 02 done: the setup model is in `docs/design.md` (Setup and its edits); the storage decision and the direction
 of the in-round views are in `DESIGN.md`. 07 and 08 done: the layouts of the rounds view, the setup pages, judges and
 devices, and the log are settled in `DESIGN.md`. 03 done: the setup is `setup.json` behind
 `contest.Store.ChangeSetup`. 09 and 10 done: the to-do behaviour is in `DESIGN.md`, the contest-day words in 10's
-Outcome. Open now: 05's shared frame (`05_in_round_redesign/01_shared_frame`), the decision task 11 (with the
-organizer, `grilling` skill) and 12 (an agent alone). Once the frame is built, the other views
+Outcome. 11 done: the setup details are in `docs/design.md` and `DESIGN.md`. Open now: 05's shared frame
+(`05_in_round_redesign/01_shared_frame`), 13 (contest ID on phones) and 12 (an agent alone). Once the frame is built, the other views
 of 05 and the setup pages of 04 can go in parallel; 06 last.
 
 ## Outcome

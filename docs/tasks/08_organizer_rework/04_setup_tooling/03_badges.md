@@ -1,4 +1,4 @@
-Status: todo; depends on: 08_organizer_rework/04_setup_tooling/01_setup_pages, 08_organizer_rework/11_setup_details
+Status: todo; depends on: 08_organizer_rework/04_setup_tooling/01_setup_pages
 Labels:
 
 # 03: Badges
@@ -7,7 +7,8 @@ Labels:
 
 ## Done when
 - A badge shows the team's number, its round, and its team name or its participants' names (S3).
-- A print button; the practice badges as `08_organizer_rework/11_setup_details` settles.
+- A print button in the Badges tab, printing every team; "Print this badge" in the team panel printing that team
+  alone (`docs/design.md`, Contest model, Badges).
 - In the Badges tab of Setup, the old back link gone (S3).
 - `./test.sh` passes.
 

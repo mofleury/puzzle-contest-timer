@@ -29,9 +29,21 @@ Scale: about 5 judges, up to about 200 teams, one or two big screens.
   like: the same people in another round are another team.
 - **Numbers** belong to teams and are unique across the contest, so a number tells the judge's phone the round. Judges
   never pick a round.
+- **Automatic numbers** use the hundreds as a round indicator, best effort: the n-th round, in creation order, numbers
+  its teams from the smallest unused of n01-n99 (Solo 101-199, Duos 201-299), then of 1n01-1n99 for late additions
+  past 99 (a 100th Duos team gets 1201). A number typed by hand, in the team panel or the CSV, is taken as it is if no
+  other team has it. A number once given never changes, even if a round is deleted and the positions shift. Past nine
+  rounds, a round's numbers and another's late additions mix (round 11's 1101-1199 are round 1's late additions); a
+  taken number is skipped, so nothing collides. There is no number field on a round. Why: the organizer
+  (2026-12-20) expects fewer than 100 teams per round and at most nine rounds; the round shows in the number at no cost
+  in the UI, while ranges set per round would need a size and rules for a full range, and numbers by contest order put
+  a late Duos team among Solo's numbers.
 - Everyone sees the team name: the big screen, the judge's number pad, the organizer's ranking. The results export has
   both a team name and a participants column.
-- **Badges** are a printable page, one per team: the number large, the team name and round small.
+- **Badges** are a printable page, one per team: the number large, the team name and round small. The Badges tab
+  prints every team; "Print this badge" in a team's panel prints that team alone, for a team added or renamed after
+  the badges were printed (the organizer, 2026-12-20: late fixes are made one team at a time, so a filter or a
+  selection of badges would add controls for nothing).
 
 ### Setup and its edits
 
@@ -53,14 +65,12 @@ longer any team's is `unknown`).
 CSV, one row per participant in a team, columns `number, round, team name, participant`:
 - Rows with the same number form one team; rows without a number but with the same team name in the same round form
   one team, numbered automatically; a row with neither is a solo team, numbered automatically. Numbers are assigned
-  from the smallest unused.
+  as in Contest model (Automatic numbers).
 - An import is the complete list of teams: a preview shows the teams added, changed and removed and the participants
   created, and nothing is saved until the organizer confirms. Any line breaking a rule (an unknown round, a started
   round's team removed or renumbered, a participant in two teams of one round) refuses the whole import, listing the
   lines at fault. Rounds are created on the setup page, never by an import.
 - The export gives the same columns; with no teams yet it is the headers only, a template to fill in.
-- A **Practice** round with practice badges (for example 901-905) is used to train judges in the real contest, so
-  sign-ins and outboxes carry over and the real rankings and exports are untouched.
 
 Ranking within a round:
 - Finishers by finish time, fastest first, then non-finishers by pieces placed, highest first.
@@ -107,7 +117,8 @@ updates the state. The setup is not events ([Setup and its edits](#setup-and-its
 ### On disk
 
 - The data folder sits next to the executable. Only the storage packages touch it. It holds:
-  - `setup.json`: the whole setup (contest, rounds, participants, teams). Rounds and participants have a stable ID;
+  - `setup.json`: the whole setup (contest, rounds, participants, teams), with the contest's ID, made at random when
+    the setup is created (What the phone keeps). Rounds and participants have a stable ID;
     teams refer to their round and members by ID, and the log refers to rounds by ID, so names can change freely.
   - `setup_backups/`: the last 20 versions of `setup.json`, timestamped.
   - `events.jsonl`: one event log for the whole contest, every round in it. The Journal's tab per round is a view of
@@ -174,6 +185,11 @@ source of truth once items reach it.
   marked sent, and form the judge's own list.
 - **Waiting taps**, saved at the tap.
 - The sign-in token.
+- The **contest ID** with the sign-in and the outbox, given by the contest data. Phones reach every contest at the
+  same address, so they share one storage across contests. A phone that finds another contest ID than its outbox's
+  (the laptop now runs another contest) deletes that outbox and says so ("12 messages d'un autre concours
+  supprimés"): it can never be sent, and sent to the new contest its numbers would land on other teams. Judges sign in
+  again, a contest's judges being its own.
 - The last team list and round data, cached by the service worker (network first), so an offline reload still shows
   team names.
 
@@ -357,8 +373,9 @@ Before the contest:
 2. **Rehearsal**: 30 minutes with a helper on an iPhone. A dry run of the training, then on the iPhone the warning
    page, an offline reload, the app stopped, two phones on one number and one team counted twice, and the switch to
    the local network. Outputs the judge card and the training script.
-3. **Training** at the venue on the day, 15 minutes, in the Practice round, through the tunnel: it doubles as the
-   go/no-go for the tunnel.
+3. **Training** at the venue on the day, 15 minutes, in a practice contest (another data folder, deleted afterwards),
+   through the tunnel: it doubles as the go/no-go for the tunnel. Judges then sign in to the real contest; their
+   phones delete the training's outbox (What the phone keeps).
 
 The **judge card** (half a page, French and English) covers the training situations, "stay in this browser tab; if
 closed, reopen the link or scan the QR code again", what "N not sent" means, and the three-step switch to the local

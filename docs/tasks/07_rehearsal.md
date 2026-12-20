@@ -6,8 +6,8 @@ Labels: ready-for-human
 **Goal:** 30 minutes with Emi on an iPhone (maybe one more helper): what one Android phone cannot show, plus a dry run of the judge training.
 
 ## Done when
-- First 15 min: a dry run of the training with Emi as the trainee, practice badges in a Practice round and the judge
-  card. Times the training and tests the card on someone who did not design it. Situations:
+- First 15 min: a dry run of the training with Emi as the trainee, practice badges in a practice contest (another data
+  folder) and the judge card. Times the training and tests the card on someone who did not design it. Situations:
   1. Scan the QR code, sign in.
   2. One plain finish.
   3. Several teams finishing at once: tap, tap, tap, then give each waiting tap its number.
@@ -15,6 +15,8 @@ Labels: ready-for-human
   5. Tapped late: adjust the time before confirming. Tapped by mistake: delete the waiting tap.
   6. A count at the time limit, with the placed/remaining toggle.
   7. 30 s of airplane mode: "1 non envoyé", then **Envoyer**.
+  8. Leave one finish unsent, switch the laptop to the real contest, sign in again: the phone says the training's
+     messages are deleted, and nothing reaches the real contest.
 - Next 15 min, on the iPhone:
   1. Join by QR code in Safari through the tunnel: warning page once, then signed in.
   2. Airplane mode, 2 finishes, close the tab, reopen the URL offline: signed in, "2 non envoyés"; back online, sent.
@@ -26,7 +28,7 @@ Labels: ready-for-human
 - Passes when every step works on the iPhone and the card needs no explanation beyond itself. A failure becomes a task
   before the contest; if Safari fails on the tunnel, iPhone judges go straight to the local network on the day.
 - Outputs, committed: the revised **judge card** (half a page, French and English) and the **training script** for the
-  venue (15 min, in the Practice round, through the tunnel; it doubles as the go/no-go for the tunnel).
+  venue (15 min, in a practice contest, through the tunnel; it doubles as the go/no-go for the tunnel).
 - The "arrived late" threshold (30 s) checked against what the rehearsal shows.
 
 ## Approach
