@@ -55,6 +55,9 @@ tasks in `docs/tasks/` that are ready for an agent to pick up.
   rebuild, HTTP and simulated-judge tests; chromedp with a fake ngrok proxy); then the organizer's solo check with a
   long tunnel run, a 30 min rehearsal with an iPhone that also dry-runs the training, and a 15 min judge training in a
   Practice round at the venue; no Home Screen icon, a waiting tap can be deleted
+- [Tunnel and offline prototype](13_tunnel_and_offline_prototype.md): the design holds on Android (fixed domain,
+  offline reload, laptop stopped, outbox resent); the service worker trusts only responses with the app's header since
+  ngrok's warning page is a 200; ngrok counts connections, not requests; iPhone Safari deferred to the rehearsal
 
 ## Not yet specified
 

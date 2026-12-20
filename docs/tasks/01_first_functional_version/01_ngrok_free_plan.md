@@ -32,3 +32,8 @@ from the page and its service worker must send the `ngrok-skip-browser-warning` 
   `ngrok.WithAuthtoken`.
 - Untested: the warning page with service workers and iOS home-screen apps, the absence of a session cap, and whether
   `Listen` picks the dev domain without `WithURL`. A full-length rehearsal on real phones settles them.
+
+## Comments
+- 2026-12-20: Corrected by [Tunnel and offline prototype](13_tunnel_and_offline_prototype.md): the account's Usage
+  page counts connections to HTTP/S endpoints (unlimited a month), not 20,000 requests; the limits are 1 GB out a
+  month and 100 connections to endpoints a minute. No polling stays.
