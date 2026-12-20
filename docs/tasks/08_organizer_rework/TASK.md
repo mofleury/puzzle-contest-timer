@@ -24,8 +24,8 @@ happens while rounds run. The contest-day views are organized by the organizer's
 
 ## State
 01 and 02 done: the setup model is in `docs/design.md` (Setup and its edits); the storage decision and the direction
-of the in-round views are in `DESIGN.md`. Next: 07 (prototypes) and 03 (storage), in either order; then 05
-builds the shared frame, and 04 fits the setup pages into it.
+of the in-round views are in `DESIGN.md`. 07 done: the layouts of the rounds view and the setup pages are settled
+in `DESIGN.md`. Next: 03 (storage); then 05 builds the shared frame, and 04 fits the setup pages into it.
 
 ## Outcome
 (filled when done)

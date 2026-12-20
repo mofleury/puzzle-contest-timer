@@ -69,3 +69,24 @@ answers where unknown numbers go (a line with no round, not repeated in every ro
 keeps two running rounds workable at once without splitting the screen. A live feed of the judges' messages or
 progress counts on the cards were considered and not wanted: the to-do already holds everything that needs a
 decision.
+
+## The setup is a page per thing
+
+Setup has sub-tabs: Contest and rounds, Teams, Participants, Import and export, Badges. Teams and Participants are a
+list with search (and a round filter for teams) on the left and the selected item edited in a panel on the right;
+with nothing selected, the panel says what to do.
+
+- **Participants are added in the Participants tab**, and only there by hand: a name already taken warns, since two
+  people can share a name. The team panel assigns existing participants by typing their name, the suggestions showing
+  the teams each is already in; a name with no match says to add the participant first. A CSV import still creates
+  the participants it names (`docs/design.md`, Setup and its edits).
+- A team is saved with an explicit save button, checked as a whole (number taken, a participant already in another
+  team of the round); the contest's and rounds' fields save as they are left. Every save offers Undo.
+- What is locked once a round has started shows as greyed fields with the reason next to them, not as an error after
+  saving.
+
+Why: the organizer (2026-12-20), on the setup prototype (branch `prototype/organizer-views`, three variants: one page
+with sections, a page per thing, by round) picked a page per thing. With 100+ teams a single page is too long to find
+anything in, and a list beside its editor keeps the list in view while editing. Adding participants in their own place
+keeps the team panel to one job, assigning, and avoids creating a duplicate person through a typo while filling in a
+team.

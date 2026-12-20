@@ -1,4 +1,4 @@
-Status: active; depends on: none
+Status: done; depends on: none; rounds view: one to-do list (variant C); setup: a page per thing (variant B)
 Labels:
 
 # 07: Prototypes of the rounds view and the setup pages
@@ -24,14 +24,21 @@ the rounds view: it sets the header and the frame the setup pages fit into. The 
 (`08_organizer_rework/02_ux_review`, Outcome) and screenshots of today's pages are the starting point.
 
 ## State
-Rounds view settled with the organizer (2026-12-20): variant C, one to-do list (`DESIGN.md`, The rounds view is one
-to-do list). Prototype: `prototypes/organizer_views/rounds_view_PROTOTYPE.html` on branch
-`prototype/organizer-views`, three variants (`?variant=A|B|C`), fake data, French only, ticking clocks and in-memory
-decisions with Undo; opening a line with `&open=f3,m12` in the URL is for screenshots. Next: the setup prototype, on
-the same branch, inside C's header (contest, Manches / Juges et appareils / Journal / Préparation, status, FR/EN).
+Done.
 
 ## Open questions
-- Setup: one page with sections, or a page per thing (rounds, participants, teams)?
+-
 
 ## Outcome
-(filled when done)
+Both prototypes checked with the organizer on 2026-12-20, on branch `prototype/organizer-views`, in
+`prototypes/organizer_views/` (single HTML files, fake data, French, `?variant=A|B|C`):
+- `rounds_view_PROTOTYPE.html`: columns, tabs, one to-do list. Picked: one to-do list (C). What matters during a
+  round is stepping in when something needs the organizer; a live feed of judges' messages was considered and not
+  wanted.
+- `setup_PROTOTYPE.html`: one page with sections, a page per thing, by round. Picked: a page per thing (B), with
+  participants added in their own tab (the last commit on the branch).
+
+The decisions and their reasons are in `DESIGN.md` (The rounds view is one to-do list; The setup is a page per
+thing). Questions for the builds are in `08_organizer_rework/05_in_round_redesign` and
+`08_organizer_rework/04_setup_tooling` (Open questions). Not checked on the prototypes: widths below 1024 px, the
+English UI, a French browser's date fields.
