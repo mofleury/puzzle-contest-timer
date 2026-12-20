@@ -84,7 +84,8 @@ th {
     display: none;
   }
 
-  body {
+  body,
+  body.organizer main {
     max-width: none;
     padding: 0;
   }
@@ -195,11 +196,118 @@ nav a[aria-current="page"] {
   font-weight: bold;
 }
 
-.open-flags {
-  background: #fde8e8;
-  border: 1px solid #c00;
+body.organizer {
+  max-width: none;
+  padding: 0;
+}
+
+body.organizer main {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+/* The header keeps one height and the status one size whatever the texts: they are cut with "…" and shown in full
+   on hover, so nothing moves under the organizer's finger when a status changes. */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: minmax(6rem, 1fr) auto 23rem auto;
+  align-items: center;
+  gap: 0.75rem;
+  height: 3.5rem;
+  padding: 0 1rem;
+  background: #1f2937;
+  color: #fff;
+}
+
+.app-header a {
+  color: #d1d5db;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.app-contest,
+.status-slot {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.app-contest {
+  font-weight: 600;
+}
+
+.app-views {
+  display: flex;
+}
+
+.app-views a {
+  padding: 0 0.5rem;
+  line-height: 3.5rem;
+  border-bottom: 3px solid transparent;
+}
+
+.app-views a[aria-current="page"] {
+  color: #fff;
+  font-weight: normal;
+  border-bottom-color: #60a5fa;
+}
+
+.app-status {
+  display: grid;
+  grid-template-columns: 6.5rem 7.5rem 8rem;
+  gap: 0.25rem;
+}
+
+.app-header .status-slot {
+  display: block;
+  height: 2.75rem;
+  line-height: 2.75rem;
+  padding: 0 0.5rem;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 0.9rem;
+}
+
+.status-calm {
+  background: #374151;
+}
+
+.status-fine {
+  background: #14532d;
+}
+
+.status-warn {
+  background: #92400e;
+}
+
+.status-alert {
+  background: #b91c1c;
   font-weight: bold;
-  padding: 0 0.75rem;
+}
+
+.app-langs {
+  display: flex;
+}
+
+.app-langs a {
+  padding: 0 0.4rem;
+}
+
+.app-langs a[aria-current="true"] {
+  color: #fff;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
 }
 
 .rounds {

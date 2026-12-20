@@ -160,8 +160,13 @@ A count next to a late finish that is not accepted is the normal case and is not
 
 ### Organizer views
 
-- **Flag list** per round, with the number of open flags in the page header. Each flag shows the item, the reason, the
-  judge, the time and its action buttons.
+- **Shared header** on every organizer page, one row of fixed height: the contest's name (cut with "…", the name and
+  date in full on hover), the four views (Rounds, Judges and devices, Log, Setup), the status and the language (FR,
+  EN). The status is three fixed-size slots, each always a link: the open to-do count ("À faire : 3", to the to-do
+  list), the tunnel's state (red when off, amber while reconnecting, to the tunnel setup) and the judges' clocks
+  ("Horloge décalée : Léa" to that judge's row, "2 horloges décalées" to the judges). Actions (open the big screen,
+  print badges) are in the pages, never in the header.
+- **Flag list** per round. Each flag shows the item, the reason, the judge, the time and its action buttons.
 - **Recent activity**: each finish and count with its time and its arrival time; items arriving more than 30 s after
   they happened are marked "arrived late (+12 min)".
 - **Judges**: name, sign-in time, last message time, latest clock gap (red beyond 1 s), number of items, sign out.

@@ -26,7 +26,7 @@ each view, with the words of `08_organizer_rework/10_judge_page_and_to_do_wordin
   it. The missing brace of `.log-table pre` was fixed on its own.
 
 ## State
-Not started.
+01 (shared frame) done: every organizer page has the shared header (L3, L4 fixed). The views 02 to 04 can now go.
 
 ## Outcome
 (filled when done)

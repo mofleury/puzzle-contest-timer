@@ -12,3 +12,27 @@
 </body>
 </html>
 {{end}}
+
+{{define "app_header"}}
+<header class="app-header no-print">
+  <div class="app-contest" title="{{.ContestFull}}">{{.Contest}}</div>
+  <nav class="app-views" aria-label="{{t "header.views"}}">
+    {{range .Views}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{t (print "nav." .Key)}}</a>{{end}}
+  </nav>
+  <div id="app-status" class="app-status" aria-label="{{t "header.status"}}" data-refresh-url="{{.Status.RefreshURL}}" data-refresh-seconds="{{.Status.RefreshEvery}}">{{template "header_status" .Status}}</div>
+  <div class="app-langs">
+    {{range .Langs}}<a href="{{.URL}}" hreflang="{{.Lang}}" lang="{{.Lang}}" title="{{t (print "lang." .Lang)}}"{{if .Current}} aria-current="true"{{end}}>{{t (print "header.lang." .Lang)}}</a>{{end}}
+  </div>
+</header>
+<script type="module" src="/static/refresh.js"></script>
+{{end}}
+
+{{define "header_status"}}
+{{- $todo := t "header.todo" "count" .ToDo -}}
+<a class="status-slot status-todo {{if .ToDo}}status-alert{{else}}status-calm{{end}}" href="/#flags" title="{{$todo}}">{{$todo}}</a>
+{{- $tunnel := print (t "admin.tunnel") " " .TunnelText -}}
+<a class="status-slot status-tunnel {{if eq .Tunnel "up"}}status-fine{{else if eq .Tunnel "off"}}status-alert{{else}}status-warn{{end}}" href="/tunnel-setup" title="{{$tunnel}}">{{$tunnel}}</a>
+{{- $clock := t "header.clocks_ok" -}}
+{{- if eq .ClocksOff 1}}{{$clock = t "header.clock_off" "name" .ClockJudge}}{{else if .ClocksOff}}{{$clock = t "header.clocks_off" "count" .ClocksOff}}{{end -}}
+<a class="status-slot status-clock {{if .ClocksOff}}status-alert{{else}}status-fine{{end}}" href="{{.ClockURL}}" title="{{$clock}}">{{$clock}}</a>
+{{- end}}

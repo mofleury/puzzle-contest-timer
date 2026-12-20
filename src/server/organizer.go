@@ -18,11 +18,11 @@ import (
 const liveRefreshSeconds = 2
 
 type livePage struct {
+	Header        headerView
 	Contest       contest.Contest
 	HasContest    bool
 	Error         string
 	Rounds        []roundView
-	OpenFlags     int
 	Flags         flagsView
 	Ranking       rankingView
 	Activity      activityView
@@ -41,16 +41,17 @@ func (h handlers) addOrganizer(mux *http.ServeMux) {
 	mux.HandleFunc("POST /add/count", h.addCount)
 	mux.HandleFunc("GET /export/{file}", h.exportRound)
 	h.addHistory(mux)
+	h.addHeader(mux)
 }
 
 func (h handlers) livePage(w http.ResponseWriter, r *http.Request) {
 	lang := pickLang(w, r, "en")
 	state := h.Store.State()
 	page := livePage{
+		Header:        h.header(lang, r, viewRounds),
 		Contest:       state.Contest,
 		HasContest:    state.Contest.Name != "",
 		Error:         h.errorMessage(lang, r),
-		OpenFlags:     len(contest.Flags(state)),
 		AddCountValue: r.URL.Query().Get("add_count"),
 		Tunnel:        h.tunnelState(lang),
 	}
@@ -79,8 +80,6 @@ func (h handlers) livePart(w http.ResponseWriter, r *http.Request) {
 	lang := pickLang(w, r, "en")
 	state := h.Store.State()
 	switch r.PathValue("part") {
-	case "open-flags":
-		h.renderPart(w, lang, "organizer", "open_flags", len(contest.Flags(state)))
 	case "flags":
 		h.renderPart(w, lang, "organizer", "flags", h.newFlagsView(lang, state))
 	case "ranking":

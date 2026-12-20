@@ -27,6 +27,10 @@ goes.
 - **Language switch**: "FR EN", current one marked, full name on hover, other query settings kept (as the prototype).
 - **Page titles** (h1) stay at the top of each page's content, out of the header.
 - **No contest yet**: the contest slot shows the app title ("Concours de puzzle" / "Puzzle contest").
+- Small choices of the subagent, accepted: the clock wording "Horloges justes" / "Clocks in sync", "Horloge
+	décalée : {name}" / "Clock off: {name}", "{count} horloges décalées" / "{count} clocks off"; colours grey/red for
+	the to-do count, green/red for the clocks; the language switch in the app's order, EN then FR (the prototype shows
+	FR first); the clock slot follows each judge's latest clock gap, as the judges table does.
 
 ## 08_organizer_rework/12_date_fields_in_french
 
@@ -38,3 +42,15 @@ goes.
 	widgets with a format hint (risk stays), or separate day/month/year fields (heavier). Applies to the setup pages
 	(`04_setup_tooling/01_setup_pages`) and to the in-round time fields (`05_in_round_redesign/02_rounds_view`: add a
 	count or a finish, corrections), which today use `type="time"`.
+
+## 08_organizer_rework/13_contest_id_on_phones
+
+Taken by the subagent within the decided approach, accepted by the orchestrator:
+- **A setup saved before the contest ID existed** gets its ID at its next edit, not on load (no write at start); until
+	then its contest data carries no ID, which phones ignore. Harmless since no contest has run on the app; generating
+	it on load would close the gap for old data folders (`src/contest/store.go`, `ChangeSetup`).
+- **A phone holding items but no contest ID** (kept before this change) adopts the first ID it sees and keeps its
+	items rather than deleting them, so an upgrade never loses real taps (`src/web/static/judge/judge.js`,
+	`foreignCount`, `contest_seen`).
+- **The server does not check the contest ID** on the batches it receives: the phone deletes first, as the task
+	decided.

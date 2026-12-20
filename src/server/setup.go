@@ -97,6 +97,7 @@ func localJudgeAddresses(r *http.Request) []string {
 }
 
 type tunnelSetupView struct {
+	Header       headerView
 	AuthtokenSet bool
 	Address      string
 	State        tunnelStateView
@@ -126,6 +127,7 @@ func (h handlers) loadConfig() config.Config {
 
 func (h handlers) renderTunnelSetup(w http.ResponseWriter, r *http.Request, lang string, cfg config.Config, result *tunnelTestResult, formError string) {
 	h.render(w, lang, "tunnel_setup", tunnelSetupView{
+		Header:       h.header(lang, r, viewJudges),
 		AuthtokenSet: cfg.Authtoken != "",
 		Address:      cfg.Address,
 		State:        h.tunnelState(lang),

@@ -66,6 +66,7 @@ var errorPlaceholders = map[string][]string{
 }
 
 type adminView struct {
+	Header     headerView
 	Contest    contest.Contest
 	HasContest bool
 	Rounds     []roundView
@@ -118,7 +119,7 @@ func sortTeams(teams []contest.Team) {
 func (h handlers) setupPage(w http.ResponseWriter, r *http.Request) {
 	lang := pickLang(w, r, "en")
 	state := h.Store.State()
-	view := adminView{Contest: state.Contest, HasContest: state.Contest.Name != "", JudgePin: state.JudgePin, Number: r.URL.Query().Get("number")}
+	view := adminView{Header: h.header(lang, r, viewSetup), Contest: state.Contest, HasContest: state.Contest.Name != "", JudgePin: state.JudgePin, Number: r.URL.Query().Get("number")}
 	if view.HasContest {
 		links, err := h.screenLinks(r, state.ScreenKey)
 		if err != nil {
@@ -350,7 +351,8 @@ func (h handlers) doCorrectStart(r *http.Request) error {
 }
 
 type badgeView struct {
-	Teams []badge
+	Header headerView
+	Teams  []badge
 }
 
 type badge struct {
@@ -363,7 +365,8 @@ func (h handlers) badgePage(w http.ResponseWriter, r *http.Request) {
 	state := h.Store.State()
 	teams := slices.Clone(state.Teams)
 	sortTeams(teams)
-	var view badgeView
+	lang := pickLang(w, r, "en")
+	view := badgeView{Header: h.header(lang, r, viewSetup)}
 	for _, team := range teams {
 		b := badge{Number: team.Number, Names: team.Name}
 		if round := findRound(state, team.RoundID); round != nil {
@@ -371,7 +374,7 @@ func (h handlers) badgePage(w http.ResponseWriter, r *http.Request) {
 		}
 		view.Teams = append(view.Teams, b)
 	}
-	h.render(w, pickLang(w, r, "en"), "badges", view)
+	h.render(w, lang, "badges", view)
 }
 
 // timeOfDayOn reads HH:MM:SS (or HH:MM) as that time on the date of day, in its zone.

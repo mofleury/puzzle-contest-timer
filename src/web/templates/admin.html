@@ -1,22 +1,16 @@
 {{define "title"}}{{t "setup.title"}}{{end}}
 
+{{define "body_class"}}organizer{{end}}
+
 {{define "content"}}
-<header>
-  <h1>{{t "setup.title"}}</h1>
-  <nav>
-    <a href="/">{{t "nav.live"}}</a>
-    <a href="/setup" aria-current="page">{{t "nav.setup"}}</a>
-    <a href="/tunnel-setup">{{t "admin.tunnel_setup_link"}}</a>
-    {{if .HasContest}}<a href="/badges">{{t "admin.badges_link"}}</a>
-    <a href="/screen/" target="_blank">{{t "admin.screen_link"}}</a>{{end}}
-    {{if eq lang "fr"}}<a href="?lang=en" hreflang="en">{{t "lang.en"}}</a>{{else}}<a href="?lang=fr" hreflang="fr">{{t "lang.fr"}}</a>{{end}}
-  </nav>
-</header>
+{{template "app_header" .Header}}
 <main>
+  <h1>{{t "setup.title"}}</h1>
   {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
 
   {{if .HasContest}}
   <h2>{{t "admin.contest" "name" .Contest.Name "date" .Contest.Date}}</h2>
+  <p class="page-actions"><a href="/badges">{{t "admin.badges_link"}}</a> <a href="/screen/" target="_blank">{{t "admin.screen_link"}}</a></p>
 
   <section class="judges">
     <h3>{{t "admin.judges"}}</h3>

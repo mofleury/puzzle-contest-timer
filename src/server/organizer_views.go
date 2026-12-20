@@ -253,6 +253,7 @@ type judgesView struct {
 
 type judgeRow struct {
 	ID          string
+	RowID       string
 	Name        string
 	SignedInAt  string
 	LastMessage string
@@ -295,7 +296,7 @@ func (h handlers) newJudgesView(state contest.State, events []contest.Event) jud
 	}
 	var view judgesView
 	for _, judge := range contest.SignedInJudges(state) {
-		row := judgeRow{ID: judge.ID, Name: judge.Name, SignedInAt: laptopClock(judge.SignedInAt)}
+		row := judgeRow{ID: judge.ID, RowID: judgeRowID(judge.ID), Name: judge.Name, SignedInAt: laptopClock(judge.SignedInAt)}
 		if s := byJudge[judge.ID]; s != nil {
 			row.Items = s.items
 			row.LastMessage = laptopClock(s.last)

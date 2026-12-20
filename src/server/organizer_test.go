@@ -110,7 +110,7 @@ func TestFlagActionsLogTheirDecisionWithTheNoteAndClearTheFlag(t *testing.T) {
 				t.Fatal("no flag to resolve")
 			}
 			page := get(t, router, "/")
-			assertPage(t, page, http.StatusOK, `action="/items/`+test.item+`/`+test.action+`"`, "1 open flag")
+			assertPage(t, page, http.StatusOK, `action="/items/`+test.item+`/`+test.action+`"`, "To do: 1")
 			flagged := ""
 			for id, code := range openFlags(deps) {
 				if code == test.flag {
@@ -228,16 +228,16 @@ func TestFlagListsFlagsPerRoundWithItsReasonJudgeAndTime(t *testing.T) {
 	)
 	router := server.NewLocalhostRouter(deps)
 	res := get(t, router, "/")
-	assertPage(t, res, http.StatusOK, "1 open flag", "Solo", "Finish, number 1", "Anna", "judge Judith, at "+start.Add(100*time.Minute).Format(time.TimeOnly),
+	assertPage(t, res, http.StatusOK, "To do: 1", "Solo", "Finish, number 1", "Anna", "judge Judith, at "+start.Add(100*time.Minute).Format(time.TimeOnly),
 		"past the time limit (1:30:00)", "Accept this finish", "Correct the time", "Discard this finish", `href="/history/item/f1"`)
-	assertPage(t, get(t, router, "/live/open-flags"), http.StatusOK, "1 open flag")
+	assertPage(t, get(t, router, "/header/status"), http.StatusOK, "To do: 1")
 	assertPage(t, get(t, router, "/live/flags", "Accept-Language", "fr"), http.StatusOK, "Accepter cette arrivée", "au-delà du temps limite")
 	if got := get(t, router, "/live/flags"); strings.Contains(got.Body.String(), "<html") {
 		t.Error("the fragment has a layout")
 	}
 
 	assertRedirect(t, post(t, router, "/items/f1/accept", nil), "/")
-	assertPage(t, get(t, router, "/live/open-flags"), http.StatusOK, "No open flag")
+	assertPage(t, get(t, router, "/header/status"), http.StatusOK, "To do: 0")
 	assertPage(t, get(t, router, "/live/flags"), http.StatusOK, "No open flag.")
 	assertPage(t, get(t, router, "/live/nothing"), http.StatusNotFound)
 }

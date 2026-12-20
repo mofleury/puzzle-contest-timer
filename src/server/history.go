@@ -14,11 +14,11 @@ import (
 // refreshed.
 
 type historyPage struct {
-	Mode         string
-	OtherLangURL string
-	Item         itemHistoryView
-	Team         teamHistoryView
-	Log          logView
+	Header headerView
+	Mode   string
+	Item   itemHistoryView
+	Team   teamHistoryView
+	Log    logView
 }
 
 type itemHistoryView struct {
@@ -85,16 +85,6 @@ func (h handlers) addHistory(mux *http.ServeMux) {
 	mux.HandleFunc("GET /log", h.logPage)
 }
 
-func otherLangURL(lang string, r *http.Request) string {
-	query := r.URL.Query()
-	if lang == "fr" {
-		query.Set("lang", "en")
-	} else {
-		query.Set("lang", "fr")
-	}
-	return "?" + query.Encode()
-}
-
 func (h handlers) itemHistoryPage(w http.ResponseWriter, r *http.Request) {
 	lang := pickLang(w, r, "en")
 	state, events := h.Store.State(), h.Store.Events()
@@ -104,7 +94,7 @@ func (h handlers) itemHistoryPage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	page := historyPage{Mode: "item", OtherLangURL: otherLangURL(lang, r)}
+	page := historyPage{Header: h.header(lang, r, viewLog), Mode: "item"}
 	page.Item.Label = h.itemLabel(lang, state, id)
 	if number := itemNumber(state, id); number > 0 {
 		page.Item.TeamURL = historyTeamURL(number)
@@ -132,7 +122,7 @@ func (h handlers) teamHistoryPage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	page := historyPage{Mode: "team", OtherLangURL: otherLangURL(lang, r)}
+	page := historyPage{Header: h.header(lang, r, viewLog), Mode: "team"}
 	page.Team.Number = number
 	if team != nil {
 		page.Team.Names = team.Name
@@ -456,7 +446,7 @@ func (h handlers) logPage(w http.ResponseWriter, r *http.Request) {
 		filters.Rounds = append(filters.Rounds, option{round.ID, round.Name})
 	}
 
-	page := historyPage{Mode: "log", OtherLangURL: otherLangURL(lang, r)}
+	page := historyPage{Header: h.header(lang, r, viewLog), Mode: "log"}
 	for _, e := range events {
 		f := factsOf(state, e)
 		switch {

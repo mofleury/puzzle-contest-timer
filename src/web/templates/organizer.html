@@ -4,21 +4,12 @@
 <script type="module" src="/static/refresh.js"></script>
 {{end}}
 
+{{define "body_class"}}organizer{{end}}
+
 {{define "content"}}
-<header>
-  <h1>{{t "admin.title"}}</h1>
-  <p id="open-flags" class="open-flags-slot" data-refresh-url="/live/open-flags?lang={{lang}}" data-refresh-seconds="2">{{template "open_flags" .OpenFlags}}</p>
-  {{template "tunnel_state" .Tunnel}}
-  <nav>
-    <a href="/" aria-current="page">{{t "nav.live"}}</a>
-    <a href="/setup">{{t "nav.setup"}}</a>
-    <a href="/log">{{t "nav.log"}}</a>
-    <a href="/tunnel-setup">{{t "admin.tunnel_setup_link"}}</a>
-    {{if .HasContest}}<a href="/screen/" target="_blank">{{t "admin.screen_link"}}</a>{{end}}
-    {{if eq lang "fr"}}<a href="?lang=en" hreflang="en">{{t "lang.en"}}</a>{{else}}<a href="?lang=fr" hreflang="fr">{{t "lang.fr"}}</a>{{end}}
-  </nav>
-</header>
+{{template "app_header" .Header}}
 <main>
+  <h1>{{t "admin.title"}}</h1>
   {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
 
   {{if .HasContest}}
@@ -66,9 +57,11 @@
     <div id="activity" data-refresh-url="/live/activity?lang={{lang}}" data-refresh-seconds="2">{{template "activity" .Activity}}</div>
   </section>
 
-  <section class="live-judges">
+  <section class="live-judges" id="judges">
     <h3>{{t "admin.judges"}}</h3>
-    <div id="judges" data-refresh-url="/live/judges?lang={{lang}}" data-refresh-seconds="2">{{template "judges" .Judges}}</div>
+    {{template "tunnel_state" .Tunnel}}
+    <p class="page-actions"><a href="/screen/" target="_blank">{{t "admin.screen_link"}}</a></p>
+    <div id="judges-table" data-refresh-url="/live/judges?lang={{lang}}" data-refresh-seconds="2">{{template "judges" .Judges}}</div>
     {{template "judge_links" .JudgeLinks}}
   </section>
 
@@ -101,8 +94,6 @@
   {{end}}
 </main>
 {{end}}
-
-{{define "open_flags"}}{{if .}}<a class="open-flags" href="#flags">{{if eq . 1}}{{t "live.open_flags_one"}}{{else}}{{t "live.open_flags" "count" .}}{{end}}</a>{{else}}<span>{{t "live.no_open_flags"}}</span>{{end}}{{end}}
 
 {{define "item_label"}}{{if eq .Item "finish"}}{{t "live.item_finish" "number" .Number}}{{else}}{{t (print "live.item_count_" .Mode) "number" .Number "pieces" .Pieces}}{{end}}{{end}}
 
@@ -207,7 +198,7 @@
   <thead><tr><th>{{t "admin.col_judge"}}</th><th>{{t "admin.col_signed_in"}}</th><th>{{t "live.col_last_message"}}</th><th>{{t "live.col_clock_gap"}}</th><th>{{t "live.col_items"}}</th><th></th></tr></thead>
   <tbody>
     {{range .Rows}}
-    <tr>
+    <tr id="{{.RowID}}">
       <td>{{.Name}}</td>
       <td>{{.SignedInAt}}</td>
       <td>{{if .LastMessage}}{{.LastMessage}}{{else}}-{{end}}</td>
@@ -224,7 +215,7 @@
 {{end}}
 
 {{define "tunnel_state"}}
-<p class="tunnel-state">{{t "admin.tunnel"}} <strong>{{.Text}}</strong>{{if .Reason}} ({{.Reason}}){{end}}{{if .Off}} <a href="/tunnel-setup">{{t "admin.tunnel_setup_link"}}</a>{{end}}</p>
+<p class="tunnel-state">{{t "admin.tunnel"}} <strong>{{.Text}}</strong>{{if .Reason}} ({{.Reason}}){{end}} <a href="/tunnel-setup">{{t "admin.tunnel_setup_link"}}</a></p>
 {{end}}
 
 {{define "judge_links"}}

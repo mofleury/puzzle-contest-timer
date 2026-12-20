@@ -64,6 +64,7 @@ func render(t *testing.T, w *web.Web, lang string, data any) string {
 
 type contestData struct{ Name, Date string }
 type adminData struct {
+	Header     headerData
 	Contest    contestData
 	HasContest bool
 	Rounds     []struct{}
@@ -71,6 +72,15 @@ type adminData struct {
 	JudgePin   string
 	Number     string
 	Error      string
+}
+type headerData struct {
+	Contest, ContestFull string
+	Views, Langs         []struct{}
+	Status               statusData
+}
+type statusData struct {
+	ToDo, ClocksOff, RefreshEvery                        int
+	Tunnel, TunnelText, ClockJudge, ClockURL, RefreshURL string
 }
 type screenData struct {
 	Local  []struct{}

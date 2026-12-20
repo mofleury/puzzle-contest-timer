@@ -1,16 +1,11 @@
 {{define "title"}}{{t "tunnel_setup.title"}}{{end}}
 
+{{define "body_class"}}organizer{{end}}
+
 {{define "content"}}
-<header>
-  <h1>{{t "tunnel_setup.title"}}</h1>
-  <nav>
-    <a href="/">{{t "nav.live"}}</a>
-    <a href="/setup">{{t "nav.setup"}}</a>
-    <a href="/tunnel-setup" aria-current="page">{{t "admin.tunnel_setup_link"}}</a>
-    {{if eq lang "fr"}}<a href="?lang=en" hreflang="en">{{t "lang.en"}}</a>{{else}}<a href="?lang=fr" hreflang="fr">{{t "lang.fr"}}</a>{{end}}
-  </nav>
-</header>
+{{template "app_header" .Header}}
 <main class="tunnel-setup">
+  <h1>{{t "tunnel_setup.title"}}</h1>
   <p>{{t "tunnel_setup.intro"}}</p>
   <p class="tunnel-state">{{t "admin.tunnel"}} <strong>{{.State.Text}}</strong>{{if .State.Reason}} ({{.State.Reason}}){{end}}</p>
 

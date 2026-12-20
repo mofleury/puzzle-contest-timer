@@ -1,15 +1,11 @@
 {{define "title"}}{{t "history.title"}}{{end}}
 
+{{define "body_class"}}organizer{{end}}
+
 {{define "content"}}
-<header>
-  <h1>{{t "history.title"}}</h1>
-  <nav>
-    <a href="/">{{t "history.back_live"}}</a>
-    <a href="/log"{{if eq .Mode "log"}} aria-current="page"{{end}}>{{t "nav.log"}}</a>
-    {{if eq lang "fr"}}<a href="{{.OtherLangURL}}" hreflang="en">{{t "lang.en"}}</a>{{else}}<a href="{{.OtherLangURL}}" hreflang="fr">{{t "lang.fr"}}</a>{{end}}
-  </nav>
-</header>
+{{template "app_header" .Header}}
 <main>
+  <h1>{{t "history.title"}}</h1>
   {{if eq .Mode "item"}}
   <h2>{{.Item.Label}}</h2>
   {{if .Item.TeamURL}}<p><a href="{{.Item.TeamURL}}">{{t "history.team_link"}}</a></p>{{end}}

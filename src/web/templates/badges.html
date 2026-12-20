@@ -1,11 +1,12 @@
 {{define "title"}}{{t "badges.title"}}{{end}}
 
+{{define "body_class"}}organizer{{end}}
+
 {{define "content"}}
-<header class="no-print">
-  <h1>{{t "badges.title"}}</h1>
-  <nav><a href="/">{{t "badges.back"}}</a></nav>
-</header>
-<main class="badges">
+{{template "app_header" .Header}}
+<main>
+<h1 class="no-print">{{t "badges.title"}}</h1>
+<div class="badges">
   {{range .Teams}}
   <section class="badge">
     <p class="badge-number">{{.Number}}</p>
@@ -14,5 +15,6 @@
   {{else}}
   <p class="no-print">{{t "badges.empty"}}</p>
   {{end}}
+</div>
 </main>
 {{end}}

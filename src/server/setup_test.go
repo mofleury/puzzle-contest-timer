@@ -203,6 +203,7 @@ func TestSaveAndTestShowsTheAgentsError(t *testing.T) {
 	})
 	t.Run("listen fails", func(t *testing.T) {
 		deps := newDeps(t)
+		setupContest(t, deps)
 		openWith(&deps, failingTunnel{err: errors.New("ERR_NGROK_8012: domain not reserved")})
 		res := post(t, server.NewLocalhostRouter(deps), "/tunnel-setup", url.Values{"authtoken": {"token"}, "address": {"https://name.ngrok-free.dev"}})
 		assertPage(t, res, http.StatusOK, "The tunnel did not open: ERR_NGROK_8012: domain not reserved")
