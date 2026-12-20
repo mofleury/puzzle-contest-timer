@@ -90,3 +90,37 @@ with sections, a page per thing, by round) picked a page per thing. With 100+ te
 anything in, and a list beside its editor keeps the list in view while editing. Adding participants in their own place
 keeps the team panel to one job, assigning, and avoids creating a duplicate person through a typo while filling in a
 team.
+
+## Judges and devices is a dashboard
+
+Three status tiles (tunnel, local network, big screen), each with its state and its main action, above the judges
+table (name, route, last message, clock gap, items, sign-out) and the judge PIN.
+
+- **Getting judges in** is a full-screen display to turn toward the judges: one QR code, the PIN as a fallback, and
+  who has joined. Sign-out and New PIN ask for confirmation and say what happens to the phones.
+- **One QR code at a time**, with a choice of route above it: a phone camera picks up the first code it sees. The same
+  for the big screen on another device.
+- **Routes always in the same order**: internet first, then each local network address. The judges' display opens on
+  internet (on the first local address while the tunnel is not up), the big screen's on the local network, its
+  preferred route. A route that is not up is shown, disabled.
+- **A colour per network**: internet codes and their buttons in dark blue, local network ones in dark green, dark
+  enough to scan, so the organizer tells them apart at a glance.
+- The tunnel's setup opens in a dialog from its tile. A judge silent for a while during a running round, or with a
+  clock gap, shows in the header's status, which leads to their row.
+
+Why: the organizer (2026-12-20), on the prototype (branch `prototype/organizer-views`, three variants: steps of the
+day, dashboard, judges and devices side by side) picked the dashboard, and asked for the single code, the same order
+and the colours after trying it.
+
+## The log is a list with a detail panel, a tab per round
+
+The Journal has a tab per round, plus one for what has no round (sign-ins, numbers no team has). Each tab is the
+list of that round's events, newest first, with filters that apply at once (number, sender, kind); the sender (a
+judge's name, or the organizer) is in a column of its own. Tapping an event shows, beside the list, the history of its
+finish or count and its team (result, open flags). A number tapped anywhere (a to-do line, the ranking, the log) opens
+its round's tab with that team's events marked, and a way back.
+
+Why: the organizer (2026-12-20), on the prototype (three variants: one filtered list, a team sheet, list and detail)
+found list and detail the clearest about what happened. Rounds drive an investigation, so the log is split by round
+(how the logs themselves are split by round is settled in a later task); who sent an event is what an investigation
+asks first, so the sender is never cut short in a line of text.

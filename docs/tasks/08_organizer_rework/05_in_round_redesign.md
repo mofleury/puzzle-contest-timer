@@ -17,14 +17,20 @@ job): the rounds to run and settle, judges and devices, and the log for investig
 - `./test.sh` passes, with chromedp tests of the main flows.
 
 ## Approach
-Build what the rounds-view prototype of `08_organizer_rework/07_prototypes` settled (`DESIGN.md`); judges and
-devices, and the log, follow from it. This task sets the shared header and views that the setup pages of
+Build what the prototypes of `08_organizer_rework/07_prototypes` and `08_organizer_rework/08_prototypes_judges_and_log`
+settled (`DESIGN.md`). This task sets the shared header and views that the setup pages of
 `08_organizer_rework/04_setup_tooling` then fit into. Split into subtasks if the build is large.
 
 ## State
 Not started. The direction is set in `DESIGN.md`; waits on the prototype and the setup storage.
 
 ## Open questions
+- The Journal's tabs follow how the logs are split by round, which the organizer settles in a coming task; until
+  then the tab of an event is its round, or that of its item's current number (a finish for 42 corrected to 24 is
+  Solo's).
+- A judge counts as silent after how long without a message while a round runs (the prototype: 10 min)?
+- Where the judges' display leaves room for New PIN and sign-out: only on the dashboard, not on the full-screen display
+  turned toward judges.
 - Order of the to-do list: the prototype puts unknown numbers first, then each round's flags, then its teams with no
   result; or newest first, or by kind?
 - A to-do line once decided: gone at once with Undo in a passing message (the prototype), or kept greyed out until the
