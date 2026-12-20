@@ -44,6 +44,9 @@ tasks in `docs/tasks/` that are ready for an agent to pick up.
 - [Tunnel choice](08_tunnel_choice.md): ngrok through `ngrok-go` is the main route; the judge page is always also
   served on the local network (plain HTTP, no offline reload) as the backup; a setup page writes `config.json` next
   to the executable
+- [Access control](09_access_control.md): judges sign in with their name and a shared 6-digit judge PIN carried by
+  the QR code, valid the whole contest, revocable without losing queued messages; admin pages on localhost only; the
+  big screen is also served on the local network (open) and the tunnel (screen key, 10 s refresh)
 
 ## Not yet specified
 

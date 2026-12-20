@@ -36,6 +36,10 @@ _Avoid_: Admin (except for the screens), host
 A helper who checks that a team's puzzle is complete and records the finish on their own phone.
 _Avoid_: Timekeeper, scanner, marshal
 
+**Judge PIN**:
+The shared code of a contest that a judge enters, with their own name, to sign in.
+_Avoid_: Password, event PIN, access code
+
 ### Reaching the laptop
 
 **Tunnel**:
@@ -45,6 +49,10 @@ _Avoid_: Public URL, ngrok link
 **Local network**:
 The backup route: judges' phones reach the laptop directly over a Wi-Fi they share with it, without the internet.
 _Avoid_: LAN mode, offline mode, hotspot
+
+**Big screen**:
+The display showing the live ranking to everyone in the room, on the laptop's second screen or on another device.
+_Avoid_: Leaderboard, display, projector view
 
 ### Timing
 

@@ -14,3 +14,6 @@ restart, switching judges to the local network, the Windows firewall prompt), an
 
 ## Outcome
 (the answer, written on resolution)
+
+## Comments
+- 2026-12-20: From [Access control](09_access_control.md): check admin routes are unreachable on the local network and the tunnel, the tunnel big screen refuses a missing or wrong screen key, a revoked judge's queued messages resend after a new sign-in, and a QR code joins in one step on both phone platforms.
