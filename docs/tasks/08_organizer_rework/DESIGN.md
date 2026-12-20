@@ -92,7 +92,7 @@ The rounds view is a row of round cards above a single to-do list for all rounds
 - **A decided line stays in place**, greyed, saying what was decided with Undo on the line itself ("Acceptée ·
   Annuler"), and leaves at the next refresh. The same for a team of the unfolded line given a count or a finish.
 - **Teams with no result make one line per round**, which unfolds to the teams ("Solo : 23 équipes encore à
-  décompter"), each with its add a count or add a finish; the line shrinks as counts arrive and leaves once none is
+  compter"), each with its add a count or add a finish; the line shrinks as counts arrive and leaves once none is
   missing.
 - **The ranking** opens in a side panel from its round's card, with Export; a flag mark on a ranking row leads to its
   to-do line.

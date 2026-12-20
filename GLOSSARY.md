@@ -98,8 +98,8 @@ A team that did not finish within the time limit and is ranked by pieces placed.
 _Avoid_: DNF, unfinished team
 
 **Count**:
-What a judge records for a non-finisher at the time limit: the pieces placed, or the pieces remaining, whichever was easier to count.
-_Avoid_: Score, tally
+What a judge records for a non-finisher at the time limit: the pieces placed, or the pieces remaining, whichever was easier to count. In French: comptage.
+_Avoid_: Score, tally; in French, décompte
 
 **Flag**:
 A mark on a finish or count that needs the organizer's decision, such as a number already finished or a finish past the time limit; flagged items are kept, never refused.
