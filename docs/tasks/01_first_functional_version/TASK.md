@@ -51,10 +51,13 @@ tasks in `docs/tasks/` that are ready for an agent to pick up.
   (discard, restore, number or time correction, accept, add) is its own event with the laptop time, latest wins;
   provisional rules rank flagged items until decided; judge messages are order-independent; item, team and full log
   views
+- [Test and rehearsal plan](11_test_and_rehearsal_plan.md): automated tests are each build task's Done when (Go
+  rebuild, HTTP and simulated-judge tests; chromedp with a fake ngrok proxy); then the organizer's solo check with a
+  long tunnel run, a 30 min rehearsal with an iPhone that also dry-runs the training, and a 15 min judge training in a
+  Practice round at the venue; no Home Screen icon, a waiting tap can be deleted
 
 ## Not yet specified
 
-- Splitting the settled spec into build tasks: the last step of the map.
 
 ## Out of scope
 
