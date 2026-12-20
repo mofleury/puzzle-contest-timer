@@ -22,14 +22,13 @@ func setupEvents() []contest.Event {
 		{At: at(2), Payload: contest.TeamAdded{Number: 1, Names: "Anna", RoundID: "r1"}},
 		{At: at(3), Payload: contest.TeamAdded{Number: 2, Names: "Paul, Zoé", RoundID: "r1"}},
 		{At: at(4), Payload: contest.RoundStarted{RoundID: "r1"}},
-		{At: at(5), Payload: contest.RoundStartCorrected{RoundID: "r1", StartedAt: at(-30), Note: "pressed late"}},
 	}
 }
 
 func setupState() contest.State {
 	return contest.State{
 		Contest: contest.Contest{Name: "Puzzle day", Date: "2026-12-20"},
-		Rounds:  []contest.Round{{ID: "r1", Name: "Solo", PieceTotal: 500, TimeLimit: 90 * time.Minute, StartedAt: at(-30), StartCorrected: true, StartNote: "pressed late"}},
+		Rounds:  []contest.Round{{ID: "r1", Name: "Solo", PieceTotal: 500, TimeLimit: 90 * time.Minute, StartedAt: at(4)}},
 		Teams:   []contest.Team{{Number: 1, Names: "Anna", RoundID: "r1"}, {Number: 2, Names: "Paul, Zoé", RoundID: "r1"}},
 	}
 }
