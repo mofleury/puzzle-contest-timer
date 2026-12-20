@@ -1,4 +1,4 @@
-Status: todo; depends on: 03_v1_build/01_skeleton
+Status: done; depends on: 03_v1_build/01_skeleton; admin forms for contest, rounds and teams, CSV import, badges, round start and start correction
 Labels: ready-for-agent
 
 # 02: Contest setup
@@ -25,10 +25,29 @@ Editing or removing a team after it is added is not decided: leave it out unless
 event of its own, never an edit.
 
 ## State
-Not started.
+Built, uncommitted. `go vet ./...` and `go test -count=1 ./...` pass. Waiting for review.
 
 ## Open questions
 -
 
 ## Outcome
-(filled when done)
+Built, on the localhost router only (the phone routers answer 404): plain forms that POST then redirect (303) to `/`.
+
+| Route | What it does |
+| --- | --- |
+| `GET /` | Admin page: contest, rounds (pieces, limit, start or Start button, corrected start and note, correction form folded), teams per round, add forms, CSV import (folded), link to badges. |
+| `POST /contest` | `name`, `date` (YYYY-MM-DD): `contest_created`; refused if a contest exists. |
+| `POST /rounds` | `name`, `piece_total`, `time_limit_minutes`: `round_added` with the next unused `r<n>` id. |
+| `POST /teams` | `names`, `round_id`, optional `number` (else the smallest unused number from 1): `team_added`, also after the round started. |
+| `POST /teams/import` | multipart field `csv`. Whole file validated first, then one `RecordAll`. |
+| `POST /rounds/{id}/start`, `/rounds/{id}/start-correction` | `round_started` (a second press does nothing); `time` (HH:MM:SS or HH:MM, on the date of the current start, in its zone) and `note`: `round_start_corrected`. |
+| `GET /badges` | One large number per team, by number, with print CSS (`@media print` in `style.css`). |
+
+APIs later tasks use:
+- `contest.RoundStartCorrected{RoundID, StartedAt, Note}` (kind `round_start_corrected`). `Round.StartedAt` is the latest correction by laptop time, else the `round_started` time; `Round.StartCorrected` and `Round.StartNote` tell it was corrected. A correction before the round started is ignored.
+- `store.RecordAll(payloads...) ([]Event, error)`: one `eventlog.AppendAll` (one write, one sync, cut back on failure) and one rebuild; all or nothing. `contest.Appender` now also has `AppendAll`.
+- Form errors: a refusal redirects to `/?error=<code>&<placeholders>`; the admin page translates `error.<code>` (codes and their placeholders in `errorPlaceholders`, `server/admin.go`). Add a code there and in both translation files. Handlers return `refuse(code, name, value...)`; any other error is a logged 500.
+- Helpers in `server`: `findRound`, `findRoundByName` (case-insensitive), `usedNumbers`, `smallestUnused`, `sortTeams`.
+- Test helpers in `server/admin_test.go`: `post`, `postCSV`, `assertRedirect`, `assertRefused`, `setupContest`.
+- The admin template now takes `adminView` (`Contest`, `HasContest`, `Rounds`, `Error`); `web/web_test.go` mirrors it.
+

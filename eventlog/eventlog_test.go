@@ -71,3 +71,23 @@ func TestLineCutShortByACrashIsDropped(t *testing.T) {
 	_, lines = open(t, dir)
 	assertLines(t, lines, `{"n":1}`, `{"n":2}`)
 }
+
+func TestAppendAllWritesEveryLineInOrder(t *testing.T) {
+	dir := t.TempDir()
+	log, _ := open(t, dir)
+	if err := log.AppendAll([]json.RawMessage{json.RawMessage(`{"a": 1}`), json.RawMessage(`{"b":2}`)}); err != nil {
+		t.Fatal(err)
+	}
+	_, lines := open(t, dir)
+	assertLines(t, lines, `{"a":1}`, `{"b":2}`)
+}
+
+func TestAppendAllWritesNothingWhenOneEventIsNotJSON(t *testing.T) {
+	dir := t.TempDir()
+	log, _ := open(t, dir)
+	if err := log.AppendAll([]json.RawMessage{json.RawMessage(`{"a":1}`), json.RawMessage(`{nope`)}); err == nil {
+		t.Fatal("invalid event accepted")
+	}
+	_, lines := open(t, dir)
+	assertLines(t, lines)
+}

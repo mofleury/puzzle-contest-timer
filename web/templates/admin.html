@@ -4,14 +4,83 @@
 <header>
   <h1>{{t "admin.title"}}</h1>
   <nav>
+    {{if .HasContest}}<a href="/badges">{{t "admin.badges_link"}}</a>{{end}}
     {{if eq lang "fr"}}<a href="?lang=en" hreflang="en">{{t "lang.en"}}</a>{{else}}<a href="?lang=fr" hreflang="fr">{{t "lang.fr"}}</a>{{end}}
   </nav>
 </header>
 <main>
-  {{if .Contest.Name}}
-  <p>{{t "admin.contest" "name" .Contest.Name "date" .Contest.Date}}</p>
+  {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+
+  {{if .HasContest}}
+  <h2>{{t "admin.contest" "name" .Contest.Name "date" .Contest.Date}}</h2>
+
+  <h3>{{t "admin.add_round"}}</h3>
+  <form method="post" action="/rounds">
+    <label>{{t "admin.round_name"}} <input name="name" required></label>
+    <label>{{t "admin.piece_total"}} <input name="piece_total" type="number" min="1" required></label>
+    <label>{{t "admin.time_limit_minutes"}} <input name="time_limit_minutes" type="number" min="1" required></label>
+    <button type="submit">{{t "admin.add_round_button"}}</button>
+  </form>
+
+  {{if .Rounds}}
+  <h3>{{t "admin.add_team"}}</h3>
+  <form method="post" action="/teams">
+    <label>{{t "admin.team_names"}} <input name="names" required></label>
+    <label>{{t "admin.team_round"}}
+      <select name="round_id">{{range .Rounds}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select>
+    </label>
+    <label>{{t "admin.team_number"}} <input name="number" type="number" min="1"></label>
+    <button type="submit">{{t "admin.add_team_button"}}</button>
+  </form>
+
+  <details>
+    <summary>{{t "admin.import_title"}}</summary>
+    <p>{{t "admin.import_help"}}</p>
+    <form method="post" action="/teams/import" enctype="multipart/form-data">
+      <label>{{t "admin.import_file"}} <input name="csv" type="file" accept=".csv,text/csv" required></label>
+      <button type="submit">{{t "admin.import_button"}}</button>
+    </form>
+  </details>
+  {{end}}
+
+  {{range .Rounds}}
+  <section class="round">
+    <h3>{{.Name}}</h3>
+    <p>{{t "admin.round_summary" "pieces" .PieceTotal "minutes" .TimeLimitMinutes}}</p>
+    {{if .Started}}
+    <p>{{t "admin.started_at" "time" .StartTime "date" .StartDate}}{{if .Corrected}} {{t "admin.corrected"}}{{if .Note}} {{.Note}}{{end}}{{end}}</p>
+    <details>
+      <summary>{{t "admin.correct_start"}}</summary>
+      <form method="post" action="/rounds/{{.ID}}/start-correction">
+        <label>{{t "admin.correct_time"}} <input name="time" type="time" step="1" value="{{.StartTime}}" required></label>
+        <label>{{t "admin.correct_note"}} <input name="note"></label>
+        <button type="submit">{{t "admin.correct_button"}}</button>
+      </form>
+    </details>
+    {{else}}
+    <form method="post" action="/rounds/{{.ID}}/start">
+      <button type="submit">{{t "admin.start"}}</button>
+    </form>
+    {{end}}
+    {{if .Teams}}
+    <table>
+      <thead><tr><th>{{t "admin.col_number"}}</th><th>{{t "admin.col_names"}}</th></tr></thead>
+      <tbody>{{range .Teams}}<tr><td>{{.Number}}</td><td>{{.Names}}</td></tr>{{end}}</tbody>
+    </table>
+    {{else}}
+    <p>{{t "admin.no_teams"}}</p>
+    {{end}}
+  </section>
+  {{else}}
+  <p>{{t "admin.no_rounds"}}</p>
+  {{end}}
   {{else}}
   <p>{{t "admin.no_contest"}}</p>
+  <form method="post" action="/contest">
+    <label>{{t "admin.contest_name"}} <input name="name" required></label>
+    <label>{{t "admin.contest_date"}} <input name="date" type="date" required></label>
+    <button type="submit">{{t "admin.create_contest"}}</button>
+  </form>
   {{end}}
 </main>
 {{end}}

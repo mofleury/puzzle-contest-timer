@@ -35,3 +35,8 @@ Outcome, and its line is deleted here.
 - 2026-12-20, 03: a finish or count is matched to a team by its number alone; with several live finishes for one number the earliest counts, with several counts the latest by counted_at (ties: greater ID). Why: clean input is assumed; flags come in task 04.
 - 2026-12-20, 03: elapsed of a round not started is 0 and a finish before the start counts as 0. Why: simplest total function; the UI will not rank an unstarted round.
 - 2026-12-20, 03: ties inside a rank group are listed by team number. Why: deterministic order.
+- 2026-12-20, 02: a start correction replaces `Round.StartedAt` and sets `StartCorrected`/`StartNote`; the original start stays only in the log. Why: the state needs one start; views that show the original can read the events later.
+- 2026-12-20, 02: the correction note is optional, and a correction needs a started round. Why: a mandatory note would block the organizer in a hurry.
+- 2026-12-20, 02: round names must be unique (case-insensitive); the contest can be created once; numbers must be whole numbers above 0. Why: the CSV matches rounds by name and the number tells the round.
+- 2026-12-20, 02: the CSV file is uploaded as multipart (field `csv`), a UTF-8 BOM is accepted, header names are case-insensitive and columns may be in any order, blank lines are skipped, names are required. Why: Excel writes a BOM; simplest robust reading.
+- 2026-12-20, 02: no edit or removal of teams or rounds. Why: not decided; the task says to leave it out.

@@ -29,6 +29,7 @@ var payloadKinds = indexByKind(
 	FinishRecorded{},
 	FinishCancelled{},
 	CountRecorded{},
+	RoundStartCorrected{},
 )
 
 type ContestCreated struct {
@@ -83,6 +84,25 @@ func (p RoundStarted) apply(state *State, at time.Time) {
 	for i := range state.Rounds {
 		if state.Rounds[i].ID == p.RoundID && state.Rounds[i].StartedAt.IsZero() {
 			state.Rounds[i].StartedAt = at
+		}
+	}
+}
+
+// RoundStartCorrected replaces the start of a round that has started; the latest correction by laptop time wins.
+type RoundStartCorrected struct {
+	RoundID   string    `json:"round_id"`
+	StartedAt time.Time `json:"started_at"`
+	Note      string    `json:"note"`
+}
+
+func (RoundStartCorrected) Kind() string { return "round_start_corrected" }
+
+func (p RoundStartCorrected) apply(state *State, _ time.Time) {
+	for i := range state.Rounds {
+		if state.Rounds[i].ID == p.RoundID && state.Rounds[i].Started() {
+			state.Rounds[i].StartedAt = p.StartedAt
+			state.Rounds[i].StartCorrected = true
+			state.Rounds[i].StartNote = p.Note
 		}
 	}
 }

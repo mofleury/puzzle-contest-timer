@@ -27,6 +27,9 @@ type Round struct {
 	PieceTotal int
 	TimeLimit  time.Duration
 	StartedAt  time.Time
+
+	StartCorrected bool
+	StartNote      string
 }
 
 func (r Round) Started() bool { return !r.StartedAt.IsZero() }

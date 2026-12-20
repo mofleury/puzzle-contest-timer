@@ -7,9 +7,10 @@ import (
 	"time"
 )
 
-// Appender stores one event line durably before returning; eventlog.Log is the real one.
+// Appender stores event lines durably before returning, all or none; eventlog.Log is the real one.
 type Appender interface {
 	Append(line json.RawMessage) error
+	AppendAll(lines []json.RawMessage) error
 }
 
 // Store is the one entry point of every data change: Record logs the event, then rebuilds the state.
@@ -49,6 +50,29 @@ func (s *Store) Record(payload Payload) (Event, error) {
 	s.events = append(s.events, event)
 	s.state = Rebuild(s.events)
 	return event, nil
+}
+
+// RecordAll logs the payloads in order with one write and sync and one rebuild: all of them are recorded or, on error,
+// none are.
+func (s *Store) RecordAll(payloads ...Payload) ([]Event, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	events := make([]Event, len(payloads))
+	lines := make([]json.RawMessage, len(payloads))
+	for i, payload := range payloads {
+		events[i] = Event{At: s.now(), Payload: payload}
+		line, err := Encode(events[i])
+		if err != nil {
+			return nil, err
+		}
+		lines[i] = line
+	}
+	if err := s.log.AppendAll(lines); err != nil {
+		return nil, err
+	}
+	s.events = append(s.events, events...)
+	s.state = Rebuild(s.events)
+	return events, nil
 }
 
 func (s *Store) State() State {

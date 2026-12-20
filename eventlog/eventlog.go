@@ -63,17 +63,40 @@ func readLines(file *os.File) ([]json.RawMessage, int64, error) {
 
 // Append writes one event as one line and syncs it to disk before returning.
 func (l *Log) Append(event json.RawMessage) error {
-	var line bytes.Buffer
-	if err := json.Compact(&line, event); err != nil {
-		return fmt.Errorf("event is not valid JSON: %w", err)
+	return l.AppendAll([]json.RawMessage{event})
+}
+
+// AppendAll writes the events as lines with one sync: all of them are in the log or, on error, none are.
+func (l *Log) AppendAll(events []json.RawMessage) error {
+	var lines bytes.Buffer
+	for _, event := range events {
+		if err := json.Compact(&lines, event); err != nil {
+			return fmt.Errorf("event is not valid JSON: %w", err)
+		}
+		lines.WriteByte('\n')
 	}
-	line.WriteByte('\n')
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if _, err := l.file.Write(line.Bytes()); err != nil {
+	start, err := l.file.Seek(0, io.SeekCurrent)
+	if err != nil {
 		return err
 	}
-	return l.file.Sync()
+	if _, err := l.file.Write(lines.Bytes()); err != nil {
+		l.undo(start)
+		return err
+	}
+	if err := l.file.Sync(); err != nil {
+		l.undo(start)
+		return err
+	}
+	return nil
+}
+
+// undo cuts the file back to where a failed write began, so a half-written batch is not left in the log.
+func (l *Log) undo(start int64) {
+	if l.file.Truncate(start) == nil {
+		l.file.Seek(start, io.SeekStart)
+	}
 }
 
 func (l *Log) Close() error {

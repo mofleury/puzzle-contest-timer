@@ -63,11 +63,16 @@ func render(t *testing.T, w *web.Web, lang string, data any) string {
 }
 
 type contestData struct{ Name, Date string }
-type adminData struct{ Contest contestData }
+type adminData struct {
+	Contest    contestData
+	HasContest bool
+	Rounds     []struct{}
+	Error      string
+}
 
 func TestRenderTranslatesThePage(t *testing.T) {
 	w := newWeb(t, web.Embedded, false)
-	page := render(t, w, "fr", adminData{Contest: contestData{Name: "Puzzle <day>", Date: "2026-12-20"}})
+	page := render(t, w, "fr", adminData{Contest: contestData{Name: "Puzzle <day>", Date: "2026-12-20"}, HasContest: true})
 	for _, want := range []string{`<html lang="fr">`, "Concours de puzzle", "Puzzle &lt;day&gt;, le 2026-12-20"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page has no %q:\n%s", want, page)

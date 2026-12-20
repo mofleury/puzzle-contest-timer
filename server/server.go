@@ -31,6 +31,13 @@ func NewLocalhostRouter(deps Deps) http.Handler {
 	mux := http.NewServeMux()
 	h.addShared(mux)
 	mux.HandleFunc("GET /{$}", h.adminPage)
+	mux.HandleFunc("GET /badges", h.badgePage)
+	mux.HandleFunc("POST /contest", h.createContest)
+	mux.HandleFunc("POST /rounds", h.addRound)
+	mux.HandleFunc("POST /rounds/{id}/start", h.startRound)
+	mux.HandleFunc("POST /rounds/{id}/start-correction", h.correctStart)
+	mux.HandleFunc("POST /teams", h.addTeam)
+	mux.HandleFunc("POST /teams/import", h.importTeams)
 	return mux
 }
 
@@ -99,8 +106,4 @@ func (h handlers) render(w http.ResponseWriter, lang, page string, data any) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	body.WriteTo(w)
-}
-
-func (h handlers) adminPage(w http.ResponseWriter, r *http.Request) {
-	h.render(w, pickLang(w, r, "en"), "admin", h.Store.State())
 }
