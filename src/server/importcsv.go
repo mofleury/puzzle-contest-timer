@@ -32,32 +32,33 @@ func (h handlers) doImportTeams(r *http.Request) error {
 	if err != nil {
 		return refuse("csv_unreadable")
 	}
-	state := h.Store.State()
-	if state.Contest.Name == "" {
-		return refuse("no_contest")
-	}
-	teams, err := parseTeams(data, state)
-	if err != nil {
-		return err
-	}
-	payloads := make([]contest.Payload, len(teams))
-	for i, team := range teams {
-		payloads[i] = team
-	}
-	_, err = h.Store.RecordAll(payloads...)
+	_, err = h.Store.ChangeSetup(func(setup contest.Setup) (contest.Setup, error) {
+		if setup.Contest.Name == "" {
+			return setup, refuse("no_contest")
+		}
+		teams, err := parseTeams(data, setup)
+		if err != nil {
+			return setup, err
+		}
+		for _, team := range teams {
+			setup = setup.WithTeam(team.number, team.roundID, team.members...)
+		}
+		return setup, nil
+	})
 	return err
 }
 
 type importRow struct {
 	line    int
 	number  int
-	names   string
+	members []string
 	roundID string
 }
 
-// parseTeams validates the whole file before anything is recorded; empty numbers are assigned after validation, in
-// file order, from the smallest numbers used by neither the contest nor the file.
-func parseTeams(data []byte, state contest.State) ([]contest.TeamAdded, error) {
+// parseTeams validates the whole file before anything is saved; empty numbers are assigned after validation, in
+// file order, from the smallest numbers used by neither the contest nor the file. The names column lists the team's
+// participants, separated by commas.
+func parseTeams(data []byte, setup contest.Setup) ([]importRow, error) {
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
 	header, _, _ := bytes.Cut(data, []byte("\n"))
 	reader := csv.NewReader(bytes.NewReader(data))
@@ -72,7 +73,7 @@ func parseTeams(data []byte, state contest.State) ([]contest.TeamAdded, error) {
 	if err != nil {
 		return nil, err
 	}
-	used := usedNumbers(state.Teams)
+	used := usedNumbers(setup.Teams)
 	var rows []importRow
 	for {
 		record, err := reader.Read()
@@ -97,12 +98,12 @@ func parseTeams(data []byte, state contest.State) ([]contest.TeamAdded, error) {
 		if field(columns.number) == "" && field(columns.names) == "" && field(columns.round) == "" {
 			continue
 		}
-		row := importRow{line: line, names: field(columns.names)}
-		if row.names == "" {
+		row := importRow{line: line, members: participantNames(field(columns.names))}
+		if len(row.members) == 0 {
 			return nil, refuse("csv_missing_names", "line", lineText)
 		}
-		round := findRoundByName(state, field(columns.round))
-		if round == nil {
+		round, found := roundByName(setup, field(columns.round))
+		if !found {
 			return nil, refuse("csv_unknown_round", "line", lineText, "round", field(columns.round))
 		}
 		row.roundID = round.ID
@@ -122,15 +123,22 @@ func parseTeams(data []byte, state contest.State) ([]contest.TeamAdded, error) {
 	if len(rows) == 0 {
 		return nil, refuse("csv_empty")
 	}
-	teams := make([]contest.TeamAdded, len(rows))
-	for i, row := range rows {
-		if row.number == 0 {
-			row.number = smallestUnused(used)
-			used[row.number] = true
+	for i := range rows {
+		if rows[i].number == 0 {
+			rows[i].number = smallestUnused(used)
+			used[rows[i].number] = true
 		}
-		teams[i] = contest.TeamAdded{Number: row.number, Names: row.names, RoundID: row.roundID}
 	}
-	return teams, nil
+	return rows, nil
+}
+
+func roundByName(setup contest.Setup, name string) (contest.RoundSetup, bool) {
+	for _, round := range setup.Rounds {
+		if strings.EqualFold(round.Name, name) {
+			return round, true
+		}
+	}
+	return contest.RoundSetup{}, false
 }
 
 type headerColumns struct{ number, names, round int }

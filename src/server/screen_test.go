@@ -18,12 +18,12 @@ const screenKey = "abcdefghijklmnopqrstuvwxyz"
 func runningContest(t *testing.T, deps server.Deps) {
 	t.Helper()
 	setupContest(t, deps)
+	addTeam(t, deps, 1, "r1", "Anna")
+	addTeam(t, deps, 2, "r1", "Paul")
+	addTeam(t, deps, 3, "r1", "Zoé")
+	addTeam(t, deps, 4, "r2", "Duo team")
 	record(t, deps,
 		contest.ScreenKeyCreated{Key: screenKey},
-		contest.TeamAdded{Number: 1, Names: "Anna", RoundID: "r1"},
-		contest.TeamAdded{Number: 2, Names: "Paul", RoundID: "r1"},
-		contest.TeamAdded{Number: 3, Names: "Zoé", RoundID: "r1"},
-		contest.TeamAdded{Number: 4, Names: "Duo team", RoundID: "r2"},
 		contest.RoundStarted{RoundID: "r1"},
 	)
 	start := deps.Store.State().Rounds[0].Start()

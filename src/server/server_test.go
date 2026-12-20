@@ -71,7 +71,7 @@ func TestAdminPageIsInTheBrowserLanguage(t *testing.T) {
 	assertPage(t, get(t, router, "/"), http.StatusOK, `lang="en"`, "No contest yet.")
 	assertPage(t, get(t, router, "/", "Accept-Language", "de-CH, fr-CH;q=0.9, en;q=0.8"), http.StatusOK, `lang="fr"`, "Pas encore de concours.")
 
-	record(t, deps, contest.ContestCreated{Name: "Puzzle day", Date: "2026-12-20"})
+	apptest.SetSetup(t, deps, contest.Setup{Contest: contest.Contest{Name: "Puzzle day", Date: "2026-12-20"}})
 	assertPage(t, get(t, router, "/", "Accept-Language", "fr"), http.StatusOK, "Puzzle day, le 2026-12-20")
 }
 

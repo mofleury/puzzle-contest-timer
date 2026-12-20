@@ -3,7 +3,6 @@ package server
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
@@ -136,7 +135,7 @@ func (h handlers) teamHistoryPage(w http.ResponseWriter, r *http.Request) {
 	page := historyPage{Mode: "team", OtherLangURL: otherLangURL(lang, r)}
 	page.Team.Number = number
 	if team != nil {
-		page.Team.Names = team.Names
+		page.Team.Names = team.Name
 		if own := h.teamOwnEntries(lang, state, events, *team); len(own.Entries) > 0 {
 			page.Team.Groups = append(page.Team.Groups, own)
 		}
@@ -149,10 +148,6 @@ func (h handlers) teamOwnEntries(lang string, state contest.State, events []cont
 	group := teamGroup{Label: h.tr(lang, "history.team_events")}
 	for _, e := range sortedByTime(events) {
 		switch p := e.Payload.(type) {
-		case contest.TeamAdded:
-			if p.Number != team.Number {
-				continue
-			}
 		case contest.RoundStarted:
 			if p.RoundID != team.RoundID {
 				continue
@@ -345,12 +340,6 @@ func (h handlers) change(lang string, state contest.State, p contest.Payload, ru
 		}
 		run.time = laptopClock(p.Time)
 		return h.tr(lang, "history.time", "before", before, "after", run.time)
-	case contest.ContestCreated:
-		return fmt.Sprintf("%s (%s)", p.Name, p.Date)
-	case contest.RoundAdded:
-		return p.Name
-	case contest.TeamAdded:
-		return h.tr(lang, "history.team", "number", p.Number, "names", p.Names)
 	case contest.RoundStartCorrected:
 		return laptopClock(p.StartedAt)
 	case contest.RoundStarted:
@@ -386,10 +375,6 @@ type eventFacts struct {
 func factsOf(state contest.State, e contest.Event) eventFacts {
 	var f eventFacts
 	switch p := e.Payload.(type) {
-	case contest.TeamAdded:
-		f.Numbers, f.RoundID = []int{p.Number}, p.RoundID
-	case contest.RoundAdded:
-		f.RoundID = p.RoundID
 	case contest.RoundStarted:
 		f.RoundID = p.RoundID
 	case contest.RoundStartCorrected:

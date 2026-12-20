@@ -63,7 +63,7 @@ func TestTeamHistoryPicksUpItemsMovedByANumberCorrection(t *testing.T) {
 	router := server.NewLocalhostRouter(deps)
 
 	res := get(t, router, "/history/team/2")
-	assertPage(t, res, http.StatusOK, "Team 2", "Paul", "Finish, number 2", "number 81 → 18", "/history/item/f1", "team 2: Paul", "Solo")
+	assertPage(t, res, http.StatusOK, "Team 2", "Paul", "Finish, number 2", "number 81 → 18", "/history/item/f1", "Solo")
 	if strings.Contains(res.Body.String(), "100 pieces") {
 		t.Errorf("another team's count shown:\n%s", res.Body)
 	}
@@ -92,10 +92,10 @@ func TestFullLogFiltersAloneAndCombinedAndShowsRawJSON(t *testing.T) {
 		t.Errorf("%d rows, want %d", got, total)
 	}
 	cases := map[string]int{
-		"?number=2":                      5,
+		"?number=2":                      4,
 		"?judge=j2":                      3,
 		"?judge=organizer":               5,
-		"?round=r2":                      2,
+		"?round=r2":                      0,
 		"?kind=finish_recorded":          2,
 		"?number=2&kind=finish_recorded": 1,
 		"?judge=j1&kind=finish_recorded": 1,

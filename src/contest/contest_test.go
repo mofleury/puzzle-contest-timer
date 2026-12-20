@@ -9,27 +9,35 @@ import (
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
 	"github.com/mofleury/puzzle-contest-timer/eventlog"
+	"github.com/mofleury/puzzle-contest-timer/setupfile"
 )
 
 var t0 = time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
 
 func at(seconds int) time.Time { return t0.Add(time.Duration(seconds) * time.Second) }
 
-func setupEvents() []contest.Event {
-	return []contest.Event{
-		{At: at(0), Payload: contest.ContestCreated{Name: "Puzzle day", Date: "2026-12-20"}},
-		{At: at(1), Payload: contest.RoundAdded{RoundID: "r1", Name: "Solo", PieceTotal: 500, TimeLimitSeconds: 5400}},
-		{At: at(2), Payload: contest.TeamAdded{Number: 1, Names: "Anna", RoundID: "r1"}},
-		{At: at(3), Payload: contest.TeamAdded{Number: 2, Names: "Paul, Zoé", RoundID: "r1"}},
-		{At: at(4), Payload: contest.RoundStarted{RoundID: "r1"}},
+// testSetup is the contest the tests run: round r1, Solo, with teams 1 and 2.
+func testSetup() contest.Setup {
+	setup := contest.Setup{
+		Contest: contest.Contest{Name: "Puzzle day", Date: "2026-12-20"},
+		Rounds:  []contest.RoundSetup{{ID: "r1", Name: "Solo", PieceTotal: 500, TimeLimitSeconds: 5400}},
 	}
+	return setup.WithTeam(1, "r1", "Anna").WithTeam(2, "r1", "Paul", "Zoé")
+}
+
+// startEvents start r1 at at(4).
+func startEvents() []contest.Event {
+	return []contest.Event{{At: at(4), Payload: contest.RoundStarted{RoundID: "r1"}}}
 }
 
 func setupState() contest.State {
 	return contest.State{
 		Contest: contest.Contest{Name: "Puzzle day", Date: "2026-12-20"},
 		Rounds:  []contest.Round{{ID: "r1", Name: "Solo", PieceTotal: 500, TimeLimit: 90 * time.Minute, StartedAt: at(4)}},
-		Teams:   []contest.Team{{Number: 1, Names: "Anna", RoundID: "r1"}, {Number: 2, Names: "Paul, Zoé", RoundID: "r1"}},
+		Teams: []contest.Team{
+			{Number: 1, Name: "Anna", Members: []string{"Anna"}, RoundID: "r1"},
+			{Number: 2, Name: "Paul, Zoé", Members: []string{"Paul", "Zoé"}, RoundID: "r1"},
+		},
 	}
 }
 
@@ -40,26 +48,28 @@ func assertState(t *testing.T, got, want contest.State) {
 	}
 }
 
-func TestRebuildAppliesTheSetupEvents(t *testing.T) {
-	assertState(t, contest.Rebuild(setupEvents()), setupState())
+func TestBuildShowsTheSetupWithTheEventsApplied(t *testing.T) {
+	assertState(t, contest.Build(testSetup(), startEvents()), setupState())
 }
 
-func TestRebuildOrdersEventsByLaptopTimeNotLogPosition(t *testing.T) {
-	events := setupEvents()
-	reversed := make([]contest.Event, 0, len(events))
-	for i := len(events) - 1; i >= 0; i-- {
-		reversed = append(reversed, events[i])
+func TestBuildOrdersEventsByLaptopTimeNotLogPosition(t *testing.T) {
+	events := []contest.Event{
+		{At: at(20), Payload: contest.RoundStartCorrected{RoundID: "r1", StartedAt: at(4)}},
+		{At: at(10), Payload: contest.RoundStartCorrected{RoundID: "r1", StartedAt: at(-10)}},
+		{At: at(4), Payload: contest.RoundStarted{RoundID: "r1"}},
 	}
-	assertState(t, contest.Rebuild(reversed), setupState())
+	if round := contest.Build(testSetup(), events).Rounds[0]; !round.StartedAt.Equal(at(4)) {
+		t.Errorf("start %v, want the correction logged last by laptop time", round.StartedAt)
+	}
 }
 
 func TestSecondStartDoesNotMoveTheStart(t *testing.T) {
-	events := append(setupEvents(), contest.Event{At: at(60), Payload: contest.RoundStarted{RoundID: "r1"}})
-	assertState(t, contest.Rebuild(events), setupState())
+	events := append(startEvents(), contest.Event{At: at(60), Payload: contest.RoundStarted{RoundID: "r1"}})
+	assertState(t, contest.Build(testSetup(), events), setupState())
 }
 
 func TestEveryEventKindSurvivesTheLog(t *testing.T) {
-	for _, e := range setupEvents() {
+	for _, e := range startEvents() {
 		line, err := contest.Encode(e)
 		if err != nil {
 			t.Fatal(err)
@@ -85,17 +95,22 @@ type failingLog struct{}
 func (failingLog) Append(json.RawMessage) error      { return errors.New("disk full") }
 func (failingLog) AppendAll([]json.RawMessage) error { return errors.New("disk full") }
 
+type failingSaver struct{}
+
+func (failingSaver) Save(json.RawMessage) error { return errors.New("disk full") }
+
 func TestNothingChangesWhenTheEventCannotBeLogged(t *testing.T) {
-	store, err := contest.Open(failingLog{}, nil, func() time.Time { return t0 })
+	store, err := contest.Open(failingLog{}, nil, failingSaver{}, nil, func() time.Time { return t0 })
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Record(contest.ContestCreated{Name: "Puzzle day"}); err == nil {
+	if _, err := store.Record(contest.JudgePinSet{Pin: "123456"}); err == nil {
 		t.Fatal("Record succeeded without logging")
 	}
 	assertState(t, store.State(), contest.State{})
 }
 
+// openStore opens the store as the app does at start, over the log and setup in dir.
 func openStore(t *testing.T, dir string, now func() time.Time) *contest.Store {
 	t.Helper()
 	log, lines, err := eventlog.Open(dir)
@@ -103,22 +118,33 @@ func openStore(t *testing.T, dir string, now func() time.Time) *contest.Store {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { log.Close() })
-	store, err := contest.Open(log, lines, now)
+	file, doc, err := setupfile.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := contest.Open(log, lines, file, doc, now)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return store
 }
 
-func TestRecordedEventIsOnDiskAndBackAfterARestart(t *testing.T) {
+// setSetup replaces the store's setup with setup.
+func setSetup(t *testing.T, store *contest.Store, setup contest.Setup) {
+	t.Helper()
+	if _, err := store.ChangeSetup(func(contest.Setup) (contest.Setup, error) { return setup, nil }); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSetupAndEventsAreOnDiskAndBackAfterARestart(t *testing.T) {
 	dir := t.TempDir()
 	clock := t0
 	now := func() time.Time { clock = clock.Add(time.Second); return clock }
 	store := openStore(t, dir, now)
-	for _, e := range setupEvents() {
-		if _, err := store.Record(e.Payload); err != nil {
-			t.Fatal(err)
-		}
+	setSetup(t, store, testSetup())
+	if _, err := store.Record(contest.RoundStarted{RoundID: "r1"}); err != nil {
+		t.Fatal(err)
 	}
 
 	reader, lines, err := eventlog.Open(dir)
@@ -126,33 +152,31 @@ func TestRecordedEventIsOnDiskAndBackAfterARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	reader.Close()
-	if len(lines) != len(setupEvents()) {
-		t.Fatalf("%d lines on disk, want %d", len(lines), len(setupEvents()))
+	if len(lines) != 1 {
+		t.Fatalf("%d lines on disk, want the round start only", len(lines))
 	}
 
 	restarted := openStore(t, dir, now)
 	assertState(t, restarted.State(), store.State())
-	if restarted.State().Contest.Name != "Puzzle day" || len(restarted.State().Teams) != 2 {
+	if restarted.State().Contest.Name != "Puzzle day" || len(restarted.State().Teams) != 2 || !restarted.State().Rounds[0].Started() {
 		t.Errorf("restarted state %+v", restarted.State())
 	}
 }
 
 func TestLatestCorrectionByLaptopTimeGivesTheStart(t *testing.T) {
-	events := setupEvents()
-	events = append(events,
+	events := append(startEvents(),
 		contest.Event{At: at(20), Payload: contest.RoundStartCorrected{RoundID: "r1", StartedAt: at(-10), Note: "second"}},
 		contest.Event{At: at(10), Payload: contest.RoundStartCorrected{RoundID: "r1", StartedAt: at(-20), Note: "first"}},
 	)
-	round := contest.Rebuild(events).Rounds[0]
+	round := contest.Build(testSetup(), events).Rounds[0]
 	if !round.StartedAt.Equal(at(-10)) || round.StartNote != "second" {
 		t.Errorf("start %v note %q", round.StartedAt, round.StartNote)
 	}
 }
 
 func TestCorrectionOfARoundNotStartedChangesNothing(t *testing.T) {
-	events := setupEvents()[:4]
-	events = append(events, contest.Event{At: at(10), Payload: contest.RoundStartCorrected{RoundID: "r1", StartedAt: at(-10)}})
-	if round := contest.Rebuild(events).Rounds[0]; round.Started() || round.StartCorrected {
+	events := []contest.Event{{At: at(10), Payload: contest.RoundStartCorrected{RoundID: "r1", StartedAt: at(-10)}}}
+	if round := contest.Build(testSetup(), events).Rounds[0]; round.Started() || round.StartCorrected {
 		t.Errorf("round %+v", round)
 	}
 }
@@ -161,27 +185,26 @@ func TestRecordAllIsOneAtomicBatchOnDiskAndInTheState(t *testing.T) {
 	dir := t.TempDir()
 	store := openStore(t, dir, func() time.Time { return t0 })
 	events, err := store.RecordAll(
-		contest.ContestCreated{Name: "Puzzle day", Date: "2026-12-20"},
-		contest.RoundAdded{RoundID: "r1", Name: "Solo", PieceTotal: 500, TimeLimitSeconds: 60},
-		contest.TeamAdded{Number: 1, Names: "Anna", RoundID: "r1"},
+		contest.ScreenKeyCreated{Key: "key"},
+		contest.JudgePinSet{Pin: "123456"},
 	)
-	if err != nil || len(events) != 3 {
+	if err != nil || len(events) != 2 {
 		t.Fatalf("%v, %d events", err, len(events))
 	}
-	if len(store.State().Teams) != 1 {
-		t.Errorf("state %+v", store.State())
+	if state := store.State(); state.ScreenKey != "key" || state.JudgePin != "123456" {
+		t.Errorf("state %+v", state)
 	}
-	if restarted := openStore(t, dir, func() time.Time { return t0 }); len(restarted.State().Teams) != 1 || restarted.State().Contest.Name != "Puzzle day" {
-		t.Errorf("restarted state %+v", restarted.State())
+	if restarted := openStore(t, dir, func() time.Time { return t0 }).State(); restarted.ScreenKey != "key" || restarted.JudgePin != "123456" {
+		t.Errorf("restarted state %+v", restarted)
 	}
 }
 
 func TestRecordAllChangesNothingWhenTheBatchCannotBeLogged(t *testing.T) {
-	store, err := contest.Open(failingLog{}, nil, func() time.Time { return t0 })
+	store, err := contest.Open(failingLog{}, nil, failingSaver{}, nil, func() time.Time { return t0 })
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.RecordAll(contest.ContestCreated{Name: "a"}, contest.ContestCreated{Name: "b"}); err == nil {
+	if _, err := store.RecordAll(contest.JudgePinSet{Pin: "1"}, contest.JudgePinSet{Pin: "2"}); err == nil {
 		t.Fatal("RecordAll succeeded without logging")
 	}
 	assertState(t, store.State(), contest.State{})

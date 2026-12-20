@@ -1,4 +1,4 @@
-Status: todo; depends on: 03_v1_build
+Status: active; depends on: 03_v1_build
 Labels:
 
 # 08: Organizer rework
@@ -25,7 +25,8 @@ happens while rounds run. The contest-day views are organized by the organizer's
 ## State
 01 and 02 done: the setup model is in `docs/design.md` (Setup and its edits); the storage decision and the direction
 of the in-round views are in `DESIGN.md`. 07 and 08 done: the layouts of the rounds view, the setup pages, judges and
-devices, and the log are settled in `DESIGN.md`. Next: 03 (storage); then 05 builds the shared frame, and 04 fits the setup pages into it.
+devices, and the log are settled in `DESIGN.md`. 03 done: the setup is `setup.json` behind
+`contest.Store.ChangeSetup`. Next: 05 builds the shared frame, and 04 fits the setup pages into it.
 
 ## Outcome
 (filled when done)

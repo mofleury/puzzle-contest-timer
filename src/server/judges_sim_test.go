@@ -211,7 +211,7 @@ func TestSimulatedJudgesGetEveryItemLoggedExactlyOnce(t *testing.T) {
 		if n > 20 {
 			roundID = "r2"
 		}
-		record(t, live.deps, contest.TeamAdded{Number: n, Names: fmt.Sprintf("Team %d", n), RoundID: roundID})
+		addTeam(t, live.deps, n, roundID, fmt.Sprintf("Team %d", n))
 	}
 	record(t, live.deps, contest.RoundStarted{RoundID: "r1"})
 	start := startOf(live.deps, "r1")
@@ -329,7 +329,7 @@ func TestSimulatedJudgesGetEveryItemLoggedExactlyOnce(t *testing.T) {
 		t.Errorf("only %d items made", made)
 	}
 
-	want := contest.Rebuild(reference)
+	want := contest.Build(live.deps.Store.Setup(), reference)
 	for _, roundID := range []string{"r1", "r2"} {
 		if got, want := contest.Ranking(final, roundID), contest.Ranking(want, roundID); !reflect.DeepEqual(got, want) {
 			t.Errorf("ranking of %s\n got %+v\nwant %+v", roundID, got, want)

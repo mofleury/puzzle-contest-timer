@@ -1,4 +1,4 @@
-// Package contest is the pure model of a contest: events in, state out. It touches no file.
+// Package contest is the pure model of a contest: setup and events in, state out. It touches no file.
 package contest
 
 import (
@@ -22,10 +22,7 @@ type Payload interface {
 
 // payloadKinds lists every kind of event that can be read back from the log.
 var payloadKinds = indexByKind(
-	ContestCreated{},
 	ScreenKeyCreated{},
-	RoundAdded{},
-	TeamAdded{},
 	RoundStarted{},
 	FinishRecorded{},
 	FinishCancelled{},
@@ -44,47 +41,6 @@ var payloadKinds = indexByKind(
 	JudgeSignedIn{},
 	JudgeSignedOut{},
 )
-
-type ContestCreated struct {
-	Name string `json:"name"`
-	Date string `json:"date"`
-}
-
-func (ContestCreated) Kind() string { return "contest_created" }
-
-func (p ContestCreated) apply(state *State, _ time.Time) {
-	state.Contest = Contest{Name: p.Name, Date: p.Date}
-}
-
-type RoundAdded struct {
-	RoundID          string `json:"round_id"`
-	Name             string `json:"name"`
-	PieceTotal       int    `json:"piece_total"`
-	TimeLimitSeconds int    `json:"time_limit_seconds"`
-}
-
-func (RoundAdded) Kind() string { return "round_added" }
-
-func (p RoundAdded) apply(state *State, _ time.Time) {
-	state.Rounds = append(state.Rounds, Round{
-		ID:         p.RoundID,
-		Name:       p.Name,
-		PieceTotal: p.PieceTotal,
-		TimeLimit:  time.Duration(p.TimeLimitSeconds) * time.Second,
-	})
-}
-
-type TeamAdded struct {
-	Number  int    `json:"number"`
-	Names   string `json:"names"`
-	RoundID string `json:"round_id"`
-}
-
-func (TeamAdded) Kind() string { return "team_added" }
-
-func (p TeamAdded) apply(state *State, _ time.Time) {
-	state.Teams = append(state.Teams, Team{Number: p.Number, Names: p.Names, RoundID: p.RoundID})
-}
 
 // RoundStarted takes its start from the event's laptop time. A second press of Start does not move the start.
 type RoundStarted struct {

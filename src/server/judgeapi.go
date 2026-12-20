@@ -188,7 +188,7 @@ func newContestData(state contest.State) contestData {
 	teams := append([]contest.Team(nil), state.Teams...)
 	sortTeams(teams)
 	for _, team := range teams {
-		data.Teams = append(data.Teams, teamData{Number: team.Number, Names: team.Names, RoundID: team.RoundID})
+		data.Teams = append(data.Teams, teamData{Number: team.Number, Names: team.Name, RoundID: team.RoundID})
 	}
 	return data
 }

@@ -2,15 +2,18 @@ package server_test
 
 import (
 	"bytes"
+	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/internal/apptest"
 	"github.com/mofleury/puzzle-contest-timer/server"
 )
 
@@ -55,16 +58,44 @@ func assertRefused(t *testing.T, router http.Handler, res *httptest.ResponseReco
 	assertPage(t, get(t, router, res.Header().Get("Location")), http.StatusOK, wantMessage)
 }
 
+// setupContest is Puzzle day with rounds r1, Solo (500 pieces, 90 min), and r2, Duo (1000 pieces, 120 min), and no team.
 func setupContest(t *testing.T, deps server.Deps) {
 	t.Helper()
-	record(t, deps,
-		contest.ContestCreated{Name: "Puzzle day", Date: "2026-12-20"},
-		contest.RoundAdded{RoundID: "r1", Name: "Solo", PieceTotal: 500, TimeLimitSeconds: 5400},
-		contest.RoundAdded{RoundID: "r2", Name: "Duo", PieceTotal: 1000, TimeLimitSeconds: 7200},
-	)
+	apptest.SetSetup(t, deps, contest.Setup{
+		Contest: contest.Contest{Name: "Puzzle day", Date: "2026-12-20"},
+		Rounds: []contest.RoundSetup{
+			{ID: "r1", Name: "Solo", PieceTotal: 500, TimeLimitSeconds: 5400},
+			{ID: "r2", Name: "Duo", PieceTotal: 1000, TimeLimitSeconds: 7200},
+		},
+	})
 }
 
-func teamsOf(deps server.Deps) []contest.Team { return deps.Store.State().Teams }
+// addTeam adds a team to the setup, its members found or added by name.
+func addTeam(t *testing.T, deps server.Deps, number int, roundID string, members ...string) {
+	t.Helper()
+	change := func(setup contest.Setup) (contest.Setup, error) {
+		return setup.WithTeam(number, roundID, members...), nil
+	}
+	if _, err := deps.Store.ChangeSetup(change); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// teamsOf describes each team as "number round: name [members]".
+func teamsOf(deps server.Deps) []string {
+	var teams []string
+	for _, team := range deps.Store.State().Teams {
+		teams = append(teams, fmt.Sprintf("%d %s: %s %q", team.Number, team.RoundID, team.Name, team.Members))
+	}
+	return teams
+}
+
+func assertTeams(t *testing.T, deps server.Deps, want ...string) {
+	t.Helper()
+	if got := teamsOf(deps); !slices.Equal(got, want) {
+		t.Errorf("teams\n got %q\nwant %q", got, want)
+	}
+}
 
 func TestSetupFormsAreOnTheLocalhostRouterOnly(t *testing.T) {
 	deps := newDeps(t)
@@ -122,19 +153,17 @@ func TestAddTeamAssignsTheSmallestUnusedNumberAndWorksAfterTheStart(t *testing.T
 	deps := newDeps(t)
 	setupContest(t, deps)
 	router := server.NewLocalhostRouter(deps)
-	record(t, deps, contest.TeamAdded{Number: 1, Names: "Anna", RoundID: "r1"}, contest.TeamAdded{Number: 3, Names: "Paul", RoundID: "r1"}, contest.RoundStarted{RoundID: "r1"})
+	addTeam(t, deps, 1, "r1", "Anna")
+	addTeam(t, deps, 3, "r1", "Paul")
+	record(t, deps, contest.RoundStarted{RoundID: "r1"})
 
 	assertRedirect(t, post(t, router, "/teams", url.Values{"names": {"Zoé, Léa"}, "round_id": {"r1"}}), "/setup")
 	assertRedirect(t, post(t, router, "/teams", url.Values{"names": {"Max"}, "round_id": {"r2"}, "number": {"10"}}), "/setup")
 
-	want := []contest.Team{
-		{Number: 1, Names: "Anna", RoundID: "r1"}, {Number: 3, Names: "Paul", RoundID: "r1"},
-		{Number: 2, Names: "Zoé, Léa", RoundID: "r1"}, {Number: 10, Names: "Max", RoundID: "r2"},
-	}
-	if got := teamsOf(deps); len(got) != len(want) || got[2] != want[2] || got[3] != want[3] {
-		t.Fatalf("teams %+v", got)
-	}
+	assertTeams(t, deps,
+		`1 r1: Anna ["Anna"]`, `3 r1: Paul ["Paul"]`, `2 r1: Zoé, Léa ["Zoé" "Léa"]`, `10 r2: Max ["Max"]`)
 	assertRefused(t, router, post(t, router, "/teams", url.Values{"names": {"Dup"}, "round_id": {"r1"}, "number": {"3"}}), "This number is already used")
+	assertRefused(t, router, post(t, router, "/teams", url.Values{"names": {"anna"}, "round_id": {"r1"}}), "Anna is already in another team of round Solo.")
 	assertRefused(t, router, post(t, router, "/teams", url.Values{"names": {"Neg"}, "round_id": {"r1"}, "number": {"-2"}}), "The number must be")
 	assertRefused(t, router, post(t, router, "/teams", url.Values{"names": {" "}, "round_id": {"r1"}}), "Enter the team")
 	if len(teamsOf(deps)) != 4 {
@@ -146,25 +175,12 @@ func TestImportAssignsNumbersInFileOrder(t *testing.T) {
 	deps := newDeps(t)
 	setupContest(t, deps)
 	router := server.NewLocalhostRouter(deps)
-	record(t, deps, contest.TeamAdded{Number: 2, Names: "Existing", RoundID: "r1"})
+	addTeam(t, deps, 2, "r1", "Existing")
 
 	res := postCSV(t, router, "\xef\xbb\xbfround,names,number\nsolo,\"Anna, Paul\",\nDUO,Zoé,5\nSolo,Max,\n\n")
 	assertRedirect(t, res, "/setup")
-	want := []contest.Team{
-		{Number: 2, Names: "Existing", RoundID: "r1"},
-		{Number: 1, Names: "Anna, Paul", RoundID: "r1"},
-		{Number: 5, Names: "Zoé", RoundID: "r2"},
-		{Number: 3, Names: "Max", RoundID: "r1"},
-	}
-	got := teamsOf(deps)
-	if len(got) != len(want) {
-		t.Fatalf("teams %+v", got)
-	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Errorf("team %d: got %+v, want %+v", i, got[i], want[i])
-		}
-	}
+	assertTeams(t, deps,
+		`2 r1: Existing ["Existing"]`, `1 r1: Anna, Paul ["Anna" "Paul"]`, `5 r2: Zoé ["Zoé"]`, `3 r1: Max ["Max"]`)
 }
 
 func TestImportReadsASemicolonFile(t *testing.T) {
@@ -172,17 +188,14 @@ func TestImportReadsASemicolonFile(t *testing.T) {
 	setupContest(t, deps)
 	router := server.NewLocalhostRouter(deps)
 	assertRedirect(t, postCSV(t, router, "number;names;round\r\n7;Anna, Paul;Solo\r\n;Zoé;Duo\r\n"), "/setup")
-	got := teamsOf(deps)
-	if len(got) != 2 || got[0] != (contest.Team{Number: 7, Names: "Anna, Paul", RoundID: "r1"}) || got[1] != (contest.Team{Number: 1, Names: "Zoé", RoundID: "r2"}) {
-		t.Fatalf("teams %+v", got)
-	}
+	assertTeams(t, deps, `7 r1: Anna, Paul ["Anna" "Paul"]`, `1 r2: Zoé ["Zoé"]`)
 }
 
 func TestImportRefusesTheWholeFileAndNamesTheLine(t *testing.T) {
 	deps := newDeps(t)
 	setupContest(t, deps)
 	router := server.NewLocalhostRouter(deps)
-	record(t, deps, contest.TeamAdded{Number: 4, Names: "Existing", RoundID: "r1"})
+	addTeam(t, deps, 4, "r1", "Existing")
 
 	for name, test := range map[string]struct{ file, message string }{
 		"number used by an existing team": {"number,names,round\n1,Ok,Solo\n4,Dup,Solo\n", "Line 3: number 4 is already used."},
@@ -216,10 +229,8 @@ func TestBadgePageListsOneNumberPerTeamInNumberOrder(t *testing.T) {
 	assertPage(t, get(t, router, "/badges"), http.StatusOK, "No team yet.")
 
 	setupContest(t, deps)
-	record(t, deps,
-		contest.TeamAdded{Number: 12, Names: "Zoé", RoundID: "r2"},
-		contest.TeamAdded{Number: 3, Names: "Anna <b>", RoundID: "r1"},
-	)
+	addTeam(t, deps, 12, "r2", "Zoé")
+	addTeam(t, deps, 3, "r1", "Anna <b>")
 	res := get(t, router, "/badges")
 	assertPage(t, res, http.StatusOK, `<p class="badge-number">3</p>`, `<p class="badge-number">12</p>`, "Anna &lt;b&gt;")
 	body := res.Body.String()

@@ -20,19 +20,24 @@ import (
 	"github.com/mofleury/puzzle-contest-timer/eventlog"
 	"github.com/mofleury/puzzle-contest-timer/internal/testlog"
 	"github.com/mofleury/puzzle-contest-timer/server"
+	"github.com/mofleury/puzzle-contest-timer/setupfile"
 	"github.com/mofleury/puzzle-contest-timer/web"
 )
 
 const testPin = "123456"
 
-// openDeps opens the contest logged in dir; close the returned log before reopening dir.
+// openDeps opens the contest stored in dir; close the returned log before reopening dir.
 func openDeps(t *testing.T, dir string) (server.Deps, *eventlog.Log) {
 	t.Helper()
 	log, lines, err := eventlog.Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := contest.Open(log, lines, time.Now)
+	setup, setupDoc, err := setupfile.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := contest.Open(log, lines, setup, setupDoc, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,12 +52,12 @@ func openDeps(t *testing.T, dir string) (server.Deps, *eventlog.Log) {
 func judgeContest(t *testing.T, deps server.Deps) {
 	t.Helper()
 	setupContest(t, deps)
+	addTeam(t, deps, 1, "r1", "Anna")
+	addTeam(t, deps, 2, "r1", "Paul")
+	addTeam(t, deps, 3, "r1", "Zoé")
+	addTeam(t, deps, 4, "r2", "Léa", "Marc")
 	record(t, deps,
 		contest.JudgePinSet{Pin: testPin},
-		contest.TeamAdded{Number: 1, Names: "Anna", RoundID: "r1"},
-		contest.TeamAdded{Number: 2, Names: "Paul", RoundID: "r1"},
-		contest.TeamAdded{Number: 3, Names: "Zoé", RoundID: "r1"},
-		contest.TeamAdded{Number: 4, Names: "Léa, Marc", RoundID: "r2"},
 		contest.RoundStarted{RoundID: "r1"},
 	)
 }
@@ -548,7 +553,11 @@ func testlogToBuffer(buffer *bytes.Buffer) *slog.Logger {
 
 func TestNothingIsAcknowledgedWhenTheItemsCannotBeLogged(t *testing.T) {
 	appender := &failingAppender{}
-	store, err := contest.Open(appender, nil, time.Now)
+	setup, _, err := setupfile.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := contest.Open(appender, nil, setup, nil, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -598,17 +607,33 @@ func TestBatchCarriesTheContestDataWhenItsVersionDiffers(t *testing.T) {
 	}
 	assertRecentLaptopTime(t, same.LaptopTime)
 
-	for _, change := range []contest.Payload{
-		contest.TeamAdded{Number: 5, Names: "Noé", RoundID: "r2"},
-		contest.RoundStarted{RoundID: "r2"},
-		contest.RoundStartCorrected{RoundID: "r1", StartedAt: startOf(deps, "r1").Add(-time.Minute)},
-		contest.RoundAdded{RoundID: "r3", Name: "Trio", PieceTotal: 300, TimeLimitSeconds: 3600},
+	changeSetup := func(change func(*contest.Setup)) {
+		_, err := deps.Store.ChangeSetup(func(setup contest.Setup) (contest.Setup, error) { change(&setup); return setup, nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, change := range []struct {
+		name string
+		make func()
+	}{
+		{"team added", func() { addTeam(t, deps, 5, "r2", "Noé") }},
+		{"round started", func() { record(t, deps, contest.RoundStarted{RoundID: "r2"}) }},
+		{"start corrected", func() {
+			record(t, deps, contest.RoundStartCorrected{RoundID: "r1", StartedAt: startOf(deps, "r1").Add(-time.Minute)})
+		}},
+		{"round added", func() {
+			changeSetup(func(s *contest.Setup) {
+				s.Rounds = append(s.Rounds, contest.RoundSetup{ID: "r3", Name: "Trio", PieceTotal: 300, TimeLimitSeconds: 3600})
+			})
+		}},
+		{"team name given while its round runs", func() { changeSetup(func(s *contest.Setup) { s.Teams[0].Name = "The Puzzlers" }) }},
 	} {
 		version := same.DataVersion
-		record(t, deps, change)
+		change.make()
 		same = decode[batchReply](t, sendBatch(t, router, lea.Token, version), http.StatusOK)
 		if same.Data == nil || same.DataVersion == version {
-			t.Errorf("after %s: version %q unchanged or no data", change.Kind(), version)
+			t.Errorf("after %s: version %q unchanged or no data", change.name, version)
 		}
 	}
 

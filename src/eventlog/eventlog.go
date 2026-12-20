@@ -1,4 +1,4 @@
-// Package eventlog is the only code that touches the data folder: one JSON event per line in events.jsonl,
+// Package eventlog is the only code that touches events.jsonl in the data folder: one JSON event per line,
 // each line written and synced before Append returns. It knows nothing about what the events mean.
 package eventlog
 

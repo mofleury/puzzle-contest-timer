@@ -1,8 +1,10 @@
 package contest_test
 
 import (
+	"fmt"
 	"math/rand"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -17,19 +19,32 @@ func count(id string, number, pieces int, mode string, countedSeconds int) conte
 	return contest.CountRecorded{ID: id, Number: number, Pieces: pieces, Mode: mode, Judge: "j1", CountedAt: at(countedSeconds)}
 }
 
-func withTeams(extra int, payloads ...contest.Payload) []contest.Event {
-	events := setupEvents()
-	for n := 3; n < 3+extra; n++ {
-		events = append(events, contest.Event{At: at(5), Payload: contest.TeamAdded{Number: n, Names: "T", RoundID: "r1"}})
-	}
-	for i, p := range payloads {
-		events = append(events, contest.Event{At: at(100 + i), Payload: p})
-	}
-	return events
+// run is a setup and the events logged over it.
+type run struct {
+	setup  contest.Setup
+	events []contest.Event
 }
 
-func rank(events []contest.Event) []contest.RankedTeam {
-	return contest.Ranking(contest.Rebuild(events), "r1")
+func (r run) then(events ...contest.Event) run {
+	return run{setup: r.setup, events: slices.Concat(r.events, events)}
+}
+
+func (r run) state() contest.State { return contest.Build(r.setup, r.events) }
+
+// withTeams is the test setup with extra teams numbered from 3, then the payloads logged one second apart.
+func withTeams(extra int, payloads ...contest.Payload) run {
+	r := run{setup: testSetup(), events: startEvents()}
+	for n := 3; n < 3+extra; n++ {
+		r.setup = r.setup.WithTeam(n, "r1", fmt.Sprintf("T%d", n))
+	}
+	for i, p := range payloads {
+		r.events = append(r.events, contest.Event{At: at(100 + i), Payload: p})
+	}
+	return r
+}
+
+func rank(r run) []contest.RankedTeam {
+	return contest.Ranking(r.state(), "r1")
 }
 
 func ranks(rows []contest.RankedTeam) (numbers, rankValues []int) {
@@ -161,7 +176,7 @@ func TestShuffledMessagesAndLaptopTimesGiveTheSameRanking(t *testing.T) {
 		count("k3", 6, 200, "remaining", 90), count("k4", 7, 120, "placed", 90),
 	}
 	setup := withTeams(5)
-	want := rank(append(setup, judgeEvents(payloads, nil)...))
+	want := rank(setup.then(judgeEvents(payloads, nil)...))
 	if len(want) != 7 || want[0].Number != 1 {
 		t.Fatalf("reference ranking %+v", want)
 	}
@@ -169,7 +184,7 @@ func TestShuffledMessagesAndLaptopTimesGiveTheSameRanking(t *testing.T) {
 		r := rand.New(rand.NewSource(seed))
 		events := judgeEvents(payloads, r)
 		r.Shuffle(len(events), func(i, j int) { events[i], events[j] = events[j], events[i] })
-		got := rank(append(append([]contest.Event{}, setup...), events...))
+		got := rank(setup.then(events...))
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("seed %d: got %+v, want %+v", seed, got, want)
 		}

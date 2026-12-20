@@ -21,11 +21,12 @@ import (
 	"github.com/mofleury/puzzle-contest-timer/eventlog"
 	"github.com/mofleury/puzzle-contest-timer/internal/testlog"
 	"github.com/mofleury/puzzle-contest-timer/server"
+	"github.com/mofleury/puzzle-contest-timer/setupfile"
 	"github.com/mofleury/puzzle-contest-timer/tunnel"
 	"github.com/mofleury/puzzle-contest-timer/web"
 )
 
-// NewDeps gives the routers an empty contest whose log is in a temporary folder, the embedded pages, a logger that
+// NewDeps gives the routers an empty contest whose log and setup are in a temporary folder, the embedded pages, a logger that
 // fails the test on an error, and no tunnel open: its config is in a temporary folder, Save and test opens a fake
 // tunnel that is up and waits 2 s at most.
 func NewDeps(t *testing.T) server.Deps {
@@ -33,7 +34,7 @@ func NewDeps(t *testing.T) server.Deps {
 	return NewDepsIn(t, t.TempDir())
 }
 
-// NewDepsIn is NewDeps over the contest logged in dataDir, as the app opens it at start: calling it again on the same
+// NewDepsIn is NewDeps over the contest stored in dataDir, as the app opens it at start: calling it again on the same
 // folder is a laptop restart.
 func NewDepsIn(t *testing.T, dataDir string) server.Deps {
 	t.Helper()
@@ -42,7 +43,11 @@ func NewDepsIn(t *testing.T, dataDir string) server.Deps {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { log.Close() })
-	store, err := contest.Open(log, lines, time.Now)
+	setup, setupDoc, err := setupfile.Open(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := contest.Open(log, lines, setup, setupDoc, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,6 +76,14 @@ func NewDepsIn(t *testing.T, dataDir string) server.Deps {
 	}
 	tunnelRouter = server.NewTunnelRouter(deps)
 	return deps
+}
+
+// SetSetup replaces the contest's setup, as the setup pages do.
+func SetSetup(t *testing.T, deps server.Deps, setup contest.Setup) {
+	t.Helper()
+	if _, err := deps.Store.ChangeSetup(func(contest.Setup) (contest.Setup, error) { return setup, nil }); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // Record logs each payload through the store, as the app's handlers do.

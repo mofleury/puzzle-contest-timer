@@ -21,10 +21,10 @@ func by(judge string, f contest.FinishRecorded) contest.FinishRecorded {
 	return f
 }
 
-func assertCodes(t *testing.T, events []contest.Event, want map[string]string) {
+func assertCodes(t *testing.T, events run, want map[string]string) {
 	t.Helper()
 	got := map[string]string{}
-	for id, f := range contest.FlagByItem(contest.Rebuild(events)) {
+	for id, f := range contest.FlagByItem(events.state()) {
 		got[id] = f.Code
 	}
 	if len(want) == 0 && len(got) == 0 {
@@ -35,16 +35,16 @@ func assertCodes(t *testing.T, events []contest.Event, want map[string]string) {
 	}
 }
 
-func flagOf(t *testing.T, events []contest.Event, itemID string) contest.Flag {
+func flagOf(t *testing.T, events run, itemID string) contest.Flag {
 	t.Helper()
-	f, ok := contest.FlagByItem(contest.Rebuild(events))[itemID]
+	f, ok := contest.FlagByItem(events.state())[itemID]
 	if !ok {
 		t.Fatalf("%s not flagged", itemID)
 	}
 	return f
 }
 
-func row(t *testing.T, events []contest.Event, number int) contest.RankedTeam {
+func row(t *testing.T, events run, number int) contest.RankedTeam {
 	t.Helper()
 	for _, r := range rank(events) {
 		if r.Number == number {
@@ -133,16 +133,16 @@ func TestDiscardAndRestore(t *testing.T) {
 	counts := withTeams(0, count("k1", 1, 150, "placed", 5500), count("k2", 1, 100, "placed", 5600))
 	for _, c := range []struct {
 		name      string
-		events    []contest.Event
+		events    run
 		want      map[string]string
 		wantRowID string
 	}{
-		{"discard the later finish", append(slices.Clone(dup), ev(200, contest.FinishDiscarded{FinishID: "f2", Note: "double tap"})), nil, "f1"},
-		{"discard the earlier finish", append(slices.Clone(dup), ev(200, contest.FinishDiscarded{FinishID: "f1"})), nil, "f2"},
-		{"restore a finish", append(slices.Clone(dup), ev(200, contest.FinishDiscarded{FinishID: "f2"}), ev(210, contest.FinishRestored{FinishID: "f2"})),
+		{"discard the later finish", dup.then(ev(200, contest.FinishDiscarded{FinishID: "f2", Note: "double tap"})), nil, "f1"},
+		{"discard the earlier finish", dup.then(ev(200, contest.FinishDiscarded{FinishID: "f1"})), nil, "f2"},
+		{"restore a finish", dup.then(ev(200, contest.FinishDiscarded{FinishID: "f2"}), ev(210, contest.FinishRestored{FinishID: "f2"})),
 			map[string]string{"f2": contest.FlagDup}, "f1"},
-		{"discard the counting count", append(slices.Clone(counts), ev(200, contest.CountDiscarded{CountID: "k2"})), nil, "k1"},
-		{"restore a count", append(slices.Clone(counts), ev(200, contest.CountDiscarded{CountID: "k2"}), ev(210, contest.CountRestored{CountID: "k2"})),
+		{"discard the counting count", counts.then(ev(200, contest.CountDiscarded{CountID: "k2"})), nil, "k1"},
+		{"restore a count", counts.then(ev(200, contest.CountDiscarded{CountID: "k2"}), ev(210, contest.CountRestored{CountID: "k2"})),
 			map[string]string{"k1": contest.FlagCounted}, "k2"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -170,7 +170,7 @@ func TestTimeCorrectionReplacesTheAdjustedTime(t *testing.T) {
 	if r := row(t, events, 1); r.Elapsed != 1000*time.Second || !r.Finished {
 		t.Errorf("row %+v", r)
 	}
-	finish := contest.LiveFinishes(contest.Rebuild(events))[0]
+	finish := contest.LiveFinishes(events.state())[0]
 	if !finish.TapTime.Equal(late.TapTime) || !finish.AdjustedTime.Equal(at(5490)) || !finish.Time().Equal(at(1004)) {
 		t.Errorf("finish %+v", finish)
 	}
@@ -206,19 +206,19 @@ func TestFinishAddedByTheOrganizerCounts(t *testing.T) {
 	if r := row(t, events, 2); r.FinishID != "o1" || r.Elapsed != 400*time.Second {
 		t.Errorf("row %+v", r)
 	}
-	if judge := contest.Rebuild(events).Finishes["o1"].Judge; judge != contest.Organizer {
+	if judge := events.state().Finishes["o1"].Judge; judge != contest.Organizer {
 		t.Errorf("judge %q", judge)
 	}
 }
 
 func TestCountAddedByTheOrganizerReplacesTheJudgesCounts(t *testing.T) {
-	events := append(withTeams(0, count("k1", 1, 150, "placed", 5500), count("k2", 1, 100, "placed", 7000)),
+	events := withTeams(0, count("k1", 1, 150, "placed", 5500), count("k2", 1, 100, "placed", 7000)).then(
 		ev(6000, contest.CountAdded{ID: "o1", Number: 1, Pieces: 300, Mode: "remaining"}))
 	assertCodes(t, events, nil)
 	if r := row(t, events, 1); r.CountID != "o1" || r.PiecesPlaced != 200 {
 		t.Errorf("row %+v", r)
 	}
-	if c := contest.Rebuild(events).Counts["o1"]; c.Judge != contest.Organizer || !c.CountedAt.Equal(at(6000)) {
+	if c := events.state().Counts["o1"]; c.Judge != contest.Organizer || !c.CountedAt.Equal(at(6000)) {
 		t.Errorf("count %+v", c)
 	}
 }
@@ -239,7 +239,7 @@ func TestLatestDecisionOfEachKindWinsByLaptopTimeWhateverTheLogOrder(t *testing.
 	slices.Reverse(reversed)
 	for name, order := range map[string][]contest.Event{"forward": decisions, "reversed": reversed} {
 		t.Run(name, func(t *testing.T) {
-			events := append(slices.Clone(judge), order...)
+			events := judge.then(order...)
 			assertCodes(t, events, nil)
 			rows := rank(events)
 			numbers, rankValues := ranks(rows)
@@ -254,7 +254,7 @@ func TestLatestDecisionOfEachKindWinsByLaptopTimeWhateverTheLogOrder(t *testing.
 
 func TestEqualLaptopTimesFallBackToLogOrder(t *testing.T) {
 	events := withTeams(0, fin("f1", 1, 204))
-	events = append(events, ev(300, contest.FinishDiscarded{FinishID: "f1"}), ev(300, contest.FinishRestored{FinishID: "f1"}))
+	events = events.then(ev(300, contest.FinishDiscarded{FinishID: "f1"}), ev(300, contest.FinishRestored{FinishID: "f1"}))
 	if r := row(t, events, 1); !r.Finished {
 		t.Errorf("row %+v", r)
 	}
@@ -270,8 +270,8 @@ func TestJudgesCancelRemovesTheFinishWhateverWasDecided(t *testing.T) {
 	}
 	for name, cancelAt := range map[string]int{"cancel after the decisions": 900, "cancel before the decisions": 150} {
 		t.Run(name, func(t *testing.T) {
-			events := append(withTeams(0, fin("f1", 1, 5500)), decisions...)
-			events = append(events, ev(cancelAt, contest.FinishCancelled{ID: "c1", FinishID: "f1", Judge: "j1"}),
+			events := withTeams(0, fin("f1", 1, 5500)).then(decisions...)
+			events = events.then(ev(cancelAt, contest.FinishCancelled{ID: "c1", FinishID: "f1", Judge: "j1"}),
 				ev(1000, contest.FinishRestored{FinishID: "f1"}))
 			assertCodes(t, events, nil)
 			_, rankValues := ranks(rank(events))
@@ -284,7 +284,7 @@ func TestFlagsClearOrAppearWhenTheFactsChange(t *testing.T) {
 	t.Run("a start correction brings a late finish within the limit", func(t *testing.T) {
 		events := withTeams(0, fin("f1", 1, 5500))
 		assertCodes(t, events, map[string]string{"f1": contest.FlagLate})
-		events = append(events, ev(6000, contest.RoundStartCorrected{RoundID: "r1", StartedAt: at(200), Note: "Start pressed late"}))
+		events = events.then(ev(6000, contest.RoundStartCorrected{RoundID: "r1", StartedAt: at(200), Note: "Start pressed late"}))
 		assertCodes(t, events, nil)
 		if r := row(t, events, 1); r.Elapsed != 5300*time.Second {
 			t.Errorf("row %+v", r)
@@ -293,7 +293,7 @@ func TestFlagsClearOrAppearWhenTheFactsChange(t *testing.T) {
 	t.Run("a team added makes an unknown number known", func(t *testing.T) {
 		events := withTeams(0, fin("f1", 9, 204))
 		assertCodes(t, events, map[string]string{"f1": contest.FlagUnknown})
-		events = append(events, ev(9000, contest.TeamAdded{Number: 9, Names: "Late entry", RoundID: "r1"}))
+		events.setup = events.setup.WithTeam(9, "r1", "Late entry")
 		assertCodes(t, events, nil)
 		if r := row(t, events, 9); r.FinishID != "f1" || r.Rank != 1 {
 			t.Errorf("row %+v", r)
@@ -302,7 +302,7 @@ func TestFlagsClearOrAppearWhenTheFactsChange(t *testing.T) {
 	t.Run("a number corrected onto a team that finished raises dup", func(t *testing.T) {
 		events := withTeams(0, fin("f1", 1, 204), fin("f2", 2, 304))
 		assertCodes(t, events, nil)
-		events = append(events, ev(400, contest.FinishNumberCorrected{FinishID: "f2", Number: 1}))
+		events = events.then(ev(400, contest.FinishNumberCorrected{FinishID: "f2", Number: 1}))
 		assertCodes(t, events, map[string]string{"f2": contest.FlagDup})
 		if flag := flagOf(t, events, "f2"); flag.Number != 1 || flag.Other.ItemID != "f1" {
 			t.Errorf("flag %+v", flag)
@@ -312,7 +312,7 @@ func TestFlagsClearOrAppearWhenTheFactsChange(t *testing.T) {
 
 func TestRoundFlagsListsOneRoundsFlags(t *testing.T) {
 	events := withTeams(0, fin("f1", 99, 204), fin("f2", 1, 204), fin("f3", 1, 304))
-	state := contest.Rebuild(events)
+	state := events.state()
 	if flags := contest.RoundFlags(state, "r1"); len(flags) != 1 || flags[0].ItemID != "f3" {
 		t.Errorf("r1 flags %+v", flags)
 	}
@@ -372,9 +372,9 @@ func TestShuffledMessagesAndDecisionsGiveTheSameRankingAndFlags(t *testing.T) {
 		ev(6000, contest.CountAdded{ID: "o1", Number: 8, Pieces: 30, Mode: "placed"}),
 	}
 	setup := withTeams(6)
-	reference := contest.Rebuild(slices.Concat(setup, judgeEvents(payloads, nil), decisions))
+	reference := setup.then(judgeEvents(payloads, nil)...).then(decisions...).state()
 	want, wantFlags := contest.Ranking(reference, "r1"), contest.Flags(reference)
-	assertCodes(t, slices.Concat(setup, judgeEvents(payloads, nil), decisions), map[string]string{
+	assertCodes(t, setup.then(judgeEvents(payloads, nil)...).then(decisions...), map[string]string{
 		"f6": contest.FlagDup, "k4": contest.FlagHasFinish, "k5": contest.FlagHasFinish,
 	})
 	numbers, _ := ranks(want)
@@ -383,7 +383,7 @@ func TestShuffledMessagesAndDecisionsGiveTheSameRankingAndFlags(t *testing.T) {
 		r := rand.New(rand.NewSource(seed))
 		events := append(judgeEvents(payloads, r), decisions...)
 		r.Shuffle(len(events), func(i, j int) { events[i], events[j] = events[j], events[i] })
-		state := contest.Rebuild(append(slices.Clone(setup), events...))
+		state := setup.then(events...).state()
 		if got := contest.Ranking(state, "r1"); !reflect.DeepEqual(got, want) {
 			t.Fatalf("seed %d: ranking\n got %+v\nwant %+v", seed, got, want)
 		}

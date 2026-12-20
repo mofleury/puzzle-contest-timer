@@ -80,7 +80,7 @@
     {{if .Teams}}
     <table>
       <thead><tr><th>{{t "admin.col_number"}}</th><th>{{t "admin.col_names"}}</th></tr></thead>
-      <tbody>{{range .Teams}}<tr><td>{{.Number}}</td><td>{{.Names}}</td></tr>{{end}}</tbody>
+      <tbody>{{range .Teams}}<tr><td>{{.Number}}</td><td>{{.Name}}</td></tr>{{end}}</tbody>
     </table>
     {{else}}
     <p>{{t "admin.no_teams"}}</p>

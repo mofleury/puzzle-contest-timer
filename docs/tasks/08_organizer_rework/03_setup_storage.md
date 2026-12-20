@@ -1,4 +1,4 @@
-Status: todo; depends on: 08_organizer_rework/01_setup_model
+Status: done; depends on: 08_organizer_rework/01_setup_model; the setup is setup.json behind contest.Store.ChangeSetup, edit rules enforced; the log holds round events only
 Labels:
 
 # 03: Setup storage
@@ -29,10 +29,32 @@ Settled with the organizer (2026-12-20):
   setup edit cannot race a round start.
 
 ## State
-Not started.
-
-## Open questions
--
+Done.
 
 ## Outcome
-(filled when done)
+- `src/setupfile`: the only code touching `setup.json` and `setup_backups/`. A save writes the backup, then a
+  temporary file, synced, renamed over `setup.json`; backups are numbered (`setup_000042_<time>.json`), the last 20
+  kept, the numbering continuing across restarts. Raw JSON in and out, like `eventlog`.
+- `src/contest/setup.go`: `Setup` (contest, rounds, participants, teams with `MemberIDs` and an optional `Name`), its
+  own rules (`check`) and the locks once a round has started (`checkEdit`), both returning a `contest.Refusal` whose
+  code is a translation key (`error.<code>`); a broken ID reference is a plain error. `Setup.WithTeam` finds members
+  by name (`SameName`: case and extra spaces ignored) and adds the missing participants.
+- `contest.Store`: `Open` takes the setup file and document; `ChangeSetup(change)` is the one entry point of setup
+  edits: `change` gets a copy, the result is checked whole against the old setup and the state, then saved. One lock
+  covers setup and log. The state is `contest.Build(setup, events)` (was `Rebuild(events)`).
+- `contest.Team` has `Name` (the team name: given, else the members joined by ", ") and `Members`; the views, ranking,
+  badges and judge data show `Name`. The judge data's wire format is unchanged (`names`).
+- `contest_created`, `round_added` and `team_added` are gone, with their log and history entries and translations.
+- The existing pages work on the setup: creating the contest logs the screen key and PIN first (only those missing),
+  then saves the setup; the add-team form and the CSV `names` column read participants separated by commas.
+
+Learned, for the later tasks:
+- The judges' data version is the hash of the data the phones receive, which now includes the setup, so it already
+  follows every setup edit (tested: a team name given while its round runs reaches the phone). No separate setup
+  version was needed.
+- Edits are validated as a whole new setup, not per operation: 04's pages and the full-list CSV import only build the
+  next `Setup` and get every rule, with the refusal message, from `ChangeSetup`. Team identity across an edit is its
+  number: a started round's team must keep its number and round.
+- Refusals from the setup rules carry no CSV line number; 04's import preview will need its own per-line checks
+  before calling `ChangeSetup`.
+- Server tests set up contests with `setupContest` and `addTeam` (`src/server/admin_test.go`) or `apptest.SetSetup`.

@@ -37,7 +37,7 @@ func Ranking(state State, roundID string) []RankedTeam {
 		if team.RoundID != roundID {
 			continue
 		}
-		row := RankedTeam{Number: team.Number, Names: team.Names}
+		row := RankedTeam{Number: team.Number, Names: team.Name}
 		out := outcomes[team.Number]
 		switch {
 		case out.finished:

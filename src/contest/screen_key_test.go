@@ -22,7 +22,7 @@ func TestScreenKeySurvivesTheLog(t *testing.T) {
 }
 
 func TestFirstScreenKeyStays(t *testing.T) {
-	state := contest.Rebuild([]contest.Event{
+	state := contest.Build(contest.Setup{}, []contest.Event{
 		{At: at(2), Payload: contest.ScreenKeyCreated{Key: "second"}},
 		{At: at(1), Payload: contest.ScreenKeyCreated{Key: "first"}},
 	})

@@ -14,17 +14,29 @@ type Appender interface {
 	AppendAll(lines []json.RawMessage) error
 }
 
-// Store is the one entry point of every data change: Record logs the event, then rebuilds the state.
+// SetupSaver replaces the saved setup with a new document, all or nothing; setupfile.File is the real one.
+type SetupSaver interface {
+	Save(doc json.RawMessage) error
+}
+
+// Store is the one entry point of every data change: Record logs an event, ChangeSetup saves the setup, and each
+// rebuilds the state. One lock covers both, so a setup edit is checked against the log as it is when saved.
 type Store struct {
 	mu     sync.RWMutex
 	log    Appender
+	saver  SetupSaver
 	now    func() time.Time
+	setup  Setup
 	events []Event
 	state  State
 }
 
-// Open rebuilds the state from the lines already logged.
-func Open(log Appender, lines []json.RawMessage, now func() time.Time) (*Store, error) {
+// Open builds the state from the saved setup, nil when there is none yet, and the lines already logged.
+func Open(log Appender, lines []json.RawMessage, saver SetupSaver, setupDoc json.RawMessage, now func() time.Time) (*Store, error) {
+	setup, err := DecodeSetup(setupDoc)
+	if err != nil {
+		return nil, err
+	}
 	events := make([]Event, 0, len(lines))
 	for i, line := range lines {
 		e, err := Decode(line)
@@ -33,7 +45,41 @@ func Open(log Appender, lines []json.RawMessage, now func() time.Time) (*Store, 
 		}
 		events = append(events, e)
 	}
-	return &Store{log: log, now: now, events: events, state: Rebuild(events)}, nil
+	return &Store{log: log, saver: saver, now: now, setup: setup, events: events, state: Build(setup, events)}, nil
+}
+
+// ChangeSetup saves the setup change makes from a copy of the current one, once the rules accept it, and returns the
+// new state. A Refusal, or change's own error, leaves everything as it was.
+func (s *Store) ChangeSetup(change func(Setup) (Setup, error)) (State, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next, err := change(s.setup.clone())
+	if err != nil {
+		return State{}, err
+	}
+	if err := next.check(); err != nil {
+		return State{}, err
+	}
+	if err := checkEdit(s.setup, next, s.state); err != nil {
+		return State{}, err
+	}
+	doc, err := EncodeSetup(next)
+	if err != nil {
+		return State{}, err
+	}
+	if err := s.saver.Save(doc); err != nil {
+		return State{}, err
+	}
+	s.setup = next.clone()
+	s.state = Build(s.setup, s.events)
+	return s.state, nil
+}
+
+// Setup is a copy of the current setup, free to change.
+func (s *Store) Setup() Setup {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.setup.clone()
 }
 
 // Record stamps the payload with the laptop time and returns once the event is on disk and in the state.
@@ -49,7 +95,7 @@ func (s *Store) Record(payload Payload) (Event, error) {
 		return Event{}, err
 	}
 	s.events = append(s.events, event)
-	s.state = Rebuild(s.events)
+	s.state = Build(s.setup, s.events)
 	return event, nil
 }
 
@@ -91,7 +137,7 @@ func (s *Store) recordAll(payloads []Payload) ([]Event, error) {
 		return nil, err
 	}
 	s.events = append(s.events, events...)
-	s.state = Rebuild(s.events)
+	s.state = Build(s.setup, s.events)
 	return events, nil
 }
 

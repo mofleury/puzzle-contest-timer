@@ -17,11 +17,11 @@ func liveContest(t *testing.T, deps server.Deps) time.Time {
 	setupContest(t, deps)
 	now := time.Now()
 	start := time.Date(now.Year(), now.Month(), now.Day()-1, 9, 0, 0, 0, now.Location())
+	addTeam(t, deps, 1, "r1", "Anna")
+	addTeam(t, deps, 2, "r1", "Paul")
+	addTeam(t, deps, 3, "r1", "Zoé")
+	addTeam(t, deps, 4, "r2", "Duo team")
 	record(t, deps,
-		contest.TeamAdded{Number: 1, Names: "Anna", RoundID: "r1"},
-		contest.TeamAdded{Number: 2, Names: "Paul", RoundID: "r1"},
-		contest.TeamAdded{Number: 3, Names: "Zoé", RoundID: "r1"},
-		contest.TeamAdded{Number: 4, Names: "Duo team", RoundID: "r2"},
 		contest.RoundStarted{RoundID: "r1"},
 		contest.RoundStartCorrected{RoundID: "r1", StartedAt: start},
 	)

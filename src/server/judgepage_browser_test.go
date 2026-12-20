@@ -26,12 +26,12 @@ const judgePin = "424242"
 func judgePageContest(t *testing.T, deps server.Deps) {
 	t.Helper()
 	setupContest(t, deps)
+	addTeam(t, deps, 1, "r1", "Anna Martin")
+	addTeam(t, deps, 2, "r1", "Paul Durand")
+	addTeam(t, deps, 3, "r1", "Zoé Leroy")
+	addTeam(t, deps, 4, "r2", "Duo team")
 	record(t, deps,
 		contest.JudgePinSet{Pin: judgePin},
-		contest.TeamAdded{Number: 1, Names: "Anna Martin", RoundID: "r1"},
-		contest.TeamAdded{Number: 2, Names: "Paul Durand", RoundID: "r1"},
-		contest.TeamAdded{Number: 3, Names: "Zoé Leroy", RoundID: "r1"},
-		contest.TeamAdded{Number: 4, Names: "Duo team", RoundID: "r2"},
 		contest.RoundStarted{RoundID: "r1"},
 	)
 }

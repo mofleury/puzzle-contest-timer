@@ -31,7 +31,7 @@ func TestSignInEventsSurviveTheLog(t *testing.T) {
 }
 
 func TestLatestPinByLaptopTimeWins(t *testing.T) {
-	state := contest.Rebuild([]contest.Event{
+	state := contest.Build(contest.Setup{}, []contest.Event{
 		ev(2, contest.JudgePinSet{Pin: "222222"}),
 		ev(1, contest.JudgePinSet{Pin: "111111"}),
 	})
@@ -41,7 +41,7 @@ func TestLatestPinByLaptopTimeWins(t *testing.T) {
 }
 
 func TestSignedOutJudgeLeavesTheSignedInList(t *testing.T) {
-	state := contest.Rebuild([]contest.Event{
+	state := contest.Build(contest.Setup{}, []contest.Event{
 		ev(1, contest.JudgeSignedIn{JudgeID: "j1", Name: "Léa", TokenHash: "h1"}),
 		ev(2, contest.JudgeSignedIn{JudgeID: "j2", Name: "Léa", TokenHash: "h2"}),
 		ev(3, contest.JudgeSignedOut{JudgeID: "j1"}),
@@ -65,7 +65,7 @@ func TestMessagesKeepEveryJudgeItemByItsOwnID(t *testing.T) {
 	second := contest.FinishCancelled{ID: "c2", FinishID: "f1", Judge: "j1"}
 	finish := contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: at(100), Judge: "j1"}
 	count := contest.CountRecorded{ID: "n1", Number: 2, Pieces: 10, Mode: contest.CountPlaced, Judge: "j1", CountedAt: at(200)}
-	state := contest.Rebuild([]contest.Event{ev(1, finish), ev(2, first), ev(3, second), ev(4, count)})
+	state := contest.Build(contest.Setup{}, []contest.Event{ev(1, finish), ev(2, first), ev(3, second), ev(4, count)})
 	want := map[string]contest.Payload{"f1": finish, "c1": first, "c2": second, "n1": count}
 	if !reflect.DeepEqual(state.Messages, want) {
 		t.Errorf("messages: got %+v, want %+v", state.Messages, want)

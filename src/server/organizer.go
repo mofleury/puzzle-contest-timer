@@ -217,7 +217,7 @@ func laptopClock(t time.Time) string { return t.Local().Format(time.TimeOnly) }
 func teamNames(state contest.State) map[int]string {
 	names := map[int]string{}
 	for _, team := range state.Teams {
-		names[team.Number] = team.Names
+		names[team.Number] = team.Name
 	}
 	return names
 }

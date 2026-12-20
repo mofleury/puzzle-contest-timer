@@ -20,6 +20,7 @@ import (
 	"github.com/mofleury/puzzle-contest-timer/contest"
 	"github.com/mofleury/puzzle-contest-timer/eventlog"
 	"github.com/mofleury/puzzle-contest-timer/server"
+	"github.com/mofleury/puzzle-contest-timer/setupfile"
 	"github.com/mofleury/puzzle-contest-timer/tunnel"
 	"github.com/mofleury/puzzle-contest-timer/web"
 )
@@ -47,12 +48,17 @@ func run(dev bool, log *slog.Logger) error {
 	if err != nil {
 		log.Error("cannot read the config: the app runs without the tunnel", "err", err)
 	}
-	events, lines, err := eventlog.Open(filepath.Join(dir, "data"))
+	dataDir := filepath.Join(dir, "data")
+	events, lines, err := eventlog.Open(dataDir)
 	if err != nil {
 		return err
 	}
 	defer events.Close()
-	store, err := contest.Open(events, lines, time.Now)
+	setup, setupDoc, err := setupfile.Open(dataDir)
+	if err != nil {
+		return err
+	}
+	store, err := contest.Open(events, lines, setup, setupDoc, time.Now)
 	if err != nil {
 		return err
 	}

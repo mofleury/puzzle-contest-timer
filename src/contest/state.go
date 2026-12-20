@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// State is everything the events say. A State is never modified once built: it is shared between readers.
+// State is the setup plus everything the events say. A State is never modified once built: it is shared between readers.
 type State struct {
 	ScreenKey string
 
@@ -26,8 +26,8 @@ type State struct {
 }
 
 type Contest struct {
-	Name string
-	Date string
+	Name string `json:"name"`
+	Date string `json:"date"`
 }
 
 type Round struct {
@@ -46,17 +46,19 @@ func (r Round) Started() bool { return !r.StartedAt.IsZero() }
 func (r Round) Start() time.Time { return r.StartedAt }
 
 type Team struct {
-	Number  int
-	Names   string
+	Number int
+	// Name is the team name: the one the organizer gave, else its members' names.
+	Name    string
+	Members []string
 	RoundID string
 }
 
-// Rebuild orders the events by their laptop time, never by their position in the log; events logged at the same
-// time keep their log order.
-func Rebuild(events []Event) State {
+// Build applies the events to the setup in the order of their laptop time, never of their position in the log;
+// events logged at the same time keep their log order.
+func Build(setup Setup, events []Event) State {
 	ordered := slices.Clone(events)
 	slices.SortStableFunc(ordered, func(a, b Event) int { return a.At.Compare(b.At) })
-	var state State
+	state := stateOf(setup)
 	for _, e := range ordered {
 		e.Payload.apply(&state, e.At)
 	}

@@ -129,7 +129,7 @@ The plain commands, from `src/`:
 
 ### What running needs
 
-- The app keeps its files **next to the executable**: the contest in `data/` (`data/events.jsonl`, the event log) and
+- The app keeps its files **next to the executable**: the contest in `data/` (`setup.json`, its backups in `setup_backups/`, and the event log `events.jsonl`) and
   the settings in `config.json` (ngrok authtoken, tunnel address, local port; written by the tunnel setup page). Both
   are created on first use and ignored by git. Delete `data/` to start from an empty contest.
 - Use `go build`, not `go run`: `go run` builds into a temporary folder, so the data and config would land there and
