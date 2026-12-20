@@ -1,4 +1,4 @@
-Status: todo; depends on: 01_first_functional_version/11_test_and_rehearsal_plan
+Status: todo; depends on: 01_first_functional_version/11_test_and_rehearsal_plan, 01_first_functional_version/13_tunnel_and_offline_prototype, 01_first_functional_version/14_judge_page_flow_prototype
 Labels: wayfinder:grilling
 
 # 12: Build task breakdown
