@@ -17,7 +17,8 @@ implementation.
     scope);
   - anything else the organizer confirms is worth keeping.
 - What the code already says is gone: screen-by-screen behaviour, field lists, event kinds, flag tables, package
-  tables, timings, test lists. Where a reader needs a pointer to the code, one line names the package or file.
+  tables, timings, test lists. No pointer to the code: no file, package or function names, which drift (organizer,
+  2026-12-21).
 - The decisions in `08_organizer_rework/DESIGN.md` that are still not obvious from the code are folded in, in a line
   each, or dropped.
 - Links into `docs/design.md` from open tasks (`tasks.sh refs` does not see them: grep for `design.md`) and from

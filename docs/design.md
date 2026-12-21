@@ -1,7 +1,8 @@
 # Design
 
 What the code cannot say: the problem, the conditions the app must survive, the strategy and why, and the options
-set aside. How it is done is in `src/`, each package's header giving its role. Terms are in
+set aside. How it is done is in the code, and this document names no file, package or function in it: such
+pointers drift. Terms are in
 [GLOSSARY.md](../GLOSSARY.md).
 
 ## Problem and conditions
@@ -35,7 +36,6 @@ phones, a live ranking on a big screen, results exported as CSV.
 - Automatic numbers use the round's hundreds (Solo 101-199, Duos 201-299), best effort; a number once given never
   changes. Why: the organizer (2026-12-20) expects fewer than 100 teams per round and at most nine rounds; the round
   shows in the number at no cost in the UI, while ranges set per round would need a size and rules for a full range.
-  `src/contest/numbers.go`.
 - Badges print all at once, or one team from its panel for a late fix: late fixes come one team at a time, so a
   filter or a selection would add controls for nothing (the organizer, 2026-12-20).
 - What counts as a placed piece is the organizer's rule, applied by the judges when counting.
@@ -49,8 +49,7 @@ may be lost and every decision is traced; the setup needs editing, CSV round tri
 
 - Once a round has started, its teams' number, round and deletion are locked and the round itself can only be
   renamed: that keeps the log meaningful. A team can still be added mid-round, for an emergency fix. Any other edit
-  that contradicts the log is not refused: it shows as the existing flags (an unknown number). `checkEdit` in
-  `src/contest/setup.go`.
+  that contradicts the log is not refused: it shows as the existing flags (an unknown number).
 - Phones get setup edits made during a round: the contest data they receive follows the setup's version.
 - One `setup.json`, not a file per contest, participants and teams: edits span them (a CSV import, deleting a round),
   and one file is saved by one atomic rename and checked whole; a backup is one consistent setup.
@@ -60,7 +59,7 @@ may be lost and every decision is traced; the setup needs editing, CSV round tri
   one file.
 - The data folder sits next to the executable and holds no secret (the tunnel config is beside it), so it can be
   copied to a USB stick during breaks. Restarting the app is always safe: the state is rebuilt from the setup and the
-  log. `src/setupfile`, `src/eventlog`, `src/contest/store.go`.
+  log.
 
 ## Timing
 
@@ -72,20 +71,18 @@ may be lost and every decision is traced; the setup needs editing, CSV round tri
 ## Event log and flags
 
 No event carries an aggregated or partial state. The rebuilt state does not depend on the order judge messages
-arrived in; organizer events are ordered by laptop time, never by file position. Event kinds: `src/contest`
-(`events.go`, `judge.go`, `decisions.go`).
+arrived in; organizer events are ordered by laptop time, never by file position.
 
 ### Flags
 
 A flag clears when the facts change (a start correction, a team added) or when the organizer decides; there is no
-"flag raised" or "flag resolved" event. Flag codes, their provisional rules and how the ranking applies them:
-`src/contest/flags.go`, `src/contest/ranking.go`.
+"flag raised" or "flag resolved" event.
 
 ## Organizer views
 
 Split by the organizer's jobs, not by kind of data: Rounds, Judges and devices, Log, Setup, under one shared header.
-Why: v1's Live page held every job of the day on one 4000 px page (`08_organizer_rework/02_ux_review`). The organizer
-chose each layout on a prototype with three variants (branch `prototype/organizer-views`, 2026-12-20).
+Why: v1's Live page held every job of the day on one 4000 px page. The organizer chose each layout on a prototype
+with three variants (2026-12-20).
 
 - **Rounds is one to-do list for all rounds**: what matters during a round is stepping in when something needs the
   organizer; the ranking is not crucial and sits in a side panel. One list keeps two running rounds workable without
@@ -125,13 +122,10 @@ chose each layout on a prototype with three variants (branch `prototype/organize
   warning page comes with HTTP 200 and its error page with 404, and neither may ever be cached. Responses are told
   apart by headers, never by body text.
 
-`src/web/static/judge`, `src/server/judgeapi.go`.
-
 ## Listeners and access
 
 - Three listeners: `127.0.0.1` serves everything and is trusted (the organizer never signs in); the local network
   and the tunnel serve only the judge page, its API and the big screen, with no admin routes at all.
-  `src/server/server.go`.
 - Judges sign in with their own name and the contest's shared judge PIN, carried in the QR code: no list of judges,
   no PIN per judge. A token lasts the contest; the organizer can sign one judge out, whose items stay queued. A
   failed sign-in is answered after 1 s; there is no lockout.
@@ -146,7 +140,7 @@ chose each layout on a prototype with three variants (branch `prototype/organize
 - Backup route: the local network, always on, with no mode to choose: the venue's Wi-Fi or the organizer's own router
   (no internet needed). Plain HTTP means no service worker: the outbox and resending work while the page stays open,
   but the page cannot reload while the laptop is unreachable.
-- Behind a small interface with a fake for tests; Tailscale Funnel could replace ngrok. `src/tunnel`.
+- Behind a small interface with a fake for tests; Tailscale Funnel could replace ngrok.
 - `ngrok-go` reconnects on its own and a restart gets the domain back in under a second: restarting the app is the
   escape hatch, with no restart button.
 - `config.json` beside the data folder, no environment variables; the local port is fixed so the local QR code stays
