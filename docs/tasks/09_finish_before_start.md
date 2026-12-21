@@ -8,7 +8,8 @@ Labels:
 ## Done when
 - A finish timed before its round's start is flagged, worded on the organizer views and the judge's list, with the
   organizer's actions settled with them (correct the time, correct the start, discard).
-- `docs/design.md` (Flags) lists the new flag and its provisional rule.
+- The new flag and its provisional rule are in `src/contest/flags.go` (and `ranking.go`); `docs/design.md` (Flags)
+  lists no flag codes and changes only if the flag changes a principle.
 - `./test.sh` passes.
 
 ## Approach

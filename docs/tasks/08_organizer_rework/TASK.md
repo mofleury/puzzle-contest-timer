@@ -28,13 +28,8 @@ happens while rounds run. The contest-day views are organized by the organizer's
   `10_multiple_contests`, after 08.
 
 ## State
-01 and 02 done: the setup model is in `docs/design.md` (Setup and its edits); the storage decision and the direction
-of the in-round views are in `DESIGN.md`. 07 and 08 done: the layouts of the rounds view, the setup pages, judges and
-devices, and the log are settled in `DESIGN.md`. 03 done: the setup is `setup.json` behind
-`contest.Store.ChangeSetup`. 09 and 10 done: the to-do behaviour is in `DESIGN.md`, the contest-day words in 10's
-Outcome. 11 done: the setup details are in `docs/design.md` and `DESIGN.md`. Open now: 05's shared frame
-(`05_in_round_redesign/01_shared_frame`), 13 (contest ID on phones) and 12 (an agent alone). Once the frame is built, the other views
-of 05 and the setup pages of 04 can go in parallel; 06 last.
+01 to 05 and 07 to 13 done. 06 active: `docs/design.md` pruned, the decisions of the former `DESIGN.md` folded into
+it (Setup and its edits, Organizer views) and `DESIGN.md` removed; waits for the organizer to read the result.
 
 ## Outcome
 (filled when done)
