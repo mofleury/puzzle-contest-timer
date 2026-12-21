@@ -177,7 +177,7 @@
   "live.late_accepted": "(late, accepted)",
   "live.tap_time": "judge tap time {time}",
   "live.no_teams": "No team in this round yet.",
-  "judge.organizer": "organizer",
+  "judge.organizer": "Organizer",
   "add.time": "Time of day (HH:MM:SS, today)",
   "add.note": "Note (optional)",
   "add.finish_button": "Add the finish",

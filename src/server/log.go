@@ -371,7 +371,7 @@ func factsOf(state contest.State, e contest.Event) eventFacts {
 	var f eventFacts
 	switch p := e.Payload.(type) {
 	case contest.RoundStarted:
-		f.RoundID = p.RoundID
+		f.RoundID, f.Judge = p.RoundID, contest.Organizer
 	case contest.RoundStartCorrected:
 		f.RoundID, f.Judge = p.RoundID, contest.Organizer
 	case contest.FinishRecorded:

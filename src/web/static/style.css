@@ -259,7 +259,7 @@ body.organizer main {
 
 .app-status {
   display: grid;
-  grid-template-columns: 6.5rem 7.5rem 8rem;
+  grid-template-columns: 5.25rem 9.5rem 7rem;
   gap: 0.25rem;
 }
 
@@ -267,10 +267,10 @@ body.organizer main {
   display: block;
   height: 2.75rem;
   line-height: 2.75rem;
-  padding: 0 0.5rem;
+  padding: 0 0.3rem;
   border-radius: 6px;
   color: #fff;
-  font-size: 0.9rem;
+  font-size: 0.8rem;
 }
 
 .status-calm {
@@ -621,7 +621,7 @@ body.judges-view main {
   margin-right: 0.5rem;
 }
 
-.log-page {
+body.organizer main.log-page {
   max-width: 100rem;
 }
 
@@ -657,7 +657,7 @@ body.judges-view main {
 
 .log-split {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(22rem, 2fr);
+  grid-template-columns: minmax(0, 11fr) minmax(22rem, 9fr);
   gap: 1rem;
   align-items: start;
 }
@@ -691,6 +691,25 @@ body.judges-view main {
   vertical-align: top;
 }
 
+.log-table th,
+.history-table th {
+  box-sizing: border-box;
+  font-size: 0.85rem;
+  padding: 0.3rem 0.4rem;
+}
+
+.history-table th,
+.history-table td {
+  padding: 0.3rem 0.35rem;
+}
+
+.log-table a,
+.history-table a {
+  line-height: inherit;
+  min-height: 0;
+}
+
+.log-table th,
 .log-table td {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -698,29 +717,36 @@ body.judges-view main {
 }
 
 .history-table td {
-  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+  overflow-wrap: break-word;
 }
 
-.log-table .col-time,
+.log-table .col-time {
+  width: 5.5rem;
+}
+
 .history-table .col-time {
   width: 6.5rem;
 }
 
-.log-table .col-sender,
+.log-table .col-sender {
+  width: 6.5rem;
+}
+
 .history-table .col-sender {
-  width: 8rem;
+  width: 7rem;
 }
 
 .log-table .col-kind {
-  width: 11rem;
+  width: 7rem;
 }
 
 .log-table .col-number {
-  width: 5rem;
+  width: 4.5rem;
 }
 
 .history-table .col-status {
-  width: 5.5rem;
+  width: 5.25rem;
 }
 
 .log-table tr.marked td {
@@ -733,7 +759,6 @@ body.judges-view main {
 
 .log-pick {
   display: block;
-  min-height: 1.5rem;
 }
 
 .log-detail {

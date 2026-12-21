@@ -81,7 +81,7 @@ func TestFiltersApplyAloneAndTogetherWithinATab(t *testing.T) {
 	cases := map[string]int{
 		"?round=r1&only=2":                         4,
 		"?round=r1&sender=j2":                      2,
-		"?round=r1&sender=organizer":               5,
+		"?round=r1&sender=organizer":               6,
 		"?round=r1&kind=finish_recorded":           2,
 		"?round=r1&only=2&kind=finish_recorded":    1,
 		"?round=r1&sender=j1&kind=finish_recorded": 1,
