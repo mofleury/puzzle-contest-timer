@@ -1,5 +1,5 @@
 #!/bin/sh
-# Vets and tests the Go module. Arguments go to go test, package paths relative to src/ and starting with ./ (default ./...).
+# Checks the formatting, vets and tests the Go module. Arguments go to go test, package paths relative to src/ and starting with ./ (default ./...).
 # Example: ./test.sh ./server/ -run TestJudge -count=1
 set -eu
 
@@ -26,6 +26,13 @@ for arg in "$@"; do
 done
 if [ "$packages_given" = false ]; then
 	set -- "$@" ./...
+fi
+
+unformatted="$("$(dirname "$(command -v "$go")")/gofmt" -l .)"
+if [ -n "$unformatted" ]; then
+	echo "Not gofmt-formatted (run gofmt -w on them, from src/):" >&2
+	echo "$unformatted" >&2
+	exit 1
 fi
 
 "$go" vet ./...

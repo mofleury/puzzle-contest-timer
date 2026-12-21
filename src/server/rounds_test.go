@@ -150,7 +150,7 @@ func TestToDoOrderAndCountsWithTeamsStillToCountAsOneLine(t *testing.T) {
 	order := []string{`id="todo-unknown"`, `id="todo-dup"`, `id="todo-late"`, `id="todo-missing-r1"`, `id="todo-early"`}
 	for i := 1; i < len(order); i++ {
 		if strings.Index(body, order[i-1]) < 0 || strings.Index(body, order[i-1]) > strings.Index(body, order[i]) {
-			t.Fatalf("%s is not before %s:\n%s", order[i-1], order[i], body)
+			t.Fatalf("%s is not before %s:\n%s", order[i-1], order[i], pageInfo(t, body))
 		}
 	}
 	assertPage(t, get(t, router, "/rounds/todo"), http.StatusOK, "Solo: 1 team still to count", "All (5)", "No round (1)", "Solo (3)", "Duo (1)",

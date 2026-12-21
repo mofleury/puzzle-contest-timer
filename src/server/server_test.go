@@ -2,9 +2,13 @@ package server_test
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -33,14 +37,41 @@ func get(t *testing.T, router http.Handler, path string, headers ...string) *htt
 	return res
 }
 
+var (
+	hiddenParts = regexp.MustCompile(`(?s)<(script|style)\b.*?</(script|style)>`)
+	tags        = regexp.MustCompile(`(?s)<[^>]*>`)
+	spaces      = regexp.MustCompile(`\s+`)
+	notInName   = regexp.MustCompile(`[^A-Za-z0-9_-]+`)
+)
+
+// pageInfo describes a page for a failure message: the start of its visible text, and a file holding the whole page.
+// Why: whole pages in the test output bury the failures.
+func pageInfo(t *testing.T, body any) string {
+	t.Helper()
+	html := fmt.Sprint(body)
+	text := strings.TrimSpace(spaces.ReplaceAllString(tags.ReplaceAllString(hiddenParts.ReplaceAllString(html, " "), " "), " "))
+	if len(text) > 300 {
+		text = text[:300] + "…"
+	}
+	dir := filepath.Join(os.TempDir(), "puzzle-contest-timer-test-pages")
+	path := filepath.Join(dir, notInName.ReplaceAllString(t.Name(), "_")+".html")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return text
+	}
+	if err := os.WriteFile(path, []byte(html), 0o644); err != nil {
+		return text
+	}
+	return fmt.Sprintf("%s\n(whole page, %d bytes: %s)", text, len(html), path)
+}
+
 func assertPage(t *testing.T, res *httptest.ResponseRecorder, wantStatus int, wantTexts ...string) {
 	t.Helper()
 	if res.Code != wantStatus {
-		t.Fatalf("status %d, want %d: %s", res.Code, wantStatus, res.Body)
+		t.Fatalf("status %d, want %d: %s", res.Code, wantStatus, pageInfo(t, res.Body))
 	}
 	for _, want := range wantTexts {
 		if !strings.Contains(res.Body.String(), want) {
-			t.Errorf("no %q in:\n%s", want, res.Body)
+			t.Errorf("no %q in:\n%s", want, pageInfo(t, res.Body))
 		}
 	}
 }

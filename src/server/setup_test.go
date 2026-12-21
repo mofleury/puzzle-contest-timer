@@ -76,7 +76,7 @@ func TestLivePageShowsTheTunnelStateAndItsJudgeQRCodeOnlyWhileUp(t *testing.T) {
 			assertPage(t, res, http.StatusOK, tc.wantTexts...)
 			tunnelLink := `<a href="` + fake.URL() + `/judge/#pin=123456">`
 			if got := strings.Contains(res.Body.String(), tunnelLink); got != tc.wantQR {
-				t.Errorf("tunnel judge link shown: %v, want %v:\n%s", got, tc.wantQR, res.Body)
+				t.Errorf("tunnel judge link shown: %v, want %v:\n%s", got, tc.wantQR, pageInfo(t, res.Body))
 			}
 		})
 	}
@@ -98,7 +98,7 @@ func TestLivePageLocalJudgeQRCodesCarryThePin(t *testing.T) {
 	assertPage(t, res, http.StatusOK, "Local network")
 	local := regexp.MustCompile(`<a href="http://[0-9.]+:8080/judge/#pin=123456">`).FindAllString(res.Body.String(), -1)
 	if len(local) == 0 {
-		t.Fatalf("no local judge link with the PIN (this test needs the machine on a network):\n%s", res.Body)
+		t.Fatalf("no local judge link with the PIN (this test needs the machine on a network):\n%s", pageInfo(t, res.Body))
 	}
 	if got := strings.Count(res.Body.String(), `<svg class="qr"`); got < len(local) {
 		t.Errorf("%d QR codes for %d local judge links", got, len(local))
@@ -112,11 +112,11 @@ func TestJudgeQRCodesAreOnlyOnTheLivePage(t *testing.T) {
 	for _, router := range []http.Handler{server.NewLocalhostRouter(deps), server.NewLocalNetworkRouter(deps)} {
 		res := get(t, router, "/screen/")
 		if strings.Contains(res.Body.String(), "pin=") {
-			t.Errorf("the big screen carries the PIN:\n%s", res.Body)
+			t.Errorf("the big screen carries the PIN:\n%s", pageInfo(t, res.Body))
 		}
 	}
 	if res := get(t, server.NewLocalhostRouter(deps), "/setup"); strings.Contains(res.Body.String(), "#pin=") {
-		t.Errorf("the setup page carries a judge link:\n%s", res.Body)
+		t.Errorf("the setup page carries a judge link:\n%s", pageInfo(t, res.Body))
 	}
 }
 
@@ -143,7 +143,7 @@ func TestTunnelSetupPageGuidesTheOrganizer(t *testing.T) {
 		`name="authtoken" type="password"`, "No authtoken saved yet.", `name="address"`,
 		"Save and test the tunnel", "Test the local network", "allow it on private networks")
 	if !regexp.MustCompile(`<a href="http://[0-9.]+:8080/judge/">`).MatchString(res.Body.String()) {
-		t.Errorf("no local judge address:\n%s", res.Body)
+		t.Errorf("no local judge address:\n%s", pageInfo(t, res.Body))
 	}
 	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/tunnel-setup?lang=fr"), http.StatusOK,
 		"Enregistrer et tester le tunnel", "réseaux privés")
@@ -155,7 +155,7 @@ func TestSaveAndTestWritesTheConfigAndShowsTheTunnelUp(t *testing.T) {
 	res := post(t, server.NewLocalhostRouter(deps), "/tunnel-setup", url.Values{"authtoken": {"secret-token"}, "address": {"name.ngrok-free.dev/"}})
 	assertPage(t, res, http.StatusOK, "The tunnel is up at https://name.ngrok-free.dev.", "An authtoken is saved.", `value="https://name.ngrok-free.dev"`)
 	if strings.Contains(res.Body.String(), "secret-token") {
-		t.Errorf("the page shows the authtoken:\n%s", res.Body)
+		t.Errorf("the page shows the authtoken:\n%s", pageInfo(t, res.Body))
 	}
 	saved, err := deps.Tunnel.Config.Load()
 	if err != nil {
