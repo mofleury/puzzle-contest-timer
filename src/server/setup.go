@@ -2,7 +2,6 @@ package server
 
 import (
 	"math"
-	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -13,7 +12,7 @@ import (
 	"github.com/mofleury/puzzle-contest-timer/tunnel"
 )
 
-// The tunnel setup page (localhost only), and the tunnel state and judges' QR codes the Live page shows.
+// The tunnel's state and its setup, a dialog of the judges and devices view (localhost only).
 
 // TunnelSetup is the tunnel route and its settings.
 type TunnelSetup struct {
@@ -26,19 +25,21 @@ type TunnelSetup struct {
 }
 
 type tunnelStateView struct {
-	Up     bool
-	Off    bool
-	Text   string
-	Reason string
+	Up           bool
+	Off          bool
+	Reconnecting bool
+	Text         string
+	Reason       string
 }
 
 func (h handlers) tunnelState(lang string) tunnelStateView {
 	state := h.Tunnel.Runner.State()
 	return tunnelStateView{
-		Up:     state.Status == tunnel.Up,
-		Off:    state.Status == tunnel.Off,
-		Text:   h.translate(lang, "tunnel.status."+string(state.Status)),
-		Reason: h.tunnelReason(lang, state.Reason),
+		Up:           state.Status == tunnel.Up,
+		Off:          state.Status == tunnel.Off,
+		Reconnecting: state.Status == tunnel.Reconnecting,
+		Text:         h.translate(lang, "tunnel.status."+string(state.Status)),
+		Reason:       h.tunnelReason(lang, state.Reason),
 	}
 }
 
@@ -58,65 +59,6 @@ func (h handlers) translate(lang, key string, args ...any) string {
 	return text
 }
 
-// judgeLinks are the Live page's QR codes that open the judge page with the PIN filled in.
-type judgeLinks struct {
-	Tunnel *qrLink
-	Local  []qrLink
-}
-
-func (h handlers) judgeLinks(r *http.Request, pin string) (judgeLinks, error) {
-	var links judgeLinks
-	if pin == "" {
-		return links, nil
-	}
-	fragment := "#" + url.Values{"pin": {pin}}.Encode()
-	for _, address := range localJudgeAddresses(r) {
-		link, err := newQRLink(address + fragment)
-		if err != nil {
-			return links, err
-		}
-		links.Local = append(links.Local, link)
-	}
-	if tunnelURL := h.TunnelURL(); tunnelURL != "" && h.Tunnel.Runner.State().Status == tunnel.Up {
-		link, err := newQRLink(strings.TrimSuffix(tunnelURL, "/") + "/judge/" + fragment)
-		if err != nil {
-			return links, err
-		}
-		links.Tunnel = &link
-	}
-	return links, nil
-}
-
-func localJudgeAddresses(r *http.Request) []string {
-	var addresses []string
-	port := localPortOf(r)
-	for _, ip := range localNetworkIPs() {
-		addresses = append(addresses, "http://"+net.JoinHostPort(ip.String(), port)+"/judge/")
-	}
-	return addresses
-}
-
-type tunnelSetupView struct {
-	Header       headerView
-	AuthtokenSet bool
-	Address      string
-	State        tunnelStateView
-	LocalLinks   []string
-	Result       *tunnelTestResult
-	Error        string
-}
-
-type tunnelTestResult struct {
-	Up      bool
-	Message string
-}
-
-func (h handlers) tunnelSetupPage(w http.ResponseWriter, r *http.Request) {
-	lang := pickLang(w, r, "en")
-	cfg := h.loadConfig()
-	h.renderTunnelSetup(w, r, lang, cfg, nil, "")
-}
-
 func (h handlers) loadConfig() config.Config {
 	cfg, err := h.Tunnel.Config.Load()
 	if err != nil {
@@ -125,20 +67,9 @@ func (h handlers) loadConfig() config.Config {
 	return cfg
 }
 
-func (h handlers) renderTunnelSetup(w http.ResponseWriter, r *http.Request, lang string, cfg config.Config, result *tunnelTestResult, formError string) {
-	h.render(w, lang, "tunnel_setup", tunnelSetupView{
-		Header:       h.header(lang, r, viewJudges),
-		AuthtokenSet: cfg.Authtoken != "",
-		Address:      cfg.Address,
-		State:        h.tunnelState(lang),
-		LocalLinks:   localJudgeAddresses(r),
-		Result:       result,
-		Error:        formError,
-	})
-}
-
 // saveAndTestTunnel writes the config, opens its tunnel in place of the open one and waits until the tunnel is up,
-// off, or the test times out. The authtoken is kept when its field is left empty, since the page never shows it.
+// off, or the test times out; the judges and devices view comes back with the tunnel dialog open on the outcome. The
+// authtoken is kept when its field is left empty, since the page never shows it.
 func (h handlers) saveAndTestTunnel(w http.ResponseWriter, r *http.Request) {
 	lang := pickLang(w, r, "en")
 	cfg := h.loadConfig()
@@ -149,12 +80,15 @@ func (h handlers) saveAndTestTunnel(w http.ResponseWriter, r *http.Request) {
 	if addressOK {
 		cfg.Address = address
 	}
+	refused := func(key string) {
+		h.renderJudges(w, r, lang, tunnelForm{Open: true, Address: r.FormValue("address"), Error: h.translate(lang, key)})
+	}
 	switch {
 	case cfg.Authtoken == "":
-		h.renderTunnelSetup(w, r, lang, cfg, nil, h.translate(lang, "tunnel_setup.error_authtoken"))
+		refused("tunnel_setup.error_authtoken")
 		return
 	case !addressOK:
-		h.renderTunnelSetup(w, r, lang, cfg, nil, h.translate(lang, "tunnel_setup.error_address"))
+		refused("tunnel_setup.error_address")
 		return
 	}
 	if err := h.Tunnel.Config.Save(cfg); err != nil {
@@ -177,7 +111,7 @@ func (h handlers) saveAndTestTunnel(w http.ResponseWriter, r *http.Request) {
 		result.Message = h.translate(lang, "tunnel_setup.result_timeout_reason",
 			"seconds", seconds, "reason", h.tunnelReason(lang, state.Reason))
 	}
-	h.renderTunnelSetup(w, r, lang, cfg, result, "")
+	h.renderJudges(w, r, lang, tunnelForm{Open: true, Result: result})
 }
 
 // tunnelAddress reads the fixed address as https://host, the scheme added if the organizer pasted only the host.

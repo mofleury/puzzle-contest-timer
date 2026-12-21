@@ -9,20 +9,11 @@
 {{define "content"}}
 {{template "app_header" .Header}}
 <main>
-  <h1>{{t "nav.judges"}}</h1>
+  <h1>{{t "live.activity"}}</h1>
   {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
 
   {{if .HasContest}}
-  <section class="live-judges" id="judges">
-    <h3>{{t "admin.judges"}}</h3>
-    {{template "tunnel_state" .Tunnel}}
-    <p class="page-actions"><a href="/screen/" target="_blank">{{t "admin.screen_link"}}</a></p>
-    <div id="judges-table" data-refresh-url="/live/judges?lang={{lang}}" data-refresh-seconds="2">{{template "judges" .Judges}}</div>
-    {{template "judge_links" .JudgeLinks}}
-  </section>
-
   <section class="live-activity">
-    <h3>{{t "live.activity"}}</h3>
     <div id="activity" data-refresh-url="/live/activity?lang={{lang}}" data-refresh-seconds="2">{{template "activity" .Activity}}</div>
   </section>
   {{else}}
@@ -51,50 +42,4 @@
 {{else}}
 <p>{{t "live.no_activity"}}</p>
 {{end}}
-{{end}}
-
-{{define "judges"}}
-{{if .Rows}}
-<table class="judges-table">
-  <thead><tr><th>{{t "admin.col_judge"}}</th><th>{{t "admin.col_signed_in"}}</th><th>{{t "live.col_last_message"}}</th><th>{{t "live.col_clock_gap"}}</th><th>{{t "live.col_items"}}</th><th></th></tr></thead>
-  <tbody>
-    {{range .Rows}}
-    <tr id="{{.RowID}}">
-      <td>{{.Name}}</td>
-      <td>{{.SignedInAt}}</td>
-      <td>{{if .LastMessage}}{{.LastMessage}}{{else}}-{{end}}</td>
-      <td>{{if .HasGap}}<span class="clock-gap{{if .ClockGapBad}} clock-gap-bad{{end}}">{{.ClockGap}}</span>{{else}}-{{end}}</td>
-      <td>{{.Items}}</td>
-      <td><form method="post" action="/judges/{{.ID}}/sign-out"><button type="submit">{{t "admin.sign_out"}}</button></form></td>
-    </tr>
-    {{end}}
-  </tbody>
-</table>
-{{else}}
-<p>{{t "admin.no_judges"}}</p>
-{{end}}
-{{end}}
-
-{{define "tunnel_state"}}
-<p class="tunnel-state">{{t "admin.tunnel"}} <strong>{{.Text}}</strong>{{if .Reason}} ({{.Reason}}){{end}} <a href="/tunnel-setup">{{t "admin.tunnel_setup_link"}}</a></p>
-{{end}}
-
-{{define "judge_links"}}
-<details class="judge-links">
-  <summary>{{t "admin.judge_qr"}}</summary>
-  <p>{{t "admin.judge_qr_help"}}</p>
-  {{with .Tunnel}}
-  <figure class="qr-link">{{.QR}}<figcaption><a href="{{.URL}}">{{.URL}}</a></figcaption></figure>
-  {{else}}
-  <p>{{t "admin.judge_qr_tunnel_off"}}</p>
-  {{end}}
-  <details class="judge-local">
-    <summary>{{t "admin.judge_qr_local"}}</summary>
-    {{range .Local}}
-    <figure class="qr-link">{{.QR}}<figcaption><a href="{{.URL}}">{{.URL}}</a></figcaption></figure>
-    {{else}}
-    <p>{{t "admin.screen_no_network"}}</p>
-    {{end}}
-  </details>
-</details>
 {{end}}

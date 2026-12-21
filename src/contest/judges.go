@@ -20,10 +20,19 @@ func (p JudgePinSet) apply(state *State, _ time.Time) {
 	state.JudgePin = p.Pin
 }
 
+// The routes a phone reaches the laptop by. They are separate origins, so a judge who switches signs in again: the
+// route of the sign-in is the judge's route.
+const (
+	RouteInternet = "internet"
+	RouteLocal    = "local"
+)
+
+// JudgeSignedIn's Route is empty in logs written before it existed.
 type JudgeSignedIn struct {
 	JudgeID   string `json:"judge_id"`
 	Name      string `json:"name"`
 	TokenHash string `json:"token_hash"`
+	Route     string `json:"route,omitempty"`
 }
 
 func (JudgeSignedIn) Kind() string { return "judge_signed_in" }
@@ -32,7 +41,7 @@ func (p JudgeSignedIn) apply(state *State, at time.Time) {
 	if state.Judges == nil {
 		state.Judges = map[string]Judge{}
 	}
-	state.Judges[p.JudgeID] = Judge{ID: p.JudgeID, Name: p.Name, TokenHash: p.TokenHash, SignedInAt: at}
+	state.Judges[p.JudgeID] = Judge{ID: p.JudgeID, Name: p.Name, TokenHash: p.TokenHash, Route: p.Route, SignedInAt: at}
 }
 
 type JudgeSignedOut struct {
@@ -54,6 +63,7 @@ type Judge struct {
 	ID         string
 	Name       string
 	TokenHash  string
+	Route      string
 	SignedInAt time.Time
 	SignedOut  bool
 }

@@ -44,7 +44,6 @@
     <label>{{t "admin.contest_date"}} <input id="contest-date" name="date" value="{{.Contest.Date}}" placeholder="{{t "setup.date_placeholder"}}" inputmode="numeric" size="11" required></label>
     <span id="contest-date-long" class="date-long" data-swap>{{.Contest.DateLong}}</span>
   </form>
-  <p class="page-actions"><a href="/screen/" target="_blank">{{t "admin.screen_link"}}</a></p>
 </section>
 
 <section class="panel">
@@ -83,31 +82,6 @@
   <p class="empty">{{t "admin.no_rounds"}}</p>
   {{end}}
 </section>
-
-<section class="panel judges">
-  <h2>{{t "admin.judges"}}</h2>
-  <p>{{t "admin.judge_pin"}} <strong class="pin">{{if .JudgePin}}{{.JudgePin}}{{else}}{{t "admin.judge_pin_none"}}{{end}}</strong></p>
-  <form method="post" action="/judges/pin">
-    <button type="submit">{{t "admin.new_pin"}}</button>
-  </form>
-  <p>{{t "admin.new_pin_help"}}</p>
-</section>
-
-<details class="screen-links">
-  <summary>{{t "admin.screen_other_device"}}</summary>
-  <p>{{t "admin.screen_other_device_help"}}</p>
-  <h4>{{t "admin.screen_local"}}</h4>
-  {{range .Screen.Local}}
-  <figure class="qr-link">{{.QR}}<figcaption><a href="{{.URL}}">{{.URL}}</a></figcaption></figure>
-  {{else}}
-  <p>{{t "admin.screen_no_network"}}</p>
-  {{end}}
-  {{with .Screen.Tunnel}}
-  <h4>{{t "admin.screen_tunnel"}}</h4>
-  <p>{{t "admin.screen_tunnel_help"}}</p>
-  <figure class="qr-link">{{.QR}}<figcaption><a href="{{.URL}}">{{.URL}}</a></figcaption></figure>
-  {{end}}
-</details>
 {{else}}
 <p>{{t "admin.no_contest"}}</p>
 <form class="row" method="post" action="/setup/contest">

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
@@ -23,6 +24,39 @@ var (
 	openScreen  = screenAccess{refresh: 2 * time.Second}
 	keyedScreen = screenAccess{refresh: 10 * time.Second, keyRequired: true}
 )
+
+// ScreenSightings is when a big screen last fetched the ranking, by route: the judges and devices view tells from it
+// whether a screen is showing. Kept in memory only. A nil *ScreenSightings notes nothing and has seen nothing.
+type ScreenSightings struct {
+	mu   sync.Mutex
+	last map[string]time.Time
+}
+
+func NewScreenSightings() *ScreenSightings { return &ScreenSightings{last: map[string]time.Time{}} }
+
+func (s *ScreenSightings) seen(route string, at time.Time) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.last[route] = at
+}
+
+// latest is the route and time of the latest fetch; ok is false if no screen ever fetched.
+func (s *ScreenSightings) latest() (route string, at time.Time, ok bool) {
+	if s == nil {
+		return "", time.Time{}, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for r, t := range s.last {
+		if t.After(at) {
+			route, at, ok = r, t, true
+		}
+	}
+	return route, at, ok
+}
 
 func newScreenKey() string {
 	key := make([]byte, 16)
@@ -79,6 +113,7 @@ func (h handlers) screenPage(w http.ResponseWriter, r *http.Request) {
 	if !h.allowed(w, r, lang) {
 		return
 	}
+	h.Screens.seen(h.route, time.Now())
 	query := url.Values{"lang": {lang}}
 	if h.screen.keyRequired {
 		query.Set("key", r.URL.Query().Get("key"))
@@ -95,6 +130,7 @@ func (h handlers) screenRankingPart(w http.ResponseWriter, r *http.Request) {
 	if !h.allowed(w, r, lang) {
 		return
 	}
+	h.Screens.seen(h.route, time.Now())
 	h.renderPart(w, lang, "screen", "ranking", newScreenRanking(h.Store.State(), time.Now()))
 }
 

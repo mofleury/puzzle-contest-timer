@@ -1,0 +1,170 @@
+{{define "title"}}{{t "nav.judges"}}{{end}}
+
+{{define "scripts"}}<script type="module" src="/static/judges.js"></script>{{end}}
+
+{{define "body_class"}}organizer judges-view{{end}}
+
+{{define "content"}}
+{{template "app_header" .Header}}
+<main>
+  <h1>{{t "nav.judges"}}</h1>
+  {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+
+  <div id="judges-tiles" class="judges-tiles" data-refresh-url="/judges/part/tiles?lang={{lang}}" data-refresh-seconds="2">{{template "judges_tiles" .Tiles}}</div>
+
+  {{if .HasContest}}
+  <section class="panel judges-panel" id="judges" data-refresh-url="/judges/part/table?lang={{lang}}" data-refresh-seconds="2">{{template "judges_table" .Judges}}</section>
+
+  <dialog id="pin-dialog" class="confirm-dialog">
+    <h2>{{t "judges.new_pin_title"}}</h2>
+    <p>{{t "judges.new_pin_text"}}</p>
+    <div class="dialog-actions">
+      <form method="dialog"><button type="submit">{{t "judges.new_pin_keep" "pin" .Pin}}</button></form>
+      <form method="post" action="/judges/pin"><button type="submit" class="danger">{{t "judges.new_pin_confirm"}}</button></form>
+    </div>
+  </dialog>
+
+  <dialog id="judges-display" class="judges-display">
+    <form method="dialog" class="display-close"><button type="submit">{{t "judges.close"}}</button></form>
+    {{template "route_choice" .JudgeCodes}}
+    <div class="display-body">
+      {{template "route_codes" .JudgeCodes}}
+      <div class="display-text">
+        <h2>{{t "judges.display_title"}}</h2>
+        <p class="display-name">{{t "judges.display_name"}}</p>
+        <p class="display-pin">{{t "judges.display_pin" "pin" .Pin}}</p>
+        <p id="judges-joined" class="muted" data-refresh-url="/judges/part/joined?lang={{lang}}" data-refresh-seconds="2">{{template "judges_joined" .Joined}}</p>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="screen-dialog" class="route-dialog">
+    <h2>{{t "admin.screen_other_device"}}</h2>
+    <p>{{t "judges.screen_dialog_help"}}</p>
+    {{template "route_choice" .ScreenCode}}
+    {{template "route_codes" .ScreenCode}}
+    <div class="dialog-actions"><form method="dialog"><button type="submit">{{t "judges.close"}}</button></form></div>
+  </dialog>
+  {{else}}
+  <p class="empty">{{t "admin.no_contest"}} <a href="/setup">{{t "live.go_setup"}}</a></p>
+  {{end}}
+
+  {{with .TunnelForm}}
+  <dialog id="tunnel-dialog" class="route-dialog tunnel-dialog"{{if .Open}} data-open-on-load{{end}}>
+    <h2>{{t "tunnel_setup.title"}}</h2>
+    <p>{{t "tunnel_setup.intro"}}</p>
+    <ol class="tunnel-steps">
+      <li><a href="https://dashboard.ngrok.com/signup" target="_blank" rel="noopener">{{t "tunnel_setup.signup_link"}}</a>: {{t "tunnel_setup.signup_help"}}</li>
+      <li><a href="https://dashboard.ngrok.com/get-started/your-authtoken" target="_blank" rel="noopener">{{t "tunnel_setup.authtoken_link"}}</a>: {{t "tunnel_setup.authtoken_help"}}</li>
+      <li><a href="https://dashboard.ngrok.com/domains" target="_blank" rel="noopener">{{t "tunnel_setup.domains_link"}}</a>: {{t "tunnel_setup.domains_help"}}</li>
+    </ol>
+    {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+    <form class="tunnel-form" method="post" action="/judges/tunnel">
+      <label>{{t "tunnel_setup.authtoken"}}
+        <input name="authtoken" type="password" autocomplete="off" placeholder="{{if .AuthtokenSet}}{{t "tunnel_setup.authtoken_keep"}}{{else}}{{t "tunnel_setup.authtoken_paste"}}{{end}}">
+        <span class="muted authtoken-state">{{if .AuthtokenSet}}{{t "tunnel_setup.authtoken_set"}}{{else}}{{t "tunnel_setup.authtoken_not_set"}}{{end}}</span>
+      </label>
+      <label>{{t "tunnel_setup.address"}}
+        <input name="address" value="{{.Address}}" placeholder="https://your-name.ngrok-free.dev" inputmode="url" autocomplete="off">
+      </label>
+      <button type="submit" class="primary">{{t "tunnel_setup.save_and_test"}}</button>
+      <p class="muted">{{t "tunnel_setup.save_and_test_help"}}</p>
+    </form>
+    {{with .Result}}<p class="tunnel-result {{if .Up}}ok{{else}}error{{end}}" role="status">{{.Message}}</p>{{end}}
+    <p class="muted">{{t "tunnel_setup.firewall"}}</p>
+    <div class="dialog-actions"><form method="dialog"><button type="submit">{{t "judges.close"}}</button></form></div>
+  </dialog>
+  {{end}}
+</main>
+{{end}}
+
+{{define "judges_tiles"}}
+<section id="tunnel" class="panel tile {{if .Tunnel.Up}}tile-fine{{else if .Tunnel.Off}}tile-alert{{else}}tile-warn{{end}}">
+  <h2>{{t "judges.tunnel_title"}}</h2>
+  <p class="tile-state">{{.Tunnel.Text}}{{if .Tunnel.Reason}} ({{.Tunnel.Reason}}){{end}}</p>
+  <p>{{if .Tunnel.Up}}{{t "judges.tunnel_up_text" "address" .TunnelURL}}{{else if .Tunnel.Reconnecting}}{{t "judges.tunnel_reconnecting_text"}}{{else}}{{t "judges.tunnel_off_text"}}{{end}}</p>
+  <div class="tile-actions"><button type="button" data-open-dialog="tunnel-dialog">{{t "judges.tunnel_setup_button"}}</button></div>
+</section>
+<section id="local-network" class="panel tile {{if .LocalLinks}}tile-fine{{else}}tile-alert{{end}}">
+  <h2>{{t "judges.local_title"}}</h2>
+  {{if .LocalLinks}}
+  <p class="tile-state">{{t "judges.local_active"}}</p>
+  <p>{{t "judges.local_text"}}</p>
+  <ul class="addresses">{{range .LocalLinks}}<li><a href="{{.}}">{{.}}</a></li>{{end}}</ul>
+  {{else}}
+  <p class="tile-state">{{t "judges.local_none"}}</p>
+  <p>{{t "admin.screen_no_network"}}</p>
+  {{end}}
+</section>
+<section id="screen" class="panel tile {{if .Screen}}tile-fine{{else}}tile-calm{{end}}">
+  <h2>{{t "judges.screen_title"}}</h2>
+  <p class="tile-state">{{if .Screen}}{{t "judges.screen_showing"}}{{with .ScreenRoute}} · {{.}}{{end}} · {{.ScreenAt}}{{else}}{{t "judges.screen_not_showing"}}{{end}}</p>
+  <p>{{t "judges.screen_text"}}</p>
+  <div class="tile-actions">
+    <a class="button primary" href="/screen/" target="_blank">{{t "judges.screen_open_here"}}</a>
+    {{if .HasContest}}<button type="button" data-open-dialog="screen-dialog">{{t "judges.screen_other"}}</button>{{end}}
+  </div>
+</section>
+{{end}}
+
+{{define "judges_table"}}
+<div class="panel-head">
+  <h2>{{if eq (len .Rows) 1}}{{t "judges.title_one"}}{{else}}{{t "judges.title" "count" (len .Rows)}}{{end}}</h2>
+  <button type="button" class="primary" data-open-dialog="judges-display">{{t "judges.sign_in_button"}}</button>
+</div>
+<p class="judges-pin">{{t "judges.pin"}} <strong class="pin">{{if .Pin}}{{.Pin}}{{else}}{{t "admin.judge_pin_none"}}{{end}}</strong>
+  <button type="button" data-open-dialog="pin-dialog">{{t "judges.new_pin"}}</button></p>
+{{if .Rows}}
+<table class="judges-table">
+  <thead><tr><th>{{t "judges.col_judge"}}</th><th>{{t "judges.col_last"}}</th><th>{{t "judges.col_clock_gap"}}</th><th>{{t "judges.col_items"}}</th><th></th></tr></thead>
+  <tbody>
+    {{range .Rows}}
+    <tr id="{{.RowID}}">
+      <td class="judge-name"><strong class="ellipsis" title="{{.Name}}">{{.Name}}</strong>
+        <span class="muted">{{with .Route}}{{.}} · {{end}}{{t "judges.signed_in_at" "time" .SignedInAt}}</span></td>
+      <td>{{if .LastMessage}}{{.LastMessage}}{{else}}{{t "judges.nothing_yet"}}{{end}}</td>
+      <td>{{if .HasGap}}<span class="clock-gap{{if .ClockGapBad}} clock-gap-bad{{end}}">{{.ClockGap}}</span>{{if .ClockGapBad}}<span class="muted clock-hint">{{t "judges.clock_hint"}}</span>{{end}}{{else}}-{{end}}</td>
+      <td>{{.Items}}</td>
+      <td class="judge-actions">
+        <button type="button" data-open-dialog="sign-out-{{.ID}}">{{t "judges.sign_out"}}</button>
+        <dialog id="sign-out-{{.ID}}" class="confirm-dialog">
+          <h2>{{t "judges.sign_out_title" "name" .Name}}</h2>
+          <p>{{t "judges.sign_out_text"}}</p>
+          <div class="dialog-actions">
+            <form method="dialog"><button type="submit">{{t "judges.sign_out_keep"}}</button></form>
+            <form method="post" action="/judges/{{.ID}}/sign-out"><button type="submit" class="danger">{{t "judges.sign_out_confirm" "name" .Name}}</button></form>
+          </div>
+        </dialog>
+      </td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{else}}
+<p class="empty">{{t "admin.no_judges"}}</p>
+{{end}}
+{{end}}
+
+{{define "judges_joined"}}
+{{- if eq .Count 0}}{{t "judges.joined_none"}}{{else if eq .Count 1}}{{t "judges.joined_one" "names" .Names}}{{else}}{{t "judges.joined" "count" .Count "names" .Names}}{{end -}}
+{{end}}
+
+{{define "route_choice"}}
+<div class="route-choice" role="group">
+  {{range .}}<button type="button" class="route-button route-{{.Net}}" data-route="{{.Key}}" aria-pressed="{{if .Current}}true{{else}}false{{end}}"{{if not .Link}} disabled{{end}}>{{.Label}}</button>{{end}}
+</div>
+{{end}}
+
+{{define "route_codes"}}
+<div class="route-codes">
+  {{$any := false}}
+  {{range .}}{{$code := .}}{{with .Link}}{{$any = true}}
+  <figure class="route-code route-{{$code.Net}}" data-route="{{$code.Key}}"{{if not $code.Current}} hidden{{end}}>
+    {{.QR}}
+    <figcaption><strong>{{$code.Label}}</strong> <a href="{{.URL}}">{{.URL}}</a>
+      {{if $code.KeyHelp}}<span class="muted">{{t "admin.screen_tunnel_help"}}</span>{{end}}</figcaption>
+  </figure>
+  {{end}}{{end}}
+  {{if not $any}}<p class="empty">{{t "admin.screen_no_network"}}</p>{{end}}
+</div>
+{{end}}
