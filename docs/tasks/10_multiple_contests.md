@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: active; depends on: none
 Labels:
 
 # 10: Multiple contests
@@ -56,7 +56,8 @@ Kept from the prototype:
 - No migration of an existing single data folder: nobody has run a contest with the app yet.
 
 ## State
-Not started. The UI is chosen (prototype above); work happens on the branch `task-10-multiple-contests`.
+In progress on the branch `task-10-multiple-contests`: piece 1 (storage and server plumbing), then piece 2 (the
+contest menu, the stale form guard).
 
 ## Open questions
 (none)
