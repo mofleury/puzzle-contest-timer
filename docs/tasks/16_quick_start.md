@@ -1,4 +1,4 @@
-Status: todo; depends on: 15_release_workflow, 13_csv_format_review, 20_rounds_csv
+Status: todo; depends on: 15_release_workflow, 13_csv_format_review
 Labels:
 
 # 16: Quick start and demo CSV
@@ -14,7 +14,7 @@ teams, run a round, record a finish from a phone, see the big screen.
 - The quick start runs without an ngrok account: the app runs without the tunnel by default, and the
   tunnel is mentioned as the next step for real venues.
 - A demo rounds CSV (`docs/demo/rounds.csv`, a few rounds) and teams CSV (`docs/demo/teams.csv`, a dozen teams,
-  some with several participants) in the formats settled by tasks 13 and 20, downloadable from the README and
+  some with several participants) in the formats settled by task 13 and the rounds CSV, downloadable from the README and
   shipped in each release zip.
 - A test imports the demo rounds then teams through `contest.PlanRoundsImport` and `contest.PlanImport` without
   refusals, so a format change cannot silently break them.
