@@ -48,7 +48,9 @@ func (h handlers) addSetupPages(mux *http.ServeMux) {
 	mux.HandleFunc("POST /setup/participants/{id}/delete", h.deleteParticipant)
 	mux.HandleFunc("POST /setup/teams", h.saveTeam)
 	mux.HandleFunc("POST /setup/teams/{number}/delete", h.deleteTeam)
-	mux.HandleFunc("POST /setup/teams/import", h.importTeams)
+	mux.HandleFunc("GET /setup/export.csv", h.exportTeams)
+	mux.HandleFunc("POST /setup/import", h.previewImport)
+	mux.HandleFunc("POST /setup/import/confirm", h.confirmImport)
 	mux.HandleFunc("POST /setup/undo", h.undoSetup)
 }
 
@@ -192,6 +194,7 @@ type setupView struct {
 	Screen       screenLinks
 	Teams        teamsTab
 	Participants participantsTab
+	Import       *importPreview
 }
 
 type setupTab struct {
@@ -298,6 +301,10 @@ func (h handlers) setupTab(tab string) http.HandlerFunc {
 }
 
 func (h handlers) renderSetup(w http.ResponseWriter, r *http.Request, tab string, draft *teamDraft, refused error, status int) {
+	h.renderSetupWith(w, r, tab, draft, refused, status, nil)
+}
+
+func (h handlers) renderSetupWith(w http.ResponseWriter, r *http.Request, tab string, draft *teamDraft, refused error, status int, preview *importPreview) {
 	lang := pickLang(w, r, "en")
 	setup := h.Store.Setup()
 	state := h.Store.State()
@@ -373,6 +380,11 @@ func (h handlers) renderSetup(w http.ResponseWriter, r *http.Request, tab string
 		}
 	case tabParticipants:
 		view.Participants = newParticipantsTab(setup, query)
+	case tabImport:
+		if preview != nil {
+			preview.Problems = h.importProblems(lang, preview.Refused)
+			view.Import = preview
+		}
 	}
 	h.renderStatus(w, status, lang, "setup", view)
 }

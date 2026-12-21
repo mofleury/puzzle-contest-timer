@@ -2,6 +2,9 @@ package server_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -191,4 +194,36 @@ func TestBrowserAsksBeforeLeavingATeamWithUnsavedChanges(t *testing.T) {
 	act(t, ctx, chromedp.Click(`#unsaved-dialog button[value="save"]`))
 	waitFor(t, ctx, "Save saves, then goes", `location.search.includes("team=102") && document.getElementById("setup-toast").textContent.includes("Team 101 saved.")`)
 	assertTeams(t, deps, `101 r1: Les Rapides ["Anna"]`, `102 r1: Paul ["Paul"]`)
+}
+
+func TestBrowserImportsACSVThroughPreviewAndConfirmThenUndoes(t *testing.T) {
+	deps := newDeps(t)
+	setupContest(t, deps)
+	addTeam(t, deps, 101, "r1", "Anna")
+	file := filepath.Join(t.TempDir(), "teams.csv")
+	content := "number;round;team name;participant\n101;Solo;;Anna\n;Duo;Twins;Zoé\n;Duo;Twins;Max\n;Trio;;Lost\n"
+	if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, base := setupBrowser(t, deps)
+
+	act(t, ctx, chromedp.Navigate(base+"/setup/import"), chromedp.WaitVisible(`input[name=csv]`),
+		chromedp.SetUploadFiles(`input[name=csv]`, []string{file}), chromedp.Click(`form[action="/setup/import"] button`))
+	waitFor(t, ctx, "the refused line is listed and nothing can be confirmed", `document.getElementById("import-refused").textContent.includes("Line 5") && document.getElementById("import-confirm") === null`)
+
+	if err := os.WriteFile(file, []byte(strings.Replace(content, ";Trio;;Lost\n", "", 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	act(t, ctx, chromedp.Navigate(base+"/setup/import"), chromedp.WaitVisible(`input[name=csv]`),
+		chromedp.SetUploadFiles(`input[name=csv]`, []string{file}), chromedp.Click(`form[action="/setup/import"] button`))
+	waitFor(t, ctx, "the preview lists the added team", `document.getElementById("import-added").textContent.includes("Twins") && document.getElementById("import-preview").textContent.includes("Teams added: 1")`)
+	assertTeams(t, deps, `101 r1: Anna ["Anna"]`)
+
+	act(t, ctx, chromedp.Click("#import-confirm"))
+	waitFor(t, ctx, "the import is confirmed", toast("Import done: 1 added, 0 changed, 0 removed."))
+	assertTeams(t, deps, `101 r1: Anna ["Anna"]`, `201 r2: Twins ["Zoé" "Max"]`)
+
+	act(t, ctx, chromedp.Click(`#setup-toast button`))
+	waitFor(t, ctx, "Undo is confirmed", toast("Change undone."))
+	assertTeams(t, deps, `101 r1: Anna ["Anna"]`)
 }

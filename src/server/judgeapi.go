@@ -172,8 +172,8 @@ type teamData struct {
 
 type contestData struct {
 	ContestID string      `json:"contest_id"`
-	Rounds []roundData `json:"rounds"`
-	Teams  []teamData  `json:"teams"`
+	Rounds    []roundData `json:"rounds"`
+	Teams     []teamData  `json:"teams"`
 }
 
 func newContestData(state contest.State) contestData {

@@ -143,7 +143,7 @@ type flagReply struct {
 
 type contestDataReply struct {
 	ContestID string `json:"contest_id"`
-	Rounds []struct {
+	Rounds    []struct {
 		ID               string  `json:"id"`
 		Name             string  `json:"name"`
 		PieceTotal       int     `json:"piece_total"`
