@@ -1,4 +1,4 @@
-Status: active; depends on: none
+Status: done; depends on: none; the teams CSV is round;team name;participant, teams found by name, numbers automatic
 Labels:
 
 # 13: CSV format review
@@ -35,15 +35,17 @@ Start from the organizer's look at the format: the changes it brings may touch t
 (Setup and its edits).
 
 ## State
-Built and tested (`./test.sh` passes): the number column is gone (a number column in an old file is ignored), teams
-are found by round and team name or sole participant, the two team name rules are in `Setup.check` (so the Teams tab
-refuses them too), the participants left in no team are removed and listed in the preview, the refused lines are a
-plain list, and a started round's missing team is listed with the line errors. No migration of saved setups: still
-in alpha, nobody has used the app (organizer, 2026-12-21). `Setup.WithTeam` names a team of several after its members.
-Left: the organizer's look at an export and a filled-in template, and the wording of the new texts.
+Done; the organizer checked the export, the template and the import (2026-12-21).
 
 ## Open questions
-- What the organizer finds when filling in the template.
+-
 
 ## Outcome
-(filled when done)
+The teams CSV is `round;team name;participant`: a team is found again by its round and team name, or, with no team
+name, as a team of one by its participant, and keeps its number; new teams get automatic numbers in their round's
+hundreds; a number column in an old file is ignored. `Setup.check` refuses a team of several without a name and a
+team name used twice in a round, so the Teams tab follows the same rules and every export imports back. The import
+deletes participants left in no team. The refused lines are a plain list, all shown at once. Code:
+`src/contest/csvimport.go` (`PlanImport`, `teamKey`), `src/contest/setup.go`, `src/server/importcsv.go`; reasons in
+`docs/design.md` (Setup and its edits). For task 16: the demo teams CSV uses these columns, with team names for every
+team of two or more.
