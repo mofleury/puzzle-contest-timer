@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/internal/apptest"
 	"github.com/mofleury/puzzle-contest-timer/server"
 	"github.com/mofleury/puzzle-contest-timer/tunnel"
 )
@@ -95,13 +96,56 @@ func TestBigScreenShowsStartedRoundsRankedTeamsAndNoFlags(t *testing.T) {
 	res := get(t, router, "/screen/ranking")
 	assertPage(t, res, http.StatusOK, "Solo", "0:12:34", "Anna", "312 pieces", "Paul", "data-start-ms=", "data-laptop-now-ms=")
 	page := res.Body.String()
-	for _, absent := range []string{"Duo", "Zoé", "<html", "flag", "/judge", "<svg"} {
+	for _, absent := range []string{`title="Duo"`, "Duo team", "Zoé", "<html", "flag", "/judge", "<svg"} {
 		if strings.Contains(page, absent) {
 			t.Errorf("ranking fragment has %q:\n%s", absent, page)
 		}
 	}
 	if strings.Index(page, "Anna") > strings.Index(page, "Paul") {
 		t.Errorf("the finisher is not ranked before the counted team:\n%s", page)
+	}
+}
+
+func TestBigScreenPicksTheRoundShownStartedOrNot(t *testing.T) {
+	deps := newDeps(t)
+	runningContest(t, deps)
+	router := server.NewLocalhostRouter(deps)
+	assertPage(t, get(t, router, "/screen/ranking"), http.StatusOK,
+		`<a href="/screen/?lang=en" aria-current="page">All</a>`,
+		`<a href="/screen/?lang=en&amp;round=r1">Solo</a>`,
+		`<a href="/screen/?lang=en&amp;round=r2">Duo</a>`)
+
+	page := get(t, router, "/screen/?round=r2", "Accept-Language", "fr")
+	assertPage(t, page, http.StatusOK, `data-refresh-url="/screen/ranking?lang=fr&amp;round=r2"`, `title="Duo"`,
+		"Pas encore commencée.", `<a href="/screen/?lang=fr&amp;round=r2" aria-current="page">Duo</a>`, `<a href="/screen/?lang=fr">Toutes</a>`)
+	if body := page.Body.String(); strings.Contains(body, "Anna") || strings.Contains(body, `class="clock"`) {
+		t.Errorf("the Duo screen shows Solo or a clock:\n%s", body)
+	}
+
+	solo := get(t, router, "/screen/ranking?round=r1").Body.String()
+	if !strings.Contains(solo, "Anna") || strings.Contains(solo, `title="Duo"`) {
+		t.Errorf("the Solo screen does not show Solo alone:\n%s", solo)
+	}
+	assertPage(t, get(t, router, "/screen/ranking?round=deleted"), http.StatusOK, "Anna", `<a href="/screen/?lang=en" aria-current="page">All</a>`)
+}
+
+func TestBigScreenRoundPickerKeepsTheTunnelKey(t *testing.T) {
+	deps := newDeps(t)
+	runningContest(t, deps)
+	query := url.Values{"key": {screenKeyOf(deps)}, "lang": {"en"}, "round": {"r2"}}.Encode()
+	assertPage(t, get(t, server.NewTunnelRouter(deps), "/screen/ranking?key="+screenKeyOf(deps)), http.StatusOK,
+		`<a href="/screen/?`+strings.ReplaceAll(query, "&", "&amp;")+`">Duo</a>`)
+}
+
+func TestBigScreenHasNoRoundPickerWithASingleRound(t *testing.T) {
+	deps := newDeps(t)
+	apptest.SetSetup(t, deps, contest.Setup{
+		Contest: contest.Contest{Name: "Puzzle day"},
+		Rounds:  []contest.RoundSetup{{ID: "r1", Name: "Solo", PieceTotal: 500, TimeLimitSeconds: 5400}},
+	})
+	res := get(t, server.NewLocalhostRouter(deps), "/screen/ranking")
+	if strings.Contains(res.Body.String(), "screen-choices") {
+		t.Errorf("a single round has a round picker:\n%s", res.Body.String())
 	}
 }
 

@@ -177,6 +177,40 @@ body.screen {
   overflow-wrap: anywhere;
 }
 
+/* Kept dim and small: the room watches the ranking, only whoever runs the screen needs the picker. Fixed in a corner
+   so a long ranking never pushes it off screen; the padding lets the last row scroll clear of it. */
+#screen-ranking:has(.screen-choices) {
+  padding-bottom: 3em;
+}
+
+.screen-choices {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 50vw;
+  background: #000;
+  font-size: 0.4em;
+}
+
+.screen-choices a {
+  min-width: 0;
+  max-width: 20em;
+  padding: 0.8em 1em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #555;
+  text-decoration: none;
+}
+
+.screen-choices a[aria-current="page"] {
+  color: #999;
+  text-decoration: underline;
+}
+
 .qr-link {
   display: inline-block;
   margin: 0.5rem 1rem 0.5rem 0;

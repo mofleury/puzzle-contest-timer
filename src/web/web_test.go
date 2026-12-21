@@ -152,6 +152,7 @@ func TestRenderPartGivesOneTemplateWithoutTheLayout(t *testing.T) {
 		LaptopNowMS int64
 		ContestName string
 		Rounds      []struct{}
+		Choices     []struct{}
 	}{}); err != nil {
 		t.Fatal(err)
 	}

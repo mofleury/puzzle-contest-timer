@@ -28,6 +28,51 @@ func TestBigScreenShowsANewFinishWithoutAReload(t *testing.T) {
 	}
 }
 
+func TestBigScreenKeepsThePickedRoundAcrossRefreshes(t *testing.T) {
+	deps := newFastDeps(t)
+	runningContest(t, deps)
+	base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
+	p := openPage(t, 1920, 1080)
+	p.do(chromedp.Navigate(base+"/screen/"), chromedp.WaitVisible(".screen-table"))
+	p.do(chromedp.Click(`.screen-choices a[href*="round=r2"]`), chromedp.WaitVisible(`.screen-round-name[title="Duo"]`))
+	p.run(`window.notReloaded = true`)
+	record(t, deps, contest.RoundStarted{RoundID: "r2"})
+
+	p.waitFor(`document.querySelector("#screen-ranking .clock") !== null`)
+	if !eval[bool](p, `window.notReloaded === true && !document.getElementById("screen-ranking").textContent.includes("Anna")`) {
+		t.Error("the screen was reloaded or left Duo")
+	}
+}
+
+func TestBigScreenRoundPickerStaysInViewOverALongRanking(t *testing.T) {
+	deps := newFastDeps(t)
+	runningContest(t, deps)
+	start := deps.Contests.Current().State().Rounds[0].Start()
+	for number := 10; number < 40; number++ {
+		addTeam(t, deps, number, "r1", fmt.Sprintf("Player %d", number))
+		record(t, deps, contest.FinishRecorded{FinishID: fmt.Sprintf("f%d", number), Number: number, TapTime: start.Add(time.Duration(number) * time.Minute), Judge: "j1"})
+	}
+	base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
+	p := openPage(t, 1920, 1080)
+	p.do(chromedp.Navigate(base+"/screen/"), chromedp.WaitVisible(".screen-choices"))
+
+	inView := `(() => { const r = document.querySelector(".screen-choices").getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()`
+	if !eval[bool](p, `document.documentElement.scrollHeight > innerHeight`) {
+		t.Fatal("the ranking fits the screen, the test proves nothing")
+	}
+	if !eval[bool](p, inView) {
+		t.Error("the round picker is off screen at the top of a long ranking")
+	}
+	p.run(`scrollTo(0, document.documentElement.scrollHeight)`)
+	if !eval[bool](p, inView) {
+		t.Error("the round picker is off screen at the end of a long ranking")
+	}
+	lastRowClear := `document.querySelector(".screen-table tr:last-child").getBoundingClientRect().bottom <= document.querySelector(".screen-choices").getBoundingClientRect().top`
+	if !eval[bool](p, lastRowClear) {
+		t.Error("the round picker covers the last row when scrolled to the end")
+	}
+}
+
 type clockSample struct {
 	Clock       string `json:"clock"`
 	LaptopNowMS string `json:"laptopNowMs"`

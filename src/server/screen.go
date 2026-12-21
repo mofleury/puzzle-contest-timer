@@ -3,8 +3,10 @@ package server
 import (
 	"crypto/subtle"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"sync"
 	"time"
 
@@ -71,10 +73,19 @@ type screenRanking struct {
 	LaptopNowMS int64
 	ContestName string
 	Rounds      []screenRound
+	Choices     []screenChoice
+}
+
+// screenChoice is a link in the round picker; an empty Name is the choice of all started rounds.
+type screenChoice struct {
+	Name     string
+	URL      string
+	Selected bool
 }
 
 type screenRound struct {
 	Name         string
+	Started      bool
 	StartMS      int64
 	LimitMS      int64
 	Clock        string
@@ -114,14 +125,11 @@ func (h handlers) screenPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.Screens.seen(h.route, time.Now())
-	query := url.Values{"lang": {lang}}
-	if h.screen.keyRequired {
-		query.Set("key", r.URL.Query().Get("key"))
-	}
+	query := h.screenQuery(r, lang)
 	h.render(w, lang, "screen", screenView{
 		RefreshURL: "/screen/ranking?" + query.Encode(),
 		RefreshMS:  h.screenRefresh().Milliseconds(),
-		Ranking:    newScreenRanking(store.State(), time.Now()),
+		Ranking:    newScreenRanking(store.State(), time.Now(), query),
 	})
 }
 
@@ -132,41 +140,77 @@ func (h handlers) screenRankingPart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.Screens.seen(h.route, time.Now())
-	h.renderPart(w, lang, "screen", "ranking", newScreenRanking(store.State(), time.Now()))
+	h.renderPart(w, lang, "screen", "ranking", newScreenRanking(store.State(), time.Now(), h.screenQuery(r, lang)))
 }
 
-// newScreenRanking shows the started rounds only, and in each only the teams with a time or a count.
-func newScreenRanking(state contest.State, now time.Time) screenRanking {
+// screenQuery is what the screen's own links carry: the language, the key when needed and the round shown.
+func (h handlers) screenQuery(r *http.Request, lang string) url.Values {
+	query := url.Values{"lang": {lang}}
+	if h.screen.keyRequired {
+		query.Set("key", r.URL.Query().Get("key"))
+	}
+	if round := r.URL.Query().Get("round"); round != "" {
+		query.Set("round", round)
+	}
+	return query
+}
+
+// newScreenRanking shows the round in the query, started or not, or else every started round; in each only the teams
+// with a time or a count. An unknown round shows all, so a deleted round never leaves the screen blank.
+func newScreenRanking(state contest.State, now time.Time, query url.Values) screenRanking {
 	ranking := screenRanking{LaptopNowMS: now.UnixMilli(), ContestName: state.Contest.Name}
+	chosen := query.Get("round")
+	if !slices.ContainsFunc(state.Rounds, func(r contest.Round) bool { return r.ID == chosen }) {
+		chosen = ""
+	}
 	for _, round := range state.Rounds {
-		if !round.Started() {
-			continue
+		if round.ID == chosen || chosen == "" && round.Started() {
+			ranking.Rounds = append(ranking.Rounds, newScreenRound(state, round, now))
 		}
-		elapsed := max(now.Sub(round.Start()), 0)
-		view := screenRound{
-			Name:         round.Name,
-			StartMS:      round.Start().UnixMilli(),
-			LimitMS:      round.TimeLimit.Milliseconds(),
-			Clock:        clockText(elapsed),
-			Limit:        clockText(round.TimeLimit),
-			LimitReached: elapsed >= round.TimeLimit,
+	}
+	if len(state.Rounds) > 1 {
+		ranking.Choices = append(ranking.Choices, newScreenChoice("", "", chosen, query))
+		for _, round := range state.Rounds {
+			ranking.Choices = append(ranking.Choices, newScreenChoice(round.ID, round.Name, chosen, query))
 		}
-		for _, row := range contest.Ranking(state, round.ID) {
-			if row.Rank == 0 {
-				continue
-			}
-			view.Rows = append(view.Rows, screenRow{
-				Rank:         row.Rank,
-				Number:       row.Number,
-				Names:        row.Names,
-				Finished:     row.Finished,
-				Time:         clockText(row.Elapsed),
-				PiecesPlaced: row.PiecesPlaced,
-			})
-		}
-		ranking.Rounds = append(ranking.Rounds, view)
 	}
 	return ranking
+}
+
+func newScreenChoice(roundID, name, chosen string, query url.Values) screenChoice {
+	link := maps.Clone(query)
+	link.Del("round")
+	if roundID != "" {
+		link.Set("round", roundID)
+	}
+	return screenChoice{Name: name, URL: "/screen/?" + link.Encode(), Selected: roundID == chosen}
+}
+
+func newScreenRound(state contest.State, round contest.Round, now time.Time) screenRound {
+	view := screenRound{Name: round.Name, Started: round.Started()}
+	if !round.Started() {
+		return view
+	}
+	elapsed := max(now.Sub(round.Start()), 0)
+	view.StartMS = round.Start().UnixMilli()
+	view.LimitMS = round.TimeLimit.Milliseconds()
+	view.Clock = clockText(elapsed)
+	view.Limit = clockText(round.TimeLimit)
+	view.LimitReached = elapsed >= round.TimeLimit
+	for _, row := range contest.Ranking(state, round.ID) {
+		if row.Rank == 0 {
+			continue
+		}
+		view.Rows = append(view.Rows, screenRow{
+			Rank:         row.Rank,
+			Number:       row.Number,
+			Names:        row.Names,
+			Finished:     row.Finished,
+			Time:         clockText(row.Elapsed),
+			PiecesPlaced: row.PiecesPlaced,
+		})
+	}
+	return view
 }
 
 // clockText is H:MM:SS, cut to the whole second; web/static/screen.js writes the same form.

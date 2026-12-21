@@ -19,9 +19,13 @@
   <section class="screen-round">
     <header>
       <h2 class="screen-round-name" title="{{.Name}}">{{.Name}}</h2>
+      {{if .Started}}
       <p class="clock" data-start-ms="{{.StartMS}}" data-limit-ms="{{.LimitMS}}" data-limit-text="{{t "screen.limit_reached" "limit" .Limit}}">{{if .LimitReached}}{{t "screen.limit_reached" "limit" .Limit}}{{else}}{{.Clock}}{{end}}</p>
+      {{end}}
     </header>
-    {{if .Rows}}
+    {{if not .Started}}
+    <p class="screen-empty">{{t "screen.not_started"}}</p>
+    {{else if .Rows}}
     <table class="screen-table">
       <tbody>
         {{range .Rows}}
@@ -43,4 +47,11 @@
   <p class="screen-empty">{{t "screen.no_round"}}</p>
   {{end}}
 </div>
+{{with .Choices}}
+<nav class="screen-choices" aria-label="{{t "screen.choices"}}">
+  {{range .}}
+  <a href="{{.URL}}"{{if .Selected}} aria-current="page"{{end}}>{{if .Name}}{{.Name}}{{else}}{{t "screen.all"}}{{end}}</a>
+  {{end}}
+</nav>
+{{end}}
 {{end}}
