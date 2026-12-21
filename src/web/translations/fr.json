@@ -128,6 +128,7 @@
   "nav.setup": "Préparation",
   "nav.rounds": "Manches",
   "nav.judges": "Juges et appareils",
+  "footer.version": "Chronomètre de concours de puzzle {version}",
   "header.views": "Vues",
   "header.status": "État",
   "header.todo": "À faire : {count}",

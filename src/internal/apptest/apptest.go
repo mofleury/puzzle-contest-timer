@@ -19,6 +19,9 @@ import (
 	"github.com/mofleury/puzzle-contest-timer/web"
 )
 
+// Version is the app version the pages show in tests.
+const Version = "v0.0.0-test"
+
 // NewDeps gives the routers an empty contest whose log and setup are in a temporary folder, the embedded pages, a logger that
 // fails the test on an error, and no tunnel open: its config is in a temporary folder, Save and test opens a fake
 // tunnel that is up and waits 2 s at most.
@@ -36,7 +39,7 @@ func NewDepsIn(t *testing.T, dataDir string) server.Deps {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { all.Close() })
-	pages, err := web.New(web.Embedded, false)
+	pages, err := web.New(web.Embedded, false, Version)
 	if err != nil {
 		t.Fatal(err)
 	}

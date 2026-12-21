@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/internal/apptest"
 	"github.com/mofleury/puzzle-contest-timer/server"
 	"github.com/mofleury/puzzle-contest-timer/tunnel"
 )
@@ -27,7 +28,8 @@ func TestEveryOrganizerPageHasTheSameHeaderWithItsViewCurrent(t *testing.T) {
 		t.Run(page.path, func(t *testing.T) {
 			res := get(t, router, page.path)
 			assertPage(t, res, http.StatusOK, `<header class="app-header`, page.current, `title="Puzzle day"`, `<span class="contest-button-name">Puzzle day</span>`,
-				`href="/"`, `href="/judges"`, `href="/log"`, `href="/setup"`, `id="app-status"`, `hreflang="fr"`)
+				`href="/"`, `href="/judges"`, `href="/log"`, `href="/setup"`, `id="app-status"`, `hreflang="fr"`,
+				`<footer class="app-footer no-print">Puzzle contest timer `+apptest.Version+`</footer>`)
 			header := between(res.Body.String(), `<header class="app-header`, `</header>`)
 			for _, action := range []string{`/screen/`, `/badges`, "Set up the tunnel"} {
 				if strings.Contains(header, action) {

@@ -46,7 +46,7 @@ func TestTranslationFilesHaveTheSameKeysAndPlaceholders(t *testing.T) {
 
 func newWeb(t *testing.T, files fs.FS, reload bool) *web.Web {
 	t.Helper()
-	w, err := web.New(files, reload)
+	w, err := web.New(files, reload, "dev")
 	if err != nil {
 		t.Fatal(err)
 	}

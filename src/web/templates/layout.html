@@ -32,6 +32,10 @@
 <script type="module" src="/static/contestmenu.js"></script>
 {{end}}
 
+{{define "app_footer"}}
+<footer class="app-footer no-print">{{t "footer.version" "version" version}}</footer>
+{{end}}
+
 {{define "header_status"}}
 <span hidden data-open-contest="{{.ContestID}}"></span>
 {{- $todo := t "header.todo" "count" .ToDo -}}

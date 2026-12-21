@@ -1,0 +1,47 @@
+# A pushed v* tag (git push origin v0.1.0) tests, packs and publishes a GitHub Release with one zip per platform; a tag
+# with a hyphen (v0.1.0-rc1) makes a pre-release. Run by hand from the Actions tab, it tests and packs only: the zips
+# are attached to the run, nothing is published.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: src/go.mod
+          cache-dependency-path: src/go.sum
+
+      - name: Test
+        run: CHROME_PATH="$(command -v google-chrome)" ./test.sh -count=1
+
+      - name: Pack
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="$GITHUB_REF_NAME"; else version="dev-${GITHUB_SHA::7}"; fi
+          ./release.sh "$version"
+
+      - name: Keep the zips on the run
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: zips
+          path: dist/release/*.zip
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/release/*.zip --verify-tag --title "$GITHUB_REF_NAME" --generate-notes $prerelease

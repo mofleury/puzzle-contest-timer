@@ -128,6 +128,7 @@
   "nav.setup": "Setup",
   "nav.rounds": "Rounds",
   "nav.judges": "Judges and devices",
+  "footer.version": "Puzzle contest timer {version}",
   "header.views": "Views",
   "header.status": "Status",
   "header.todo": "To do: {count}",

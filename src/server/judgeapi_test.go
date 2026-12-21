@@ -42,7 +42,7 @@ func openDeps(t *testing.T, dir string) (server.Deps, *eventlog.Log) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, err := web.New(web.Embedded, false)
+	w, err := web.New(web.Embedded, false, "dev")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -573,7 +573,7 @@ func TestNothingIsAcknowledgedWhenTheItemsCannotBeLogged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, err := web.New(web.Embedded, false)
+	w, err := web.New(web.Embedded, false, "dev")
 	if err != nil {
 		t.Fatal(err)
 	}

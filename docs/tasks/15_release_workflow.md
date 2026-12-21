@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: active; depends on: none
 Labels:
 
 # 15: Release workflow
@@ -24,7 +24,13 @@ unsigned: the first start's SmartScreen and Gatekeeper warnings are for the quic
 guide (task 06) to explain. Repository is public, MIT licensed (2026-12-21).
 
 ## State
-Not started.
+Built, not yet run on GitHub: the version in `main.version` (`build.sh` stamps `VERSION`, `dev` otherwise), shown by
+the `app_footer` template on the four organizer pages; `release.sh` (build, `THIRD_PARTY_NOTICES.txt` from
+`go list -deps` over the four targets plus the Go standard library, zips with Python's `zipfile`, which keeps the
+executable bit); `.github/workflows/release.yml` (tag: test, pack, publish, pre-release for a tag with a hyphen; by
+hand: test and pack, zips attached to the run); `test.sh` and `build.sh` made executable in git; the release steps in
+`docs/developer_setup.md`. Left: push, a run by hand, a `v0.1.0-rc1` pre-release, then `v0.1.0`, one zip downloaded
+and started.
 
 ## Open questions
 - Settled (2026-12-21): the version shows in the organizer page's footer; the notices file is generated at release.

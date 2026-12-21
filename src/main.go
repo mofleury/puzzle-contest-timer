@@ -27,6 +27,9 @@ import (
 
 const tunnelTestTimeout = 15 * time.Second
 
+// version is set at build time by build.sh (-ldflags "-X main.version=...").
+var version = "dev"
+
 func main() {
 	dev := flag.Bool("dev", false, "serve templates, static files and translations from ./web on disk, reloaded on every request")
 	noBrowser := flag.Bool("no-browser", false, "do not open the admin page in the default browser at start")
@@ -59,7 +62,7 @@ func run(dev, opensBrowser bool, log *slog.Logger) error {
 	if dev {
 		files, reload = fs.FS(os.DirFS("web")), true
 	}
-	pages, err := web.New(files, reload)
+	pages, err := web.New(files, reload, version)
 	if err != nil {
 		return err
 	}

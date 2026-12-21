@@ -61,4 +61,21 @@ From the repository root:
   `server.Timings` are short, and waits with `waitFor`, never a long sleep.
 - Pre-commit hook: once per clone, `git config core.hooksPath .githooks`. Each commit then runs `test.sh` without the
   tests (formatting, vet, compiling), about 10 s.
-- `./build.sh`: the executables for Windows, macOS and Linux in `dist/`. Stop a running `dist/` executable first.
+- `./build.sh`: the executables for Windows, macOS and Linux in `dist/`. Stop a running `dist/` executable first They show
+  the version `dev` in the organizer pages' footer; `VERSION=v0.1.0 ./build.sh` stamps another.
+- `./release.sh v0.1.0`: `build.sh` with that version, then one zip per platform in `dist/release/`, each with the
+  executable, `LICENSE` and `THIRD_PARTY_NOTICES.txt` (the licences of the Go code built in, gathered at each run).
+
+## Release
+
+The workflow `.github/workflows/release.yml` runs on GitHub on a pushed `v*` tag: `test.sh`, `release.sh`, then a
+GitHub Release for the tag with the zips. A failing test stops it before anything is published.
+
+1. On an up-to-date `master` that passes `./test.sh`: `git tag v0.1.0`, then `git push origin v0.1.0`.
+2. Follow the run in the repository's **Actions** tab ("Release").
+3. Check the **Releases** page: the release has its four zips and generated notes. Download one and start the app.
+
+A tag with a hyphen (`v0.1.0-rc1`) makes a pre-release: a test of the workflow that is not offered as the latest
+version. A failed or unwanted release is undone with `gh release delete v0.1.0 --cleanup-tag` (or on the release's
+page, then `git push origin :refs/tags/v0.1.0`), and `git tag -d v0.1.0` locally. Run by hand ("Run workflow" in the
+Actions tab), the workflow tests and packs without publishing: the zips are attached to the run.

@@ -24,9 +24,10 @@ var Embedded fs.FS = embedded
 var Langs = []string{"en", "fr"}
 
 type Web struct {
-	files  fs.FS
-	reload bool
-	loaded *assets
+	files   fs.FS
+	reload  bool
+	version string
+	loaded  *assets
 }
 
 type assets struct {
@@ -34,13 +35,14 @@ type assets struct {
 	translations map[string]map[string]string
 }
 
-// New loads the files at once, so a broken template or translation file stops the app at start.
-func New(files fs.FS, reload bool) (*Web, error) {
+// New loads the files at once, so a broken template or translation file stops the app at start. The version is the
+// app's, which the pages show.
+func New(files fs.FS, reload bool, version string) (*Web, error) {
 	loaded, err := load(files)
 	if err != nil {
 		return nil, err
 	}
-	return &Web{files: files, reload: reload, loaded: loaded}, nil
+	return &Web{files: files, reload: reload, version: version, loaded: loaded}, nil
 }
 
 func (w *Web) assets() (*assets, error) {
@@ -71,8 +73,9 @@ func (w *Web) RenderPart(out io.Writer, lang, page, part string, data any) error
 		return err
 	}
 	tmpl.Funcs(template.FuncMap{
-		"t":    func(key string, args ...any) (string, error) { return a.translate(lang, key, args...) },
-		"lang": func() string { return lang },
+		"t":       func(key string, args ...any) (string, error) { return a.translate(lang, key, args...) },
+		"lang":    func() string { return lang },
+		"version": func() string { return w.version },
 	})
 	return tmpl.ExecuteTemplate(out, part, data)
 }
@@ -155,8 +158,12 @@ func load(files fs.FS) (*assets, error) {
 	if err != nil {
 		return nil, err
 	}
-	// "t" and "lang" are set per language in Render; parsing only needs them to exist.
-	funcs := template.FuncMap{"t": func(string, ...any) (string, error) { return "", nil }, "lang": func() string { return "" }}
+	// The funcs are set in Render; parsing only needs them to exist.
+	funcs := template.FuncMap{
+		"t":       func(string, ...any) (string, error) { return "", nil },
+		"lang":    func() string { return "" },
+		"version": func() string { return "" },
+	}
 	for _, name := range names {
 		if path.Base(name) == "layout.html" {
 			continue

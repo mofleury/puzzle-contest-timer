@@ -213,6 +213,14 @@ body.organizer main {
   padding: 1rem;
 }
 
+.app-footer {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 0.5rem 1rem 1rem;
+  color: #555;
+  font-size: 0.8rem;
+}
+
 /* The header keeps one height and the status one size whatever the texts: they are cut with "…" and shown in full
    on hover, so nothing moves under the organizer's finger when a status changes. */
 .app-header {
