@@ -9,7 +9,7 @@ set aside. How it is done is in `src/`, each package's header giving its role. T
 Timing and ranking of a jigsaw puzzle contest: one shared clock per round, judges recording finishes on their own
 phones, a live ranking on a big screen, results exported as CSV.
 
-- The organizer runs it on their own laptop (Windows): one executable, no installation, no special hardware, no
+- The organizer runs it on their own laptop (Windows or macOS): one executable, no installation, no special hardware, no
   running cost. It serves every page itself and opens its own tunnel for the phones.
 - About 5 volunteer judges, on their own phones (iPhone or Android, in the browser), with a few minutes of training.
 - Up to about 200 teams, one or two big screens, rounds that may run at the same time.
@@ -116,7 +116,11 @@ chose each layout on a prototype with three variants (branch `prototype/organize
 - IDs come from `crypto.getRandomValues()`: `randomUUID` needs a secure context, which the local network lacks.
 - Nothing is sent while the outbox is empty: no polling (see the free plan's limits in [Tunnel](#tunnel)).
 - No Home Screen icon: judges stay in their browser tab and reopen the link or the QR code.
-- The service worker is registered only through the tunnel (HTTPS) and scoped to the judge page. It caches only
+- Offline support is on in every configuration: the outbox and resending work on every route. The service worker
+  (reloading the page offline) is registered wherever the browser allows one, a secure context: the tunnel, or the
+  laptop itself; the local network's plain HTTP gets none. A judge who switches route reaches another origin, so what
+  their phone had not sent is lost: accepted.
+- The service worker is scoped to the judge page. It caches only
   responses carrying the app's own header and treats any `ngrok-error-code` header as not from the app: ngrok's
   warning page comes with HTTP 200 and its error page with 404, and neither may ever be cached. Responses are told
   apart by headers, never by body text.
@@ -181,15 +185,6 @@ network.
 
 On the day: keep the laptop on mains power with sleep turned off, keep a paper list, export CSV regularly and copy the
 data folder to a USB stick during breaks.
-
-## Not in v1
-
-- Builds for other platforms than the organizer's Windows laptop.
-- QR scanning of badges: judges type the number.
-- Online registration and payment.
-- A Home Screen icon for the judge page.
-- Withdrawal or disqualification statuses.
-- Zones or rounds assigned to judges: any judge records any team.
 
 ## Open with the organizer
 

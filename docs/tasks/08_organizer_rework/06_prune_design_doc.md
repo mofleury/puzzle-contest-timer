@@ -30,6 +30,9 @@ code wonder why? Keep only the second, in as few lines as possible.
 
 ## State
 Pruned 2026-12-21 (448 lines to 197); `08_organizer_rework/DESIGN.md` folded in and removed. Waits for the
+Organizer's answers (2026-12-21): macOS is supported (a helper's laptop is likely a Mac): the doc says Windows or
+macOS. Offline support is on in every configuration; losing unsent items when a judge switches route is accepted:
+written in Judge page and offline. "Not in v1" removed.
 organizer to read the result. To check against the new file:
 
 - Kept, shortened: Problem and conditions (was Goal and users; the users table dropped, the conditions kept);
