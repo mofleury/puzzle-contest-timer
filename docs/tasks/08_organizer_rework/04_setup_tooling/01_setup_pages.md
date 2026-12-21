@@ -34,8 +34,8 @@ the setup pages, one level of Undo in a fixed message, a new team's number prefi
 export and Badges).
 
 ## Open questions
-- The team panel when the participant is missing: a way to add them without leaving the team being edited, if the
-  organizer finds the trip to the Participants tab too long once the pages are built. Ask after trying them.
+- Dropped 2026-12-21: adding a participant from inside the team panel; the organizer will see after testing with
+  Emi.
 
 ## Outcome
 Built:

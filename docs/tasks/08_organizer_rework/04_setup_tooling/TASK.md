@@ -29,6 +29,4 @@ Done.
   (`setuppages.go`, `setup.html`, `setup.js`; CSV in `importcsv.go` and `contest/csvimport.go`; automatic numbers in
   `contest/numbers.go`). Each subtask's Outcome lists its strings.
 - The judge PIN, QR codes and big screen links moved to `/judges` (`05_in_round_redesign/03_judges_and_devices`).
-- Still to ask the organizer once they try the pages (01's open question): whether adding a participant from inside
-  the team panel is wanted.
 - Decisions taken without the organizer: `08_organizer_rework/DECISIONS_TO_REVIEW.md`.
