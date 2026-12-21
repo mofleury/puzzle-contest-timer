@@ -18,7 +18,7 @@ import (
 
 const maxImportBytes = 5 << 20
 
-var csvHeader = []string{"number", "round", "team name", "participant"}
+var csvHeader = []string{"round", "team name", "participant"}
 
 func (h handlers) exportTeams(w http.ResponseWriter, r *http.Request) {
 	writeCSV(w, "teams.csv", csvHeader, h.Contests.Current().Setup().ExportRows())
@@ -80,7 +80,7 @@ func (h handlers) planImport(setup contest.Setup, state contest.State, data []by
 	var rows []contest.ImportRow
 	for _, record := range records {
 		f := record.Fields
-		rows = append(rows, contest.ImportRow{Line: record.Line, Number: f[0], Round: f[1], TeamName: f[2], Participant: f[3]})
+		rows = append(rows, contest.ImportRow{Line: record.Line, Round: f[0], TeamName: f[1], Participant: f[2]})
 	}
 	return contest.PlanImport(setup, state, rows), nil
 }
@@ -168,15 +168,16 @@ func parseCSV(data []byte, titles []string) ([]csvRecord, error) {
 // importPreview is the Import and export tab after a file was chosen: Rounds is set for a rounds file, the teams'
 // lists are used otherwise.
 type importPreview struct {
-	CSV             string
-	Rounds          *roundsChanges
-	Refused         []formError
-	Added           []importTeam
-	Changed         []importChange
-	Removed         []importTeam
-	NewParticipants []string
-	Unchanged       bool
-	Problems        []importProblem
+	CSV                 string
+	Rounds              *roundsChanges
+	Refused             []formError
+	Added               []importTeam
+	Changed             []importChange
+	Removed             []importTeam
+	NewParticipants     []string
+	RemovedParticipants []string
+	Unchanged           bool
+	Problems            []string
 }
 
 type importTeam struct {
@@ -187,8 +188,6 @@ type importTeam struct {
 }
 
 type importChange struct{ Before, After importTeam }
-
-type importProblem struct{ Line, Text string }
 
 func (p *importPreview) fill(plan contest.ImportPlan) {
 	p.Refused = append(p.Refused, plan.Refused...)
@@ -205,6 +204,7 @@ func (p *importPreview) fill(plan contest.ImportPlan) {
 		p.Removed = append(p.Removed, importTeamOf(team))
 	}
 	p.NewParticipants = plan.NewParticipants
+	p.RemovedParticipants = plan.RemovedParticipants
 	p.Unchanged = plan.Unchanged()
 }
 
@@ -212,10 +212,10 @@ func importTeamOf(team contest.TeamView) importTeam {
 	return importTeam{Number: team.Number, Round: team.Round, Name: team.Name, Members: strings.Join(team.Members, ", ")}
 }
 
-func (h handlers) importProblems(lang string, refused []formError) []importProblem {
-	var problems []importProblem
+func (h handlers) importProblems(lang string, refused []formError) []string {
+	var problems []string
 	for _, refusal := range refused {
-		problems = append(problems, importProblem{Line: refusal.Args["line"], Text: h.refusalText(lang, refusal)})
+		problems = append(problems, h.refusalText(lang, refusal))
 	}
 	return problems
 }

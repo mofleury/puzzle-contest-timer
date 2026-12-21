@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: active; depends on: none
 Labels:
 
 # 13: CSV format review
@@ -35,13 +35,15 @@ Start from the organizer's look at the format: the changes it brings may touch t
 (Setup and its edits).
 
 ## State
-Not started.
+Built and tested (`./test.sh` passes): the number column is gone (a number column in an old file is ignored), teams
+are found by round and team name or sole participant, the two team name rules are in `Setup.check` (so the Teams tab
+refuses them too), the participants left in no team are removed and listed in the preview, the refused lines are a
+plain list, and a started round's missing team is listed with the line errors. No migration of saved setups: still
+in alpha, nobody has used the app (organizer, 2026-12-21). `Setup.WithTeam` names a team of several after its members.
+Left: the organizer's look at an export and a filled-in template, and the wording of the new texts.
 
 ## Open questions
 - What the organizer finds when filling in the template.
-- A setup saved before the rule may hold an unnamed team of two or more, or two teams of a round with the same
-  name: what the Teams tab and the export do with them (likely: the store refuses the next save until fixed, and the
-  Teams tab shows which).
 
 ## Outcome
 (filled when done)

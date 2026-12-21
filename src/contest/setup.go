@@ -127,10 +127,14 @@ func newID(prefix string, count int, used func(string) bool) string {
 	}
 }
 
-// WithTeam adds a team with no team name whose members are found by name, adding the participants no one has yet.
+// WithTeam adds a team whose members are found by name, adding the participants no one has yet. A team of one has no
+// team name; a team of several, which must have one, is named after its members.
 func (s Setup) WithTeam(number int, roundID string, memberNames ...string) Setup {
 	next := s.clone()
 	team := TeamSetup{Number: number, RoundID: roundID}
+	if len(memberNames) > 1 {
+		team.Name = strings.Join(memberNames, ", ")
+	}
 	for _, name := range memberNames {
 		participant, found := next.participantByName(name)
 		if !found {
@@ -177,8 +181,10 @@ func (s Setup) check() error {
 	}
 	numbers := map[int]bool{}
 	inRound := map[string]bool{}
+	teamNames := map[string]bool{}
 	for _, team := range s.Teams {
 		round, found := s.round(team.RoundID)
+		nameKey := round.ID + "\x00" + canonicalName(team.Name)
 		switch {
 		case team.Number <= 0:
 			return refuse("team_number")
@@ -188,8 +194,13 @@ func (s Setup) check() error {
 			return refuse("team_round")
 		case len(team.MemberIDs) == 0:
 			return refuse("team_names")
+		case len(team.MemberIDs) > 1 && strings.TrimSpace(team.Name) == "":
+			return refuse("team_name_required")
+		case strings.TrimSpace(team.Name) != "" && teamNames[nameKey]:
+			return refuse("team_name_used", "name", team.Name, "round", round.Name)
 		}
 		numbers[team.Number] = true
+		teamNames[nameKey] = true
 		for _, id := range team.MemberIDs {
 			name, known := names[id]
 			if !known {

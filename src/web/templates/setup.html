@@ -279,10 +279,7 @@
   {{if .Problems}}
   <div class="error" role="alert" id="import-refused">
     <p>{{t "setup.preview_refused"}}</p>
-    <table class="list">
-      <thead><tr><th>{{t "setup.preview_line"}}</th><th>{{t "setup.preview_problem"}}</th></tr></thead>
-      <tbody>{{range .Problems}}<tr><td>{{.Line}}</td><td>{{.Text}}</td></tr>{{end}}</tbody>
-    </table>
+    <ul>{{range .Problems}}<li>{{.}}</li>{{end}}</ul>
   </div>
   <p class="page-actions"><a class="button" href="/setup/import">{{t "setup.preview_cancel"}}</a></p>
   {{else if .Unchanged}}
@@ -298,6 +295,8 @@
   <ul id="import-removed">{{range .Removed}}<li>{{template "import_team" .}}</li>{{end}}</ul>{{end}}
   {{if .NewParticipants}}<h3>{{t "setup.preview_participants" "count" (len .NewParticipants)}}</h3>
   <ul id="import-participants">{{range .NewParticipants}}<li>{{.}}</li>{{end}}</ul>{{end}}
+  {{if .RemovedParticipants}}<h3>{{t "setup.preview_participants_removed" "count" (len .RemovedParticipants)}}</h3>
+  <ul id="import-participants-removed">{{range .RemovedParticipants}}<li>{{.}}</li>{{end}}</ul>{{end}}
   <form method="post" action="/setup/import/confirm" class="row">
     <input type="hidden" name="csv" value="{{.CSV}}">
     <button type="submit" class="primary" id="import-confirm">{{t "setup.preview_confirm"}}</button>

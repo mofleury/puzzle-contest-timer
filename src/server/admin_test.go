@@ -130,22 +130,22 @@ func TestImportPreviewSavesNothingAndConfirmAssignsNumbersInFileOrder(t *testing
 	setupContest(t, deps)
 	router := server.NewLocalhostRouter(deps)
 	addTeam(t, deps, 102, "r1", "Existing")
-	file := "\xef\xbb\xbfround,number,participant,team name\nsolo,,Anna,\nSolo,,Paul,\nDUO,5,Zoé,\nSolo,102,Existing,\n\n"
+	file := "\xef\xbb\xbfround,participant,team name\nsolo,Anna,\nSolo,Paul,\nDUO,Zoé,\nSolo,Existing,\n\n"
 
 	assertPage(t, postCSV(t, router, file), http.StatusOK, "Teams added: 3", "Confirm the import", "Anna", "Zoé")
 	assertTeams(t, deps, `102 r1: Existing ["Existing"]`)
 
 	assertRedirect(t, confirmImport(t, router, file), "/setup/import?undo=1")
-	assertTeams(t, deps, `102 r1: Existing ["Existing"]`, `101 r1: Anna ["Anna"]`, `103 r1: Paul ["Paul"]`, `5 r2: Zoé ["Zoé"]`)
+	assertTeams(t, deps, `102 r1: Existing ["Existing"]`, `101 r1: Anna ["Anna"]`, `103 r1: Paul ["Paul"]`, `201 r2: Zoé ["Zoé"]`)
 	assertPage(t, get(t, router, "/setup/import?undo=1"), http.StatusOK, "Import done: 3 added, 0 changed, 0 removed.", "Undo")
 }
 
-func TestImportReadsASemicolonFileAndGroupsRowsByTeamName(t *testing.T) {
+func TestImportReadsASemicolonFileGroupsRowsByTeamNameAndIgnoresANumberColumn(t *testing.T) {
 	deps := newDeps(t)
 	setupContest(t, deps)
 	router := server.NewLocalhostRouter(deps)
-	assertRedirect(t, confirmImport(t, router, "number;round;team name;participant\r\n7;Solo;;Anna\r\n;Duo;Twins;Zoé\r\n;Duo;Twins;Max\r\n"), "/setup/import?undo=1")
-	assertTeams(t, deps, `7 r1: Anna ["Anna"]`, `201 r2: Twins ["Zoé" "Max"]`)
+	assertRedirect(t, confirmImport(t, router, "number;round;team name;participant\r\n7;Solo;;Anna\r\n;Duo;Twins;Zoé\r\n;Duo;twins;Max\r\n"), "/setup/import?undo=1")
+	assertTeams(t, deps, `101 r1: Anna ["Anna"]`, `201 r2: Twins ["Zoé" "Max"]`)
 }
 
 func TestImportPreviewListsChangesAndRefusedLines(t *testing.T) {
@@ -153,26 +153,28 @@ func TestImportPreviewListsChangesAndRefusedLines(t *testing.T) {
 	setupContest(t, deps)
 	router := server.NewLocalhostRouter(deps)
 	addTeam(t, deps, 4, "r1", "Existing")
+	addTeam(t, deps, 201, "r2", "Léa", "Marc")
+	const kept = "round,team name,participant\nSolo,,Existing\nDuo,\"Léa, Marc\",Léa\n"
 
-	assertPage(t, postCSV(t, router, "number,round,team name,participant\n4,Solo,,Existing\n4,Solo,,Other\n"), http.StatusOK, "Teams changed: 1", "Participants created: 1")
-	assertPage(t, postCSV(t, router, "number,round,team name,participant\n4,Solo,,Existing\n"), http.StatusOK, "No change: the file matches the setup.")
-	assertPage(t, postCSV(t, router, "number,round,team name,participant\n"), http.StatusOK, "The file has no team.", "Nothing is imported.")
-	assertPage(t, postCSV(t, router, "number,round,team name,participant\n,Solo,,Ok\n,Trio,,Lost\n"), http.StatusOK, "Line 3: the round &#34;Trio&#34; does not exist.", "Nothing is imported.")
-	res := postCSV(t, router, "number,round,team name,participant\n,Trio,,Lost\n")
+	assertPage(t, postCSV(t, router, kept+"Duo,\"Léa, Marc\",Other\n"), http.StatusOK, "Teams changed: 1", "Participants created: 1",
+		"Participants removed, in no team any more: 1", "<li>Marc</li>")
+	assertPage(t, postCSV(t, router, kept+"Duo,\"Léa, Marc\",Marc\n"), http.StatusOK, "No change: the file matches the setup.")
+	assertPage(t, postCSV(t, router, "round,team name,participant\n"), http.StatusOK, "The file has no team.", "Nothing is imported.")
+	assertPage(t, postCSV(t, router, "round,team name,participant\nSolo,,Ok\nTrio,,Lost\n"), http.StatusOK, "<li>Line 3: the round &#34;Trio&#34; does not exist.</li>", "Nothing is imported.")
+	res := postCSV(t, router, "round,team name,participant\nTrio,,Lost\n")
 	if strings.Contains(res.Body.String(), "Confirm the import") {
 		t.Error("a refused file offers to confirm")
 	}
 
 	for name, test := range map[string]struct{ file, message string }{
-		"non-numeric number": {"number,round,team name,participant\nabc,Solo,,Ok\n", "Line 2: the number must be a whole number above 0."},
-		"missing column":     {"number,round,participant\n1,Solo,Ok\n", "The first line must hold the titles"},
-		"the old columns":    {"number,names,round\n1,Ok,Solo\n", "The first line must hold the titles"},
+		"missing column":  {"round,participant\nSolo,Ok\n", "The first line must hold the titles"},
+		"the old columns": {"number,names,round\n1,Ok,Solo\n", "The first line must hold the titles"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			assertPage(t, postCSV(t, router, test.file), http.StatusOK, test.message)
 		})
 	}
-	if len(teamsOf(deps)) != 1 {
+	if len(teamsOf(deps)) != 2 {
 		t.Errorf("a preview changed the teams: %+v", teamsOf(deps))
 	}
 }
@@ -184,8 +186,8 @@ func TestConfirmingARefusedFileSavesNothingAndSaysWhy(t *testing.T) {
 	addTeam(t, deps, 4, "r1", "Existing")
 	record(t, deps, contest.RoundStarted{RoundID: "r1"})
 
-	assertRefused(t, router, confirmImport(t, router, "number,round,team name,participant\n9,Duo,,Zoé\n"), "Team 4 is in a round that has started")
-	assertRefused(t, router, confirmImport(t, router, "number,round,team name,participant\n,Trio,,Zoé\n"), "Line 2: the round &#34;Trio&#34; does not exist.")
+	assertRefused(t, router, confirmImport(t, router, "round,team name,participant\nDuo,,Zoé\n"), "Team 4 (Existing, round Solo) is missing from the file")
+	assertRefused(t, router, confirmImport(t, router, "round,team name,participant\nSolo,,Existing\nTrio,,Zoé\n"), "Line 3: the round &#34;Trio&#34; does not exist.")
 	assertTeams(t, deps, `4 r1: Existing ["Existing"]`)
 }
 
@@ -201,12 +203,12 @@ func TestExportGivesTheTeamsOneRowPerParticipantOrOnlyTheHeaders(t *testing.T) {
 	setupContest(t, deps)
 	router := server.NewLocalhostRouter(deps)
 	res := get(t, router, "/setup/export.csv")
-	if want := "\xef\xbb\xbfnumber;round;team name;participant\r\n"; res.Body.String() != want || !strings.Contains(res.Header().Get("Content-Disposition"), `filename="teams.csv"`) {
+	if want := "\xef\xbb\xbfround;team name;participant\r\n"; res.Body.String() != want || !strings.Contains(res.Header().Get("Content-Disposition"), `filename="teams.csv"`) {
 		t.Errorf("empty export %q", res.Body)
 	}
 	addTeam(t, deps, 201, "r2", "Léa", "Marc")
 	addTeam(t, deps, 101, "r1", "Anna")
-	want := "\xef\xbb\xbfnumber;round;team name;participant\r\n101;Solo;;Anna\r\n201;Duo;;Léa\r\n201;Duo;;Marc\r\n"
+	want := "\xef\xbb\xbfround;team name;participant\r\nSolo;;Anna\r\nDuo;Léa, Marc;Léa\r\nDuo;Léa, Marc;Marc\r\n"
 	if got := get(t, router, "/setup/export.csv").Body.String(); got != want {
 		t.Errorf("export %q", got)
 	}

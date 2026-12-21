@@ -148,9 +148,16 @@ func TestEverySetupKeepsItsOwnRules(t *testing.T) {
 		{"team_round", func(s *contest.Setup) { team(s, 3).RoundID = "r9" }},
 		{"team_names", func(s *contest.Setup) { team(s, 3).MemberIDs = nil }},
 		{"participant_twice", func(s *contest.Setup) { *s = s.WithTeam(4, "r1", "anna") }},
+		{"team_name_required", func(s *contest.Setup) { team(s, 3).Name = " " }},
+		{"team_name_used", func(s *contest.Setup) { team(s, 1).Name = " paul,  ZOÉ" }},
 	} {
 		t.Run(c.code, func(t *testing.T) { assertRefused(t, store, c.code, c.change) })
 	}
+}
+
+func TestATeamNameIsUniqueWithinItsRoundOnly(t *testing.T) {
+	store := twoRounds(t)
+	assertAccepted(t, store, func(s *contest.Setup) { team(s, 3).Name = "Paul, Zoé" })
 }
 
 func TestABrokenReferenceIsAnErrorNotARefusal(t *testing.T) {

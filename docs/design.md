@@ -34,10 +34,10 @@ phones, a live ranking on a big screen, results exported as CSV.
   pick a round, and any judge records any team.
 - Two participants never share a name: homonyms are told apart in the name itself ("Marie Martin (Lyon)").
 - Automatic numbers use the round's hundreds (Solo 101-199, Duos 201-299), best effort; a number once given never
-  changes. Why: the organizer (2026-12-20) expects fewer than 100 teams per round and at most nine rounds; the round
-  shows in the number at no cost in the UI, while ranges set per round would need a size and rules for a full range.
+  changes. Why: the organizer expects fewer than 100 teams per round and at most nine rounds; the round shows in the
+  number at no cost in the UI, while ranges set per round would need a size and rules for a full range.
 - Badges print all at once, or one team from its panel for a late fix: late fixes come one team at a time, so a
-  filter or a selection would add controls for nothing (the organizer, 2026-12-20).
+  filter or a selection would add controls for nothing.
 - What counts as a placed piece is the organizer's rule, applied by the judges when counting.
 
 ### Setup and its edits
@@ -51,12 +51,13 @@ may be lost and every decision is traced; the setup needs editing, CSV round tri
   renamed: that keeps the log meaningful. A team can still be added mid-round, for an emergency fix. Any other edit
   that contradicts the log is not refused: it shows as the existing flags (an unknown number).
 - The CSV is the complete list of teams, one row per participant: the organizer exports, edits in a spreadsheet and
-  imports again, which also deletes in batch. Nothing is saved before a preview of what changes is confirmed, and one
+  imports again, which also deletes in batch. Participants the file leaves in no team are deleted too, so a name
+  corrected in the file replaces the old one. Nothing is saved before a preview of what changes is confirmed, and one
   refused line refuses the whole file, so a file is never half applied.
 - The teams CSV has no number: a team is found again by its round and team name (case and spaces aside), and a
   blank team name means a team of one, found by its participant. A team found keeps its number; a new one gets an
-  automatic number, so a number always shows its round. Why: the organizer (2026-12-21) found asking for numbers
-  awkward, and a typed number could contradict its round. Hence team names are unique within a round, and a team of
+  automatic number, so a number always shows its round. Why: the organizer found asking for numbers awkward, and a
+  typed number could contradict its round. Hence team names are unique within a round, and a team of
   two or more has a name, in the file and on the Teams tab, so every export imports back. A team renamed or moved in
   the file, or a solo participant's name corrected, reads as a team removed and one added with a new number (refused
   in a started round): such fixes after badges are printed go through the Teams tab.
@@ -101,7 +102,7 @@ A flag clears when the facts change (a start correction, a team added) or when t
 
 Split by the organizer's jobs, not by kind of data: Rounds, Judges and devices, Log, Setup, under one shared header.
 Why: v1's Live page held every job of the day on one 4000 px page. The organizer chose each layout on a prototype
-with three variants (2026-12-20).
+with three variants.
 
 - **The header's status is three slots of fixed size, always shown** (to do, tunnel, clocks), each leading to where
   it is handled: a status that appears or grows pushes the views around it, and a problem hidden behind "+N" leads

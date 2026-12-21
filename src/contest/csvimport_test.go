@@ -18,8 +18,9 @@ func importSetup() contest.Setup {
 		},
 	}
 	setup = setup.WithTeam(101, "r1", "Anna")
+	setup = setup.WithTeam(102, "r1", "Bob")
 	setup = setup.WithTeam(201, "r2", "Léa", "Marc")
-	setup.Teams[1].Name = "Les deux"
+	setup.Teams[2].Name = "Les deux"
 	return setup
 }
 
@@ -36,7 +37,7 @@ func importState(startedRounds ...string) contest.State {
 }
 
 func csvRow(line int, fields ...string) contest.ImportRow {
-	return contest.ImportRow{Line: line, Number: fields[0], Round: fields[1], TeamName: fields[2], Participant: fields[3]}
+	return contest.ImportRow{Line: line, Round: fields[0], TeamName: fields[1], Participant: fields[2]}
 }
 
 func exportedRows(setup contest.Setup) []contest.ImportRow {
@@ -55,16 +56,24 @@ func refusedCodes(plan contest.ImportPlan) []string {
 	return codes
 }
 
+func numbers(teams []contest.TeamView) []int {
+	var numbers []int
+	for _, team := range teams {
+		numbers = append(numbers, team.Number)
+	}
+	return numbers
+}
+
 func TestAnExportImportedUnchangedChangesNothing(t *testing.T) {
 	setup := importSetup()
-	plan := contest.PlanImport(setup, importState("r1"), exportedRows(setup))
+	plan := contest.PlanImport(setup, importState("r1", "r2"), exportedRows(setup))
 	if len(plan.Refused) > 0 || !plan.Unchanged() || !reflect.DeepEqual(plan.Next, setup) {
 		t.Errorf("plan %+v", plan)
 	}
 }
 
-func TestTheExportIsOneRowPerParticipantByNumber(t *testing.T) {
-	want := [][]string{{"101", "Solo", "", "Anna"}, {"201", "Duo", "Les deux", "Léa"}, {"201", "Duo", "Les deux", "Marc"}}
+func TestTheExportIsOneRowPerParticipantByNumberWithoutTheNumber(t *testing.T) {
+	want := [][]string{{"Solo", "", "Anna"}, {"Solo", "", "Bob"}, {"Duo", "Les deux", "Léa"}, {"Duo", "Les deux", "Marc"}}
 	if got := importSetup().ExportRows(); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v", got)
 	}
@@ -73,38 +82,68 @@ func TestTheExportIsOneRowPerParticipantByNumber(t *testing.T) {
 	}
 }
 
-func TestTheFileIsTheCompleteListAddedChangedAndRemoved(t *testing.T) {
+func TestTheFileIsTheCompleteListOfTeamsAndParticipants(t *testing.T) {
 	plan := contest.PlanImport(importSetup(), importState(), []contest.ImportRow{
-		csvRow(2, "101", "solo", "", "Anna"),
-		csvRow(3, "101", "solo", "", "Paul"),
-		csvRow(4, "", "Solo", "", "Zoé"),
-		csvRow(5, "", "Duo", "Les trois", "Max"),
-		csvRow(6, "", "Duo", "Les trois", "Ida"),
+		csvRow(2, "solo", "", "Anna"),
+		csvRow(3, "Solo", "", "Zoé"),
+		csvRow(4, "Duo", "les deux", "Léa"),
+		csvRow(5, "Duo", "LES DEUX", "Paul"),
+		csvRow(6, "Duo", "Les trois", "Max"),
+		csvRow(7, "Duo", "Les trois", "Ida"),
 	})
 	if len(plan.Refused) > 0 {
 		t.Fatal(plan.Refused)
 	}
-	if len(plan.Added) != 2 || plan.Added[0].Number != 102 || plan.Added[1].Number != 202 {
-		t.Errorf("added %+v", plan.Added)
+	if got := numbers(plan.Added); !reflect.DeepEqual(got, []int{103, 202}) {
+		t.Errorf("added %v, want new numbers in the round's hundreds, 102 not given again", got)
 	}
-	if len(plan.Changed) != 1 || plan.Changed[0].After.Members[1] != "Paul" {
+	if len(plan.Changed) != 1 || plan.Changed[0].After.Number != 201 || plan.Changed[0].After.Name != "les deux" ||
+		!reflect.DeepEqual(plan.Changed[0].After.Members, []string{"Léa", "Paul"}) {
 		t.Errorf("changed %+v", plan.Changed)
 	}
-	if len(plan.Removed) != 1 || plan.Removed[0].Number != 201 {
-		t.Errorf("removed %+v", plan.Removed)
+	if got := numbers(plan.Removed); !reflect.DeepEqual(got, []int{102}) {
+		t.Errorf("removed %v", got)
 	}
-	if !reflect.DeepEqual(plan.NewParticipants, []string{"Paul", "Zoé", "Max", "Ida"}) {
+	if !reflect.DeepEqual(plan.NewParticipants, []string{"Zoé", "Paul", "Max", "Ida"}) {
 		t.Errorf("new participants %v", plan.NewParticipants)
 	}
-	if len(plan.Next.Participants) != 7 {
-		t.Errorf("the participants of a removed team stay: %+v", plan.Next.Participants)
+	if !reflect.DeepEqual(plan.RemovedParticipants, []string{"Bob", "Marc"}) {
+		t.Errorf("removed participants %v", plan.RemovedParticipants)
+	}
+	if len(plan.Next.Participants) != 6 {
+		t.Errorf("participants %+v", plan.Next.Participants)
 	}
 }
 
-func TestANumberFreedByTheImportIsNotReusedByIt(t *testing.T) {
-	plan := contest.PlanImport(importSetup(), importState(), []contest.ImportRow{csvRow(2, "", "Solo", "", "Zoé"), csvRow(3, "201", "Duo", "Les deux", "Léa"), csvRow(4, "201", "Duo", "Les deux", "Marc")})
-	if len(plan.Refused) > 0 || plan.Added[0].Number != 102 {
+func TestAParticipantInNoTeamBeforeTheImportIsRemovedToo(t *testing.T) {
+	setup := importSetup()
+	setup.Participants = append(setup.Participants, contest.Participant{ID: "p9", Name: "Noé"})
+	plan := contest.PlanImport(setup, importState(), exportedRows(setup))
+	if !reflect.DeepEqual(plan.RemovedParticipants, []string{"Noé"}) || plan.Unchanged() {
 		t.Errorf("%+v", plan)
+	}
+}
+
+func TestATeamIsFoundByItsRoundAndNameOrItsOnlyParticipant(t *testing.T) {
+	tests := map[string]struct {
+		rows           []contest.ImportRow
+		removed, added []int
+	}{
+		"team renamed":      {[]contest.ImportRow{csvRow(4, "Duo", "Les 2", "Léa"), csvRow(5, "Duo", "Les 2", "Marc")}, []int{201}, []int{202}},
+		"team of one named": {[]contest.ImportRow{csvRow(4, "Duo", "Les deux", "Léa"), csvRow(5, "Duo", "Les deux", "Marc"), csvRow(6, "Solo", "Bob's", "Bob")}, []int{102}, []int{103}},
+		"team moved":        {[]contest.ImportRow{csvRow(4, "Duo", "Les deux", "Léa"), csvRow(5, "Duo", "Les deux", "Marc"), csvRow(6, "Duo", "", "Bob")}, []int{102}, []int{202}},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			rows := append([]contest.ImportRow{csvRow(2, "Solo", "", "Anna")}, test.rows...)
+			if name == "team renamed" {
+				rows = append(rows, csvRow(6, "Solo", "", "Bob"))
+			}
+			plan := contest.PlanImport(importSetup(), importState(), rows)
+			if len(plan.Refused) > 0 || !reflect.DeepEqual(numbers(plan.Removed), test.removed) || !reflect.DeepEqual(numbers(plan.Added), test.added) {
+				t.Errorf("removed %v, added %v, refused %v", numbers(plan.Removed), numbers(plan.Added), plan.Refused)
+			}
+		})
 	}
 }
 
@@ -113,13 +152,10 @@ func TestEachLineBreakingARuleIsListed(t *testing.T) {
 		rows []contest.ImportRow
 		want []string
 	}{
-		"unknown round":          {[]contest.ImportRow{csvRow(2, "", "Trio", "", "A")}, []string{"csv_unknown_round:2"}},
-		"bad number":             {[]contest.ImportRow{csvRow(2, "x", "Solo", "", "A"), csvRow(3, "0", "Solo", "", "B")}, []string{"csv_bad_number:2", "csv_bad_number:3"}},
-		"missing participant":    {[]contest.ImportRow{csvRow(2, "9", "Solo", "", "")}, []string{"csv_missing_participant:2"}},
-		"rows disagree":          {[]contest.ImportRow{csvRow(2, "9", "Solo", "", "A"), csvRow(3, "9", "Duo", "", "B")}, []string{"csv_conflict:3"}},
-		"name disagrees":         {[]contest.ImportRow{csvRow(2, "9", "Solo", "X", "A"), csvRow(3, "9", "Solo", "", "B")}, []string{"csv_conflict:3"}},
-		"twice in a team":        {[]contest.ImportRow{csvRow(2, "9", "Solo", "", "A"), csvRow(3, "9", "Solo", "", " a ")}, []string{"csv_participant_twice:3"}},
-		"two teams of one round": {[]contest.ImportRow{csvRow(2, "9", "Solo", "", "A"), csvRow(3, "10", "Solo", "", "a")}, []string{"csv_participant_elsewhere:3"}},
+		"unknown round":          {[]contest.ImportRow{csvRow(2, "Trio", "", "A")}, []string{"csv_unknown_round:2"}},
+		"missing participant":    {[]contest.ImportRow{csvRow(2, "Solo", "X", ""), csvRow(3, "Solo", "", "")}, []string{"csv_missing_participant:2", "csv_missing_participant:3"}},
+		"twice in a team":        {[]contest.ImportRow{csvRow(2, "Duo", "X", "A"), csvRow(3, "Duo", "x", " a ")}, []string{"csv_participant_twice:3"}},
+		"two teams of one round": {[]contest.ImportRow{csvRow(2, "Solo", "", "A"), csvRow(3, "Solo", "X", "a")}, []string{"csv_participant_elsewhere:3"}},
 		"no row":                 {nil, []string{"csv_empty:"}},
 	}
 	for name, test := range tests {
@@ -131,25 +167,41 @@ func TestEachLineBreakingARuleIsListed(t *testing.T) {
 	}
 }
 
-func TestAStartedRoundsTeamIsNeitherRemovedNorMoved(t *testing.T) {
+func TestAStartedRoundsTeamIsNeitherRemovedRenamedNorMoved(t *testing.T) {
 	setup := importSetup()
-	removed := contest.PlanImport(setup, importState("r1"), []contest.ImportRow{csvRow(2, "201", "Duo", "Les deux", "Léa"), csvRow(3, "201", "Duo", "Les deux", "Marc")})
-	if got := refusedCodes(removed); !reflect.DeepEqual(got, []string{"csv_team_removed:"}) || removed.Refused[0].Args["number"] != "101" {
-		t.Errorf("removed: %v", got)
+	duo := exportedRows(setup)[2:]
+	tests := map[string][]contest.ImportRow{
+		"removed": duo,
+		"renamed": append(slices.Clone(duo), csvRow(6, "Solo", "Anna's", "Anna"), csvRow(7, "Solo", "", "Bob")),
+		"moved":   append(slices.Clone(duo), csvRow(6, "Duo", "", "Anna"), csvRow(7, "Solo", "", "Bob")),
 	}
-	renumbered := contest.PlanImport(setup, importState("r1"), append(exportedRows(setup)[1:], csvRow(9, "102", "Solo", "", "Anna")))
-	if got := refusedCodes(renumbered); !reflect.DeepEqual(got, []string{"csv_team_removed:"}) {
-		t.Errorf("renumbered: %v", got)
-	}
-	moved := contest.PlanImport(setup, importState("r1"), []contest.ImportRow{csvRow(2, "101", "Duo", "", "Anna"), csvRow(3, "201", "Duo", "Les deux", "Léa"), csvRow(4, "201", "Duo", "Les deux", "Marc")})
-	if got := refusedCodes(moved); !reflect.DeepEqual(got, []string{"csv_team_locked:2"}) {
-		t.Errorf("moved: %v", got)
+	for name, rows := range tests {
+		t.Run(name, func(t *testing.T) {
+			plan := contest.PlanImport(setup, importState("r1"), rows)
+			if got := refusedCodes(plan); len(got) == 0 || got[0] != "csv_team_removed:" {
+				t.Fatalf("got %v", got)
+			}
+			if args := plan.Refused[0].Args; args["number"] != "101" || args["team"] != "Anna" || args["round"] != "Solo" {
+				t.Errorf("args %v", args)
+			}
+		})
 	}
 }
 
-func TestAStartedRoundsTeamChangesItsNameAndMembers(t *testing.T) {
-	plan := contest.PlanImport(importSetup(), importState("r1"), []contest.ImportRow{csvRow(2, "101", "Solo", "Anna's team", "Anna"), csvRow(3, "101", "Solo", "Anna's team", "Paul"), csvRow(4, "201", "Duo", "Les deux", "Léa"), csvRow(5, "201", "Duo", "Les deux", "Marc")})
-	if len(plan.Refused) > 0 || len(plan.Changed) != 1 || plan.Changed[0].After.Name != "Anna's team" {
+func TestATeamMissingFromAStartedRoundIsListedWithTheLinesRefused(t *testing.T) {
+	rows := append(exportedRows(importSetup())[1:], csvRow(9, "Trio", "", "Zoé"))
+	if got := refusedCodes(contest.PlanImport(importSetup(), importState("r1"), rows)); !reflect.DeepEqual(got, []string{"csv_unknown_round:9", "csv_team_removed:"}) {
+		t.Errorf("got %v", got)
+	}
+}
+
+func TestAStartedRoundsTeamChangesItsMembersAndGainsTeams(t *testing.T) {
+	plan := contest.PlanImport(importSetup(), importState("r2"), []contest.ImportRow{
+		csvRow(2, "Solo", "", "Anna"), csvRow(3, "Solo", "", "Bob"),
+		csvRow(4, "Duo", "LES DEUX", "Léa"), csvRow(5, "Duo", "LES DEUX", "Paul"),
+		csvRow(6, "Duo", "", "Anna"),
+	})
+	if len(plan.Refused) > 0 || len(plan.Changed) != 1 || plan.Changed[0].After.Name != "LES DEUX" || !reflect.DeepEqual(numbers(plan.Added), []int{202}) {
 		t.Errorf("%+v", plan)
 	}
 }

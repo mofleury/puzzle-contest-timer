@@ -20,7 +20,8 @@ one. The same people in another round are another team.
 _Avoid_: Entrant, competitor, player
 
 **Team name**:
-The name a team is shown by; when the organizer gives none, it is its participants' names.
+The name a team is shown by, unique within its round; a team of one may have none and is shown by its participant's
+name.
 _Avoid_: Label, nickname
 
 **Participant**:

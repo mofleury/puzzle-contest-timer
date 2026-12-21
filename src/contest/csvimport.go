@@ -11,8 +11,8 @@ import (
 
 // ImportRow is a line of the file, its fields as typed (trimmed).
 type ImportRow struct {
-	Line                                 int
-	Number, Round, TeamName, Participant string
+	Line                         int
+	Round, TeamName, Participant string
 }
 
 // TeamView is a team as the preview shows it.
@@ -27,22 +27,22 @@ type TeamChange struct{ Before, After TeamView }
 
 // ImportPlan is what an import does. With Refused not empty, Next and the lists are not to be used.
 type ImportPlan struct {
-	Next            Setup
-	Added           []TeamView
-	Changed         []TeamChange
-	Removed         []TeamView
-	NewParticipants []string
-	Refused         []Refusal
+	Next                Setup
+	Added               []TeamView
+	Changed             []TeamChange
+	Removed             []TeamView
+	NewParticipants     []string
+	RemovedParticipants []string
+	Refused             []Refusal
 }
 
 // Unchanged tells that the file matches the setup.
 func (p ImportPlan) Unchanged() bool {
-	return len(p.Added)+len(p.Changed)+len(p.Removed)+len(p.NewParticipants) == 0
+	return len(p.Added)+len(p.Changed)+len(p.Removed)+len(p.NewParticipants)+len(p.RemovedParticipants) == 0
 }
 
 type importGroup struct {
 	line       int
-	number     int
 	roundID    string
 	teamName   string
 	members    []string
@@ -58,8 +58,21 @@ func canonicalName(name string) string {
 	return strings.ToLower(strings.Join(strings.Fields(name), " "))
 }
 
+// teamKey is what finds a team again in the file: its round and team name, or for a team of one with no name, its
+// round and participant. A team of several with no name has none.
+func teamKey(roundID, teamName string, members []string) string {
+	switch {
+	case strings.TrimSpace(teamName) != "":
+		return roundID + "\x00t" + canonicalName(teamName)
+	case len(members) == 1:
+		return roundID + "\x00p" + canonicalName(members[0])
+	}
+	return ""
+}
+
 // PlanImport checks the rows against the setup and the rounds that have started (state), and builds the setup the
-// file asks for. Teams are identified by number, participants by name.
+// file asks for. Teams are found again by teamKey and keep their number; participants are found by name, and those
+// the file leaves in no team are removed.
 func PlanImport(setup Setup, state State, rows []ImportRow) ImportPlan {
 	var plan ImportPlan
 	started := map[string]bool{}
@@ -72,56 +85,31 @@ func PlanImport(setup Setup, state State, rows []ImportRow) ImportPlan {
 	}
 
 	var groups []*importGroup
-	byKey := map[string]*importGroup{}
+	named := map[string]*importGroup{}
 	for _, row := range rows {
 		line := strconv.Itoa(row.Line)
 		round, found := setup.roundByName(row.Round)
-		number := 0
-		bad := false
 		switch {
 		case !found:
 			plan.Refused = append(plan.Refused, refuse("csv_unknown_round", "line", line, "round", row.Round))
-			bad = true
+			continue
 		case row.Participant == "":
 			plan.Refused = append(plan.Refused, refuse("csv_missing_participant", "line", line))
-			bad = true
-		}
-		if row.Number != "" {
-			n, err := strconv.Atoi(row.Number)
-			if err != nil || n <= 0 {
-				plan.Refused = append(plan.Refused, refuse("csv_bad_number", "line", line))
-				bad = true
-			}
-			number = n
-		}
-		if bad {
 			continue
 		}
-		key := ""
-		switch {
-		case number > 0:
-			key = "n" + strconv.Itoa(number)
-		case row.TeamName != "":
-			key = "t" + round.ID + "\x00" + canonicalName(row.TeamName)
+		var group *importGroup
+		if row.TeamName != "" {
+			group = named[teamKey(round.ID, row.TeamName, nil)]
 		}
-		group := byKey[key]
-		switch {
-		case key == "" || group == nil:
-			group = &importGroup{line: row.Line, number: number, roundID: round.ID, teamName: row.TeamName}
+		if group == nil {
+			group = &importGroup{line: row.Line, roundID: round.ID, teamName: row.TeamName}
 			groups = append(groups, group)
-			if key != "" {
-				byKey[key] = group
+			if row.TeamName != "" {
+				named[teamKey(round.ID, row.TeamName, nil)] = group
 			}
-		case group.roundID != round.ID || group.teamName != row.TeamName:
-			plan.Refused = append(plan.Refused, refuse("csv_conflict", "line", line, "number", row.Number, "other", strconv.Itoa(group.line)))
-			continue
 		}
 		if slices.ContainsFunc(group.members, func(m string) bool { return SameName(m, row.Participant) }) {
-			label := row.Number
-			if label == "" {
-				label = row.TeamName
-			}
-			plan.Refused = append(plan.Refused, refuse("csv_participant_twice", "line", line, "name", row.Participant, "number", label))
+			plan.Refused = append(plan.Refused, refuse("csv_participant_twice", "line", line, "name", row.Participant, "team", group.teamName))
 			continue
 		}
 		group.members = append(group.members, row.Participant)
@@ -129,7 +117,9 @@ func PlanImport(setup Setup, state State, rows []ImportRow) ImportPlan {
 	}
 
 	inRound := map[string]importSeen{}
+	inFile := map[string]*importGroup{}
 	for _, group := range groups {
+		inFile[teamKey(group.roundID, group.teamName, group.members)] = group
 		for i, name := range group.members {
 			key := group.roundID + "\x00" + canonicalName(name)
 			if first, taken := inRound[key]; taken && first.group != group {
@@ -142,23 +132,20 @@ func PlanImport(setup Setup, state State, rows []ImportRow) ImportPlan {
 		}
 	}
 
-	inFile := map[int]*importGroup{}
-	for _, group := range groups {
-		if group.number > 0 {
-			inFile[group.number] = group
+	groupOf := map[int]*importGroup{}
+	numberOf := map[*importGroup]int{}
+	for _, old := range setup.Teams {
+		view := setup.teamView(old)
+		group, kept := inFile[teamKey(old.RoundID, old.Name, view.Members)]
+		if _, claimed := numberOf[group]; kept && claimed {
+			kept = false
 		}
-	}
-	for _, group := range groups {
-		old, exists := setup.teamByNumber(group.number)
-		if exists && started[old.RoundID] && old.RoundID != group.roundID {
-			plan.Refused = append(plan.Refused, refuse("csv_team_locked", "line", strconv.Itoa(group.line), "number", strconv.Itoa(group.number)))
-		}
-	}
-	if len(plan.Refused) == 0 {
-		for _, old := range setup.Teams {
-			if _, kept := inFile[old.Number]; !kept && started[old.RoundID] {
-				plan.Refused = append(plan.Refused, refuse("csv_team_removed", "number", strconv.Itoa(old.Number)))
-			}
+		switch {
+		case kept:
+			groupOf[old.Number] = group
+			numberOf[group] = old.Number
+		case started[old.RoundID]:
+			plan.Refused = append(plan.Refused, refuse("csv_team_removed", "number", strconv.Itoa(old.Number), "team", shownName(view), "round", view.Round))
 		}
 	}
 	if len(plan.Refused) > 0 {
@@ -169,13 +156,10 @@ func PlanImport(setup Setup, state State, rows []ImportRow) ImportPlan {
 	for _, team := range setup.Teams {
 		used[team.Number] = true
 	}
-	for number := range inFile {
-		used[number] = true
-	}
 	for _, group := range groups {
-		if group.number == 0 {
-			group.number = AutoNumber(setup.RoundPosition(group.roundID), func(n int) bool { return used[n] })
-			used[group.number] = true
+		if _, kept := numberOf[group]; !kept {
+			numberOf[group] = AutoNumber(setup.RoundPosition(group.roundID), func(n int) bool { return used[n] })
+			used[numberOf[group]] = true
 		}
 	}
 
@@ -183,7 +167,7 @@ func PlanImport(setup Setup, state State, rows []ImportRow) ImportPlan {
 	next.Teams = nil
 	teamOf := map[*importGroup]TeamSetup{}
 	for _, group := range groups {
-		team := TeamSetup{Number: group.number, RoundID: group.roundID, Name: group.teamName}
+		team := TeamSetup{Number: numberOf[group], RoundID: group.roundID, Name: group.teamName}
 		for _, name := range group.members {
 			participant, found := next.participantByName(name)
 			if !found {
@@ -196,13 +180,13 @@ func PlanImport(setup Setup, state State, rows []ImportRow) ImportPlan {
 		teamOf[group] = team
 	}
 	for _, old := range setup.Teams {
-		group, kept := inFile[old.Number]
+		group, kept := groupOf[old.Number]
 		if !kept {
 			plan.Removed = append(plan.Removed, setup.teamView(old))
 			continue
 		}
 		team := teamOf[group]
-		if team.RoundID == old.RoundID && team.Name == old.Name && sameSet(team.MemberIDs, old.MemberIDs) {
+		if team.Name == old.Name && sameSet(team.MemberIDs, old.MemberIDs) {
 			next.Teams = append(next.Teams, old)
 			continue
 		}
@@ -210,14 +194,29 @@ func PlanImport(setup Setup, state State, rows []ImportRow) ImportPlan {
 		plan.Changed = append(plan.Changed, TeamChange{Before: setup.teamView(old), After: next.teamView(team)})
 	}
 	for _, group := range groups {
-		if _, existing := setup.teamByNumber(group.number); !existing {
+		if _, existing := groupOf[numberOf[group]]; !existing {
 			team := teamOf[group]
 			next.Teams = append(next.Teams, team)
 			plan.Added = append(plan.Added, next.teamView(team))
 		}
 	}
+	next.Participants = slices.DeleteFunc(next.Participants, func(p Participant) bool {
+		inTeam := slices.ContainsFunc(next.Teams, func(t TeamSetup) bool { return slices.Contains(t.MemberIDs, p.ID) })
+		if !inTeam && slices.ContainsFunc(setup.Participants, func(old Participant) bool { return old.ID == p.ID }) {
+			plan.RemovedParticipants = append(plan.RemovedParticipants, p.Name)
+		}
+		return !inTeam
+	})
 	plan.Next = next
 	return plan
+}
+
+// shownName is the team name, else its members' names, as the state shows a team.
+func shownName(team TeamView) string {
+	if team.Name != "" {
+		return team.Name
+	}
+	return strings.Join(team.Members, ", ")
 }
 
 func sameSet(a, b []string) bool {
@@ -230,14 +229,6 @@ func (s Setup) roundByName(name string) (RoundSetup, bool) {
 		return RoundSetup{}, false
 	}
 	return s.Rounds[i], true
-}
-
-func (s Setup) teamByNumber(number int) (TeamSetup, bool) {
-	i := slices.IndexFunc(s.Teams, func(t TeamSetup) bool { return t.Number == number })
-	if i < 0 {
-		return TeamSetup{}, false
-	}
-	return s.Teams[i], true
 }
 
 func (s Setup) teamView(team TeamSetup) TeamView {
@@ -253,7 +244,7 @@ func (s Setup) teamView(team TeamSetup) TeamView {
 	return view
 }
 
-// ExportRows is the setup as CSV rows (number, round, team name, participant), one per participant, teams by number.
+// ExportRows is the setup as CSV rows (round, team name, participant), one per participant, teams by number.
 func (s Setup) ExportRows() [][]string {
 	teams := slices.Clone(s.Teams)
 	slices.SortFunc(teams, func(a, b TeamSetup) int { return a.Number - b.Number })
@@ -261,7 +252,7 @@ func (s Setup) ExportRows() [][]string {
 	for _, team := range teams {
 		view := s.teamView(team)
 		for _, member := range view.Members {
-			rows = append(rows, []string{strconv.Itoa(team.Number), view.Round, team.Name, member})
+			rows = append(rows, []string{view.Round, team.Name, member})
 		}
 	}
 	return rows

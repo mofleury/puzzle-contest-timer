@@ -85,9 +85,10 @@ func TestBrowserMakesATeamFromParticipantsPickedByName(t *testing.T) {
 		t.Fatalf("%d members", got)
 	}
 
+	p.do(chromedp.SendKeys("#team-name", "Les Rapides"))
 	p.click(`#team-form button.primary`)
 	p.waitFor(toast("Team 201 added."))
-	assertTeams(t, deps, `101 r1: Paul Favre ["Paul Favre"]`, `201 r2: Paul Favre, Zoé Pittet ["Paul Favre" "Zoé Pittet"]`)
+	assertTeams(t, deps, `101 r1: Paul Favre ["Paul Favre"]`, `201 r2: Les Rapides ["Paul Favre" "Zoé Pittet"]`)
 
 	p.click(`#setup-toast button`)
 	p.waitFor(toast("Change undone."))
@@ -161,7 +162,7 @@ func TestBrowserImportsACSVThroughPreviewAndConfirmThenUndoes(t *testing.T) {
 	setupContest(t, deps)
 	addTeam(t, deps, 101, "r1", "Anna")
 	file := filepath.Join(t.TempDir(), "teams.csv")
-	content := "number;round;team name;participant\n101;Solo;;Anna\n;Duo;Twins;Zoé\n;Duo;Twins;Max\n;Trio;;Lost\n"
+	content := "round;team name;participant\nSolo;;Anna\nDuo;Twins;Zoé\nDuo;Twins;Max\nTrio;;Lost\n"
 	if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +173,7 @@ func TestBrowserImportsACSVThroughPreviewAndConfirmThenUndoes(t *testing.T) {
 	p.click(`form[action="/setup/import"] button`)
 	p.waitFor(`document.getElementById("import-refused").textContent.includes("Line 5") && document.getElementById("import-confirm") === null`)
 
-	if err := os.WriteFile(file, []byte(strings.Replace(content, ";Trio;;Lost\n", "", 1)), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte(strings.Replace(content, "Trio;;Lost\n", "", 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	p.do(chromedp.Navigate(base+"/setup/import"), chromedp.WaitVisible(`input[name=csv]`),

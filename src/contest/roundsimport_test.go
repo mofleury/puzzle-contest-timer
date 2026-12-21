@@ -65,8 +65,8 @@ func TestRoundsImportUpdatesAddsAndReordersByName(t *testing.T) {
 	if len(plan.Added) != 1 || plan.Added[0].Name != "Trio" || len(plan.Changed) != 1 || plan.Changed[0].After.TimeLimitMinutes != 150 || !plan.Reordered {
 		t.Errorf("plan %+v", plan)
 	}
-	if len(plan.Next.Teams) != 2 {
-		t.Errorf("teams %+v, want both kept", plan.Next.Teams)
+	if len(plan.Next.Teams) != 3 {
+		t.Errorf("teams %+v, want all kept", plan.Next.Teams)
 	}
 }
 
@@ -103,7 +103,7 @@ func TestRoundsImportDeletesAMissingRoundWithItsTeamsButNotItsParticipants(t *te
 	if len(plan.Removed) != 1 || plan.Removed[0].Name != "Duo" || plan.Removed[0].TeamCount != 1 || plan.TeamsRemoved() != 1 {
 		t.Errorf("removed %+v", plan.Removed)
 	}
-	if len(plan.Next.Teams) != 1 || plan.Next.Teams[0].Number != 101 || len(plan.Next.Participants) != 3 {
+	if len(plan.Next.Teams) != 2 || plan.Next.Teams[0].Number != 101 || len(plan.Next.Participants) != 4 {
 		t.Errorf("next %+v", plan.Next)
 	}
 }

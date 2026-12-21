@@ -168,8 +168,10 @@ func TestARefusedTeamComesBackWithItsUnsavedEdits(t *testing.T) {
 
 	res := post(t, router, "/setup/teams", url.Values{"orig": {"102"}, "number": {"101"}, "round_id": {"r1"}, "name": {"Renamed"}, "member": {paul}, "back": {"/setup/teams?team=102"}})
 	assertPage(t, res, http.StatusUnprocessableEntity, "This number is already used", `data-dirty="true"`, `value="Renamed"`, `id="team-number" name="number" value="101"`, "Team 102</h2>")
-	res = post(t, router, "/setup/teams", url.Values{"orig": {"102"}, "number": {"102"}, "round_id": {"r1"}, "member": {paul, anna}})
+	res = post(t, router, "/setup/teams", url.Values{"orig": {"102"}, "number": {"102"}, "round_id": {"r1"}, "name": {"Pair"}, "member": {paul, anna}})
 	assertPage(t, res, http.StatusUnprocessableEntity, "Anna is already in another team of round Solo.")
+	res = post(t, router, "/setup/teams", url.Values{"orig": {"102"}, "number": {"102"}, "round_id": {"r1"}, "member": {paul, anna}})
+	assertPage(t, res, http.StatusUnprocessableEntity, "A team of two or more needs a team name.", `data-dirty="true"`)
 	res = post(t, router, "/setup/teams", url.Values{"orig": {""}, "number": {"103"}, "round_id": {"r1"}})
 	assertPage(t, res, http.StatusUnprocessableEntity, "Add at least one participant to the team.", "New team</h2>")
 	assertTeams(t, deps, `101 r1: Anna ["Anna"]`, `102 r1: Paul ["Paul"]`)
