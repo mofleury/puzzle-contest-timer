@@ -263,10 +263,10 @@ func TestRankingShowsTheJudgeTapTimeNextToAnAdjustedOrCorrectedTime(t *testing.T
 	assertPage(t, res, http.StatusOK, "0:09:00", "judge tap time 0:10:00", "0:30:00", "judge tap time 0:40:00", "0:20:00", `href="/export/r1.csv"`,
 		`href="/log?round=r1&amp;number=1&amp;back=/"`)
 	if strings.Count(res.Body.String(), "judge tap time") != 2 {
-		t.Errorf("the tap time shows for an unchanged time:\n%s", res.Body)
+		t.Errorf("the tap time shows for an unchanged time:\n%s", pageInfo(t, res.Body))
 	}
 	if strings.Contains(res.Body.String(), "/history/") {
-		t.Errorf("the ranking links rows to their history:\n%s", res.Body)
+		t.Errorf("the ranking links rows to their history:\n%s", pageInfo(t, res.Body))
 	}
 }
 
@@ -295,11 +295,11 @@ func TestActivityMarksItemsThatArrivedMoreThan30SecondsLate(t *testing.T) {
 	assertPage(t, res, http.StatusOK, "arrived late (&#43;12 min)", "arrived late (&#43;45 s)", "Finish cancelled by the judge, number 2", "Judith",
 		"Cancelled by the judge", "Count, number 3: 80 pieces placed", "Zoé", "arrived "+lastEvent(deps).At.Format(time.TimeOnly))
 	if n := strings.Count(res.Body.String(), "arrived late"); n != 2 {
-		t.Errorf("%d late markers, want 2:\n%s", n, res.Body)
+		t.Errorf("%d late markers, want 2:\n%s", n, pageInfo(t, res.Body))
 	}
 	body := res.Body.String()
 	if strings.Index(body, "Finish cancelled") > strings.Index(body, "Count, number 3") || strings.Index(body, "Count, number 3") > strings.Index(body, "Finish, number 1") {
-		t.Errorf("the feed is not newest first:\n%s", body)
+		t.Errorf("the feed is not newest first:\n%s", pageInfo(t, body))
 	}
 }
 
@@ -343,10 +343,10 @@ func TestJudgesPanelShowsTheClockGapInRedBeyondOneSecond(t *testing.T) {
 	body := res.Body.String()
 	assertPage(t, res, http.StatusOK, "Judith", "Paul", "Silent", `action="/judges/j1/sign-out"`, "Last message", "Clock gap", "-1.5 s", "&#43;0.9 s")
 	if n := strings.Count(body, "clock-gap-bad"); n != 1 || !strings.Contains(body, `<span class="clock-gap clock-gap-bad">-1.5 s</span>`) {
-		t.Errorf("%d red gaps, want only -1.5 s:\n%s", n, body)
+		t.Errorf("%d red gaps, want only -1.5 s:\n%s", n, pageInfo(t, body))
 	}
 	if !strings.Contains(body, "<td>2</td>") {
-		t.Errorf("no item count of 2:\n%s", body)
+		t.Errorf("no item count of 2:\n%s", pageInfo(t, body))
 	}
 }
 

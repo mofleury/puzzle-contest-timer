@@ -110,7 +110,7 @@ func TestAnEventShowsItsItemHistoryItsTeamAndRestoreWhereItIsDiscarded(t *testin
 	res := get(t, router, "/log?round=r1&event="+f1)
 	assertPage(t, res, http.StatusOK, "History of: Finish, number 2", "number 81 → 18", "number 18 → 2", "typo", "really", "Team 2, Paul", "Raw JSON")
 	if strings.Count(res.Body.String(), ">no effect<") != 1 || strings.Count(res.Body.String(), ">current<") != 2 {
-		t.Errorf("want 1 no effect and 2 current:\n%s", res.Body)
+		t.Errorf("want 1 no effect and 2 current:\n%s", pageInfo(t, res.Body))
 	}
 	if strings.Contains(res.Body.String(), "Restore this") {
 		t.Error("Restore offered for a finish that is not discarded")
@@ -141,7 +141,7 @@ func TestANumberLinkOpensItsRoundsTabWithThatTeamsEventsMarked(t *testing.T) {
 		t.Errorf("%d rows: marking must not filter", got)
 	}
 	if !strings.Contains(body, `<a href="/log?number=2&amp;round=r1">2</a>`) {
-		t.Errorf("the number cells do not link to the team's tab:\n%s", body)
+		t.Errorf("the number cells do not link to the team's tab:\n%s", pageInfo(t, body))
 	}
 	withBack := get(t, router, "/log?number=2&back=/%23flags").Body.String()
 	if !strings.Contains(withBack, `<a href="/log?back=%2F%23flags&amp;number=2&amp;round=r1">2</a>`) {
@@ -161,7 +161,7 @@ func TestBackLinksOnlyToALocalPath(t *testing.T) {
 		res := get(t, router, "/log?back="+back)
 		assertPage(t, res, http.StatusOK)
 		if strings.Contains(res.Body.String(), "log-back") || strings.Contains(res.Body.String(), `name="back"`) {
-			t.Errorf("back=%q was kept:\n%s", back, res.Body)
+			t.Errorf("back=%q was kept:\n%s", back, pageInfo(t, res.Body))
 		}
 	}
 

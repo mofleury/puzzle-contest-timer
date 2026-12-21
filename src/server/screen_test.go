@@ -133,6 +133,6 @@ func TestAdminPageHasNoTunnelLinkWhileNoTunnelIsKnown(t *testing.T) {
 	res := get(t, server.NewLocalhostRouter(deps), "/setup", "Accept-Language", "fr")
 	assertPage(t, res, http.StatusOK, "Grand écran sur un autre appareil")
 	if strings.Contains(res.Body.String(), screenKey) {
-		t.Errorf("admin page shows the screen key without a tunnel:\n%s", res.Body)
+		t.Errorf("admin page shows the screen key without a tunnel:\n%s", pageInfo(t, res.Body))
 	}
 }

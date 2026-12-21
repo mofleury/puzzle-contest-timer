@@ -185,7 +185,7 @@ func TestBadgesTabShowsNumberNameAndRoundInNumberOrder(t *testing.T) {
 		`<p class="badge-round">`, "Print the badges (2)", "Two badges per A4 page.")
 	body := res.Body.String()
 	if strings.Index(body, ">3<") > strings.Index(body, ">12<") {
-		t.Errorf("badges not in number order:\n%s", body)
+		t.Errorf("badges not in number order:\n%s", pageInfo(t, body))
 	}
 	assertPage(t, get(t, router, "/static/style.css"), http.StatusOK, "@media print")
 }
