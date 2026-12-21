@@ -170,3 +170,6 @@ Taken by the subagent within the decided approach, accepted by the orchestrator:
 - **Signed-out judges** leave the table, as today (the prototype kept them greyed).
 - **Wording** proposed by the subagent from the prototype and accepted; colours internet dark blue, local network
 	dark green. Listed in the task's Outcome.
+- Small choices of the subagent, accepted: singular strings "Juges (1 connecté)" and "1 juge connecté : {names}";
+	a sign-in from the laptop itself records no route; the big screen's internet code shows only while the tunnel is
+	up.
