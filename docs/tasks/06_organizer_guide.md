@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: todo; depends on: 15_release_workflow
 Labels:
 
 # 06: Organizer guide
@@ -7,8 +7,8 @@ Labels:
 developer at hand.
 
 ## Done when
-- A release build for her laptop exists (Windows, and macOS Intel and Apple Silicon if her laptop is a Mac), made by
-  one documented command, unsigned.
+- She downloads the app for her laptop from a GitHub Release (task 15: Windows, macOS Intel and Apple Silicon,
+  unsigned).
 - A guide (French first, English kept; a doc or a PDF she can keep) covers: downloading the app and the first start
   (Windows SmartScreen, or macOS Gatekeeper's "unidentified developer" and how to open it anyway); where the data
   folder and `config.json` live and how to back them up; the ngrok account and the tunnel setup page; the firewall
@@ -51,6 +51,7 @@ service worker was still installed on the phone for the same ngrok domain. Clear
 affected.
 
 ## Approach
+The README's quick start (task 16) is a five-minute English tour for strangers; this guide can start from its outline.
 Written after the Solo check, from what actually happened there. The judge card and the training script are the
 Rehearsal's outputs, not this guide's.
 
