@@ -1,4 +1,4 @@
-Status: active; depends on: none
+Status: done; depends on: none; v0.1.0 published by the release workflow on a pushed tag
 Labels:
 
 # 15: Release workflow
@@ -24,16 +24,20 @@ unsigned: the first start's SmartScreen and Gatekeeper warnings are for the quic
 guide (task 06) to explain. Repository is public, MIT licensed (2026-12-21).
 
 ## State
-Built, not yet run on GitHub: the version in `main.version` (`build.sh` stamps `VERSION`, `dev` otherwise), shown by
-the `app_footer` template on the four organizer pages; `release.sh` (build, `THIRD_PARTY_NOTICES.txt` from
-`go list -deps` over the four targets plus the Go standard library, zips with Python's `zipfile`, which keeps the
-executable bit); `.github/workflows/release.yml` (tag: test, pack, publish, pre-release for a tag with a hyphen; by
-hand: test and pack, zips attached to the run); `test.sh` and `build.sh` made executable in git; the release steps in
-`docs/developer_setup.md`. Left: push, a run by hand, a `v0.1.0-rc1` pre-release, then `v0.1.0`, one zip downloaded
-and started.
+Done.
 
 ## Open questions
 - Settled (2026-12-21): the version shows in the organizer page's footer; the notices file is generated at release.
 
 ## Outcome
-(filled when done)
+- `.github/workflows/release.yml`: a pushed `v*` tag runs `test.sh` (the runner's Google Chrome), `release.sh`, then
+  `gh release create` with the zips; a tag with a hyphen is a pre-release. Run by hand, it tests and packs only.
+- `release.sh <version>`: `build.sh` with `VERSION`, `THIRD_PARTY_NOTICES.txt` from `go list -deps` over the four
+  targets plus the Go standard library (fails on a module without a licence file), one flat zip per platform in
+  `dist/release/` (Python's `zipfile`: no `zip` needed, the executable bit kept).
+- The version: `main.version`, stamped by `build.sh`, `dev` otherwise; passed to `web.New`, shown by the layout's
+  `app_footer` on the four organizer pages (`footer.version`).
+- Learned: a script created on the Windows drive is not executable in git (`chmod` does not reach it); the runner then
+  fails with exit 126. `git update-index --chmod=+x <script>` fixes it.
+- Published: `v0.1.0-rc1` (pre-release) and `v0.1.0`; both Linux zips downloaded and started, the footer showing the
+  version. Release steps: `docs/developer_setup.md`.

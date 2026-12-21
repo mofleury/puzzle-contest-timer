@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -34,8 +35,13 @@ func localPortOf(r *http.Request) string {
 	return "80"
 }
 
-// localNetworkIPs are the laptop's IPv4 addresses that another device on the same network can reach.
+// localNetworkIPs are the laptop's IPv4 addresses that another device on the same network can reach, the most likely
+// one first.
 func localNetworkIPs() []net.IP {
+	return routedFirst(lanIPs(), routedIP())
+}
+
+func lanIPs() []net.IP {
 	addrs, err := net.InterfaceAddrs()
 	if err != nil {
 		return nil
@@ -52,6 +58,25 @@ func localNetworkIPs() []net.IP {
 		}
 	}
 	return ips
+}
+
+// routedIP is the address the default route goes out from, nil without one. Virtual adapters (WSL, Hyper-V, Docker)
+// have addresses phones cannot reach but rarely carry the default route. Dialing UDP sends no packet.
+func routedIP() net.IP {
+	conn, err := net.Dial("udp4", "8.8.8.8:80")
+	if err != nil {
+		return nil
+	}
+	defer conn.Close()
+	return conn.LocalAddr().(*net.UDPAddr).IP
+}
+
+func routedFirst(ips []net.IP, routed net.IP) []net.IP {
+	i := slices.IndexFunc(ips, routed.Equal)
+	if i <= 0 {
+		return ips
+	}
+	return slices.Concat(ips[i:i+1], ips[:i], ips[i+1:])
 }
 
 // qrSVG draws the QR code of the text as one SVG path, one unit per module, with the 4-module quiet zone the
