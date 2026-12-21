@@ -148,3 +148,22 @@ Taken by the subagent within the decided approach, accepted by the orchestrator:
 - **Flow**: upload → preview (added, changed with old and new, removed, participants created; or the refused lines)
 	→ Confirm, re-checked against the setup as it is then; nothing held on the server; Undo after the import.
 - **Wording** proposed by the subagent and accepted; listed in the task's Outcome.
+
+## 08_organizer_rework/05_in_round_redesign/03_judges_and_devices
+
+- **A judge's route** (internet or local network) is recorded in `judge_signed_in` by the router that took the
+	sign-in; a judge switching route signs in again; older events show "-". A small change to an event
+	(`docs/design.md`, Events). Alternatives: kept in memory (lost on restart), or no route column.
+- **The big screen tile's state**: the laptop remembers in memory the last ranking fetch per route: "Affiché · il y a
+	4 s", or "Pas affiché" after 30 s without one.
+- **The view is `/judges`**: three tiles, the judges panel, the table refreshed every 2 s; the display to turn toward
+	judges and the big screen's codes are full-window dialogs, route buttons switching the one code shown.
+- **The tunnel setup** is a dialog from its tile (`POST /judges/tunnel`); `/tunnel-setup` goes; the local network
+	test moves into its tile. Header: Judges and devices → `/judges`, clocks → the judge's row, tunnel slot → the
+	tunnel tile.
+- **Setup loses** the judge PIN, the big screen's codes and "Open the big screen"; the big screen tile is their one
+	place.
+- **Live keeps only the activity feed** until task 06, under the header's Log, titled "Activité récente".
+- **Signed-out judges** leave the table, as today (the prototype kept them greyed).
+- **Wording** proposed by the subagent from the prototype and accepted; colours internet dark blue, local network
+	dark green. Listed in the task's Outcome.
