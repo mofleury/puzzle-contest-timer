@@ -1,4 +1,4 @@
-Status: todo; depends on: 08_organizer_rework
+Status: todo; depends on: none
 Labels:
 
 # 14: A contest without the tunnel
@@ -15,7 +15,7 @@ red all day for a tunnel nobody wants.
 - `./test.sh` passes, with a test of the header in both states.
 
 ## Approach
-Raised by the organizer when reviewing `08_organizer_rework/DECISIONS_TO_REVIEW.md` (2026-12-21): the status slot is
+Raised by the organizer when reviewing the decisions of the organizer rework, task 08 (2026-12-21): the status slot is
 always shown, red when the tunnel is off.
 
 ## State

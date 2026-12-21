@@ -21,7 +21,7 @@ find what they need in one file instead of in the chromedp module cache.
   and the other browser test names).
 
 ## Approach
-Found by a retrospective of the 08_organizer_rework subagents: the three helper sets live in the same package
+Found by a retrospective of the organizer rework's subagents (task 08): the three helper sets live in the same package
 `server_test`, so their names collided (`evaluate` and `do` were renamed `run` and `act` in the setup pages' tests),
 and four agents grepped `~/go/pkg/mod/github.com/chromedp/chromedp@*` for function signatures, two writing throwaway
 `zz_*_test.go` files only to take screenshots. Some helpers are phone-specific (`signIn`, `recordFinish`, `keys`):

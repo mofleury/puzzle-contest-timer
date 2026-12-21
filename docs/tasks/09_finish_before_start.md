@@ -13,7 +13,7 @@ Labels:
 - `./test.sh` passes.
 
 ## Approach
-Found in `08_organizer_rework/02_ux_review`: on Duos, team 6's finish tapped 5 minutes before the round's start showed
+Found in the organizer rework's UX review (task 08, done): on Duos, team 6's finish tapped 5 minutes before the round's start showed
 0:00:00, ranked first, with no flag. It happens when the start is pressed late or corrected later, or with a judge's
 clock off. Read the flag rules in `src/contest` first.
 

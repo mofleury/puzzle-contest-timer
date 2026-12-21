@@ -1,4 +1,4 @@
-Status: todo; depends on: 04_move_sources_to_src, 03_v1_build/12_solo_check, 08_organizer_rework
+Status: todo; depends on: 04_move_sources_to_src, 03_v1_build/12_solo_check
 Labels:
 
 # 06: Organizer guide
