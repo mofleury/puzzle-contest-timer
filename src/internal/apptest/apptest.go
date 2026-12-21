@@ -1,8 +1,5 @@
 // Package apptest runs the app for tests: its real routers over a contest stored in the test's temporary folder,
-// served on a random localhost port, and a headless Chrome to drive the pages.
-//
-// Chrome is found through the CHROME_PATH environment variable, else chromedp's usual lookup. With no Chrome, a
-// browser test fails rather than skips, so missing browser coverage always shows.
+// served on a random localhost port.
 package apptest
 
 import (
@@ -10,11 +7,8 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"os"
 	"testing"
 	"time"
-
-	"github.com/chromedp/chromedp"
 
 	"github.com/mofleury/puzzle-contest-timer/config"
 	"github.com/mofleury/puzzle-contest-timer/contest"
@@ -153,37 +147,4 @@ func (s *Server) serve(listener net.Listener, router http.Handler) {
 			s.t.Error(err)
 		}
 	}
-}
-
-// Browser gives a context in which chromedp actions drive one headless Chrome tab; it ends after the timeout or when
-// the test ends. Use it as chromedp.Do(ctx, chromedp.Navigate(url), ...) or chromedp.Run(ctx, chromedp.Text(...)).
-// With go test -short, it skips the test: browser tests are the slow ones.
-func Browser(t *testing.T, timeout time.Duration) context.Context {
-	t.Helper()
-	if testing.Short() {
-		t.Skip("browser test, skipped by -short")
-	}
-	options := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.NoSandbox)
-	if path := os.Getenv("CHROME_PATH"); path != "" {
-		options = append(options, chromedp.ExecPath(path))
-	}
-	allocator, cancelAllocator := chromedp.NewExecAllocator(context.Background(), options...)
-	browser, cancelBrowser := chromedp.NewContext(allocator)
-	t.Cleanup(func() {
-		cancelBrowser()
-		cancelAllocator()
-	})
-	// The first run starts the browser for the life of its context, so it must not carry the timeout.
-	if err := chromedp.Do(browser); err != nil {
-		t.Fatalf("cannot start Chrome: %v. Set CHROME_PATH to a Chrome or chrome-headless-shell executable.", err)
-	}
-	ctx, cancelTimeout := context.WithTimeout(browser, timeout)
-	t.Cleanup(cancelTimeout)
-	return ctx
-}
-
-// Phone makes the tab the smallest phone the judge page supports: 360 x 740 CSS pixels, portrait. Run it after
-// Browser, before navigating: chromedp.Do(ctx, apptest.Phone(), chromedp.Navigate(url)).
-func Phone() chromedp.Action[chromedp.Void] {
-	return chromedp.EmulateViewport(360, 740, chromedp.EmulatePortrait)
 }

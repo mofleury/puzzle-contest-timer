@@ -44,40 +44,23 @@ func TestLogListAndDetailTablesStayReadableAt1024And1600InFrench(t *testing.T) {
 	deps := newDeps(t)
 	historyContest(t, deps)
 	base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
-	ctx := apptest.Browser(t, 60*time.Second)
+	p := openPage(t, 1024, 900)
 	for _, width := range []int64{1024, 1600} {
-		err := chromedp.Do(ctx, chromedp.EmulateViewport(width, 900), chromedp.Navigate(base+"/log?lang=fr&round=r1"), chromedp.WaitVisible(".log-table"))
-		if err != nil {
-			t.Fatal(err)
-		}
+		p.do(chromedp.EmulateViewport(width, 900), chromedp.Navigate(base+"/log?lang=fr&round=r1"), chromedp.WaitVisible(".log-table"))
 		measure := func(what string) {
 			t.Helper()
-			problems, err := chromedp.Run(ctx, chromedp.Evaluate[string](cramped))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if problems != "" {
+			if problems := eval[string](p, cramped); problems != "" {
 				t.Errorf("%d px, %s: %s", width, what, problems)
 			}
 		}
 		measure("list")
-		detail, err := chromedp.Run(ctx, chromedp.Evaluate[float64](`(() => { const c = document.querySelector(".log-table tbody tr td:last-child"); return c.getBoundingClientRect().width; })()`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if detail < 120 {
+		if detail := eval[float64](p, `document.querySelector(".log-table tbody tr td:last-child").getBoundingClientRect().width`); detail < 120 {
 			t.Errorf("%d px: the Detail column is %.0f px wide", width, detail)
 		}
-		page, err := chromedp.Run(ctx, chromedp.Evaluate[float64](`document.querySelector(".log-page").getBoundingClientRect().width`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if width == 1600 && page < 1500 {
+		if page := eval[float64](p, `document.querySelector(".log-page").getBoundingClientRect().width`); width == 1600 && page < 1500 {
 			t.Errorf("1600 px: the log page is %.0f px wide", page)
 		}
-		if err := chromedp.Do(ctx, chromedp.Click(`.log-table tbody tr:nth-child(5) .log-pick`), chromedp.WaitVisible(`.log-detail .history-table`)); err != nil {
-			t.Fatal(err)
-		}
+		p.do(chromedp.Click(`.log-table tbody tr:nth-child(5) .log-pick`), chromedp.WaitVisible(`.log-detail .history-table`))
 		measure("detail")
 	}
 }
@@ -92,17 +75,11 @@ func TestTheStatusSlotsShowTheirWholeTextTheTunnelInItsThreeStatesAndBothLanguag
 		liveContest(t, deps)
 		deps.Tunnel.Runner.Start(newFake(t, tunnel.State{Status: status}))
 		base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
-		ctx := apptest.Browser(t, 40*time.Second)
+		p := openPage(t, 1024, 800)
 		for _, width := range []int64{1024, 1600} {
 			for lang, byStatus := range texts {
-				err := chromedp.Do(ctx, chromedp.EmulateViewport(width, 800), chromedp.Navigate(base+"/?lang="+lang), chromedp.WaitVisible(".status-tunnel"))
-				if err != nil {
-					t.Fatal(err)
-				}
-				got, err := chromedp.Run(ctx, chromedp.Evaluate[string](`(() => { const s = document.querySelector(".status-tunnel"); const cut = [...document.querySelectorAll(".status-slot")].filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent); return s.textContent + "|" + (cut.join() || "true"); })()`))
-				if err != nil {
-					t.Fatal(err)
-				}
+				p.do(chromedp.EmulateViewport(width, 800), chromedp.Navigate(base+"/?lang="+lang), chromedp.WaitVisible(".status-tunnel"))
+				got := eval[string](p, `(() => { const s = document.querySelector(".status-tunnel"); const cut = [...document.querySelectorAll(".status-slot")].filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent); return s.textContent + "|" + (cut.join() || "true"); })()`)
 				if want := byStatus[status] + "|true"; got != want {
 					t.Errorf("%s, %s at %d px: got %q, want %q", lang, status, width, got, want)
 				}
@@ -117,7 +94,7 @@ func TestTheAddAFinishPanelPresetsTheTimeToNow(t *testing.T) {
 	l := openRoundsView(t, deps, "/")
 	l.click(`#todo-missing-r1 [data-toggle]`)
 	l.click(`#todo-team-3 [data-open-form="finish"]`)
-	got := l.text(`document.querySelector('#todo-team-3 form[data-form="finish"] input[name=time]').value`)
+	got := eval[string](l.browserPage, `document.querySelector('#todo-team-3 form[data-form="finish"] input[name=time]').value`)
 	opened, err := time.ParseInLocation(time.TimeOnly, got, time.Local)
 	if err != nil {
 		t.Fatalf("the preset time %q is not a time of day", got)

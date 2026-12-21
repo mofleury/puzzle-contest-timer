@@ -44,19 +44,12 @@ func TestHeaderKeepsOneRowAndItsStatusKeepsItsSize(t *testing.T) {
 	setup.Contest.Name = "Championnat romand de puzzle par équipes et en solo, édition de printemps 2027"
 	apptest.SetSetup(t, deps, setup)
 	base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
-	ctx := apptest.Browser(t, 60*time.Second)
+	p := openPage(t, 1024, 800)
 
 	measure := func(width int, lang string) headerBox {
 		t.Helper()
-		err := chromedp.Do(ctx, chromedp.EmulateViewport(int64(width), 800), chromedp.Navigate(base+"/?lang="+lang), chromedp.WaitVisible(".app-header"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		box, err := chromedp.Run(ctx, chromedp.Evaluate[headerBox](measureHeader))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return box
+		p.do(chromedp.EmulateViewport(int64(width), 800), chromedp.Navigate(base+"/?lang="+lang), chromedp.WaitVisible(".app-header"))
+		return eval[headerBox](p, measureHeader)
 	}
 	check := func(name string, box headerBox) {
 		t.Helper()
@@ -90,13 +83,6 @@ func TestHeaderKeepsOneRowAndItsStatusKeepsItsSize(t *testing.T) {
 	}
 
 	record(t, deps, contest.FinishRecorded{FinishID: "f2", Number: 2, TapTime: start.Add(101 * time.Minute), Judge: "j1"})
-	refreshed := `document.getElementById("app-status").textContent.includes("To do: 2")`
-	if _, err := chromedp.Run(ctx, chromedp.Poll[bool](refreshed, chromedp.WithPollingInterval(100*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second))); err != nil {
-		t.Fatalf("the status did not refresh: %v", err)
-	}
-	box, err := chromedp.Run(ctx, chromedp.Evaluate[headerBox](measureHeader))
-	if err != nil {
-		t.Fatal(err)
-	}
-	check("en refreshed", box)
+	p.waitFor(`document.getElementById("app-status").textContent.includes("To do: 2")`)
+	check("en refreshed", eval[headerBox](p, measureHeader))
 }

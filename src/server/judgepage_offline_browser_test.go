@@ -40,8 +40,9 @@ func (p phone) setOffline(offline bool) {
 	if err != nil {
 		p.t.Fatal(err)
 	}
+	own := chromedp.FromContext(p.ctx).BrowserContextID
 	for _, info := range targets {
-		if info.Type != "service_worker" {
+		if info.Type != "service_worker" || info.BrowserContextID != own {
 			continue
 		}
 		worker, attached := p.workers[info.TargetID]
@@ -76,7 +77,7 @@ func (p phone) waitOfflineReady() {
 // assertCacheHoldsOnlyTheApp fails when the service worker kept a response that did not come from the app.
 func (p phone) assertCacheHoldsOnlyTheApp() {
 	p.t.Helper()
-	notFromApp := evaluate[[]string](p, `(async () => {
+	notFromApp := eval[[]string](p.browserPage, `(async () => {
 		const cache = await caches.open("judge-v1");
 		const bad = [];
 		for (const request of await cache.keys()) {
@@ -357,7 +358,7 @@ func TestClockGapShowsInTheIssuesFooter(t *testing.T) {
 	p.waitFor(`document.querySelector(".row.waiting") !== null`)
 	p.click(`.row.waiting button[data-act=open]`)
 	p.fitsPhone("number pad with two issue lines")
-	if hidden := evaluate[bool](p, `document.querySelector(".confirm").getBoundingClientRect().bottom >
+	if hidden := eval[bool](p.browserPage, `document.querySelector(".confirm").getBoundingClientRect().bottom >
 		document.querySelector(".issues").getBoundingClientRect().top`); hidden {
 		t.Error("the confirm key is under the issues footer")
 	}

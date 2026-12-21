@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -14,64 +13,26 @@ import (
 	"github.com/mofleury/puzzle-contest-timer/server"
 )
 
-// laptop drives the rounds view in a headless Chrome at the smallest supported width.
-type laptop struct {
-	t   *testing.T
-	ctx context.Context
+// laptop drives the organizer's views at the smallest supported width.
+type laptop struct{ browserPage }
+
+func openLaptop(t *testing.T, deps server.Deps, path, ready string) laptop {
+	t.Helper()
+	base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
+	l := laptop{openPage(t, 1024, 768)}
+	l.do(chromedp.Navigate(base+path), chromedp.WaitReady(chromedp.CSS(ready)))
+	return l
 }
 
 func openRoundsView(t *testing.T, deps server.Deps, path string) laptop {
 	t.Helper()
-	base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
-	l := laptop{t: t, ctx: apptest.Browser(t, 40*time.Second)}
-	l.do(chromedp.EmulateViewport(1024, 768), chromedp.Navigate(base+path), chromedp.WaitReady(chromedp.CSS("#todo-body")))
-	return l
-}
-
-func (l laptop) do(actions ...chromedp.Action[chromedp.Void]) {
-	l.t.Helper()
-	if err := chromedp.Do(l.ctx, actions...); err != nil {
-		l.t.Fatal(err)
-	}
-}
-
-func evalIn[T any](l laptop, js string) T {
-	l.t.Helper()
-	value, err := chromedp.Run(l.ctx, chromedp.Evaluate[T](js))
-	if err != nil {
-		l.t.Fatalf("%s: %v", js, err)
-	}
-	return value
-}
-
-func (l laptop) text(js string) string { l.t.Helper(); return evalIn[string](l, js) }
-func (l laptop) is(js string) bool     { l.t.Helper(); return evalIn[bool](l, js) }
-func (l laptop) count(js string) int   { l.t.Helper(); return evalIn[int](l, js) }
-
-// waitFor polls js until it is true; an error, such as the page being reloaded under it, is tried again.
-func (l laptop) waitFor(js string) {
-	l.t.Helper()
-	var err error
-	for deadline := time.Now().Add(6 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
-		var ok bool
-		if ok, err = chromedp.Run(l.ctx, chromedp.Evaluate[bool](js)); err == nil && ok {
-			return
-		}
-	}
-	l.t.Fatalf("still not true: %s (%v)", js, err)
-}
-
-func (l laptop) click(selector string) { l.t.Helper(); l.do(chromedp.Click(chromedp.CSS(selector))) }
-
-func (l laptop) typeInto(selector, text string) {
-	l.t.Helper()
-	l.do(chromedp.SetValue(chromedp.CSS(selector), ""), chromedp.SendKeys(chromedp.CSS(selector), text))
+	return openLaptop(t, deps, path, "#todo-body")
 }
 
 // waitForRefresh waits until the to-do list has been fetched again at least once.
 func (l laptop) waitForRefresh() {
 	l.t.Helper()
-	l.is(`window.refreshes = 0; document.getElementById("todo-body").addEventListener("refreshed", () => window.refreshes++); true`)
+	l.run(`window.refreshes = 0; document.getElementById("todo-body").addEventListener("refreshed", () => window.refreshes++)`)
 	l.waitFor(`window.refreshes >= 1`)
 }
 
@@ -83,7 +44,7 @@ func TestRoundsViewStartsARoundOnlyAfterItsConfirmation(t *testing.T) {
 
 	l.click(`[data-open-dialog="start-r1"]`)
 	l.waitFor(`document.getElementById("start-r1").open`)
-	if text := l.text(`document.getElementById("start-r1").innerText`); !strings.Contains(text, "cannot be undone") || !strings.Contains(text, "1 teams, 90 min") {
+	if text := eval[string](l.browserPage, `document.getElementById("start-r1").innerText`); !strings.Contains(text, "cannot be undone") || !strings.Contains(text, "1 teams, 90 min") {
 		t.Errorf("the confirmation says %q", text)
 	}
 	l.click(`#start-r1 button[formmethod="dialog"]`)
@@ -111,7 +72,7 @@ func TestDecidingAFlagGreysItsLineWithUndoUntilTheNextReload(t *testing.T) {
 	l.typeInto(`#todo-f1 input[name=note]`, "checked with the judge")
 	l.click(`#todo-f1 button[formaction$="/accept"]`)
 	l.waitFor(`document.getElementById("todo-f1").classList.contains("decided")`)
-	if text := l.text(`document.querySelector("#todo-f1 .todo-done").innerText`); !strings.Contains(text, "Accepted") || !strings.Contains(text, "Undo") {
+	if text := eval[string](l.browserPage, `document.querySelector("#todo-f1 .todo-done").innerText`); !strings.Contains(text, "Accepted") || !strings.Contains(text, "Undo") {
 		t.Errorf("the decided line says %q", text)
 	}
 	if got := lastEvent(deps).Payload; got != (contest.ItemAccepted{ItemID: "f1", Note: "checked with the judge"}) {
@@ -120,7 +81,7 @@ func TestDecidingAFlagGreysItsLineWithUndoUntilTheNextReload(t *testing.T) {
 
 	l.waitForRefresh()
 	l.waitForRefresh()
-	if !l.is(`document.getElementById("todo-f1")?.classList.contains("decided") === true`) {
+	if !eval[bool](l.browserPage, `document.getElementById("todo-f1")?.classList.contains("decided") === true`) {
 		t.Fatal("the decided line left at a live refresh")
 	}
 
@@ -137,7 +98,7 @@ func TestDecidingAFlagGreysItsLineWithUndoUntilTheNextReload(t *testing.T) {
 	l.click(`#todo-f1 button.danger`)
 	l.waitFor(`document.getElementById("todo-f1").classList.contains("decided")`)
 	l.do(chromedp.Reload(), chromedp.WaitReady(chromedp.CSS("#todo-body")))
-	if l.is(`document.getElementById("todo-f1") !== null`) {
+	if eval[bool](l.browserPage, `document.getElementById("todo-f1") !== null`) {
 		t.Error("the decided line is still there after a reload")
 	}
 }
@@ -154,11 +115,11 @@ func TestARefusedDecisionKeepsWhatWasTypedAndSaysWhyBesideIt(t *testing.T) {
 	l.typeInto(`#todo-f1 input[name=time]`, "midi")
 	l.click(`#todo-f1 button[formaction$="/correct-time"]`)
 	l.waitFor(`!document.querySelector("#todo-f1 .form-error").hidden`)
-	if text := l.text(`document.querySelector("#todo-f1 .form-error").innerText`); text != "Saisissez l'heure au format HH:MM:SS." {
+	if text := eval[string](l.browserPage, `document.querySelector("#todo-f1 .form-error").innerText`); text != "Saisissez l'heure au format HH:MM:SS." {
 		t.Errorf("error %q", text)
 	}
 	kept := `document.querySelector("#todo-f1 input[name=time]").value === "midi" && document.querySelector("#todo-f1 input[name=note]").value === "à vérifier" && !document.querySelector("#todo-f1 .todo-panel").hidden`
-	if !l.is(kept) {
+	if !eval[bool](l.browserPage, kept) {
 		t.Error("the refused decision lost what was typed or closed its panel")
 	}
 	if after := len(deps.Store.Events()); after != before {
@@ -180,10 +141,10 @@ func TestTheToDoListRefreshesWhileAPanelIsOpenKeepingWhatIsTyped(t *testing.T) {
 	)
 	l.waitFor(`document.getElementById("todo-f3") !== null`)
 	kept := `document.getElementById("todo-f1").classList.contains("open") && document.querySelector("#todo-f1 input[name=note]").value === "half typed" && document.activeElement === document.querySelector("#todo-f1 input[name=note]")`
-	if !l.is(kept) {
+	if !eval[bool](l.browserPage, kept) {
 		t.Error("the refresh lost the open panel, what was typed or the focus")
 	}
-	order := l.text(`[...document.querySelectorAll(".todo-list > li")].map((li) => li.id).join(" ")`)
+	order := eval[string](l.browserPage, `[...document.querySelectorAll(".todo-list > li")].map((li) => li.id).join(" ")`)
 	if order != "todo-f1 todo-f3 todo-missing-r1" {
 		t.Errorf("lines in order %q", order)
 	}
@@ -194,13 +155,13 @@ func TestAddingACountToATeamStillToCount(t *testing.T) {
 	deps := newDeps(t)
 	liveContest(t, deps)
 	l := openRoundsView(t, deps, "/")
-	if text := l.text(`document.querySelector("#todo-missing-r1 [data-group-text]").textContent`); text != "Solo: 3 teams still to count" {
+	if text := eval[string](l.browserPage, `document.querySelector("#todo-missing-r1 [data-group-text]").textContent`); text != "Solo: 3 teams still to count" {
 		t.Errorf("grouped line %q", text)
 	}
 
 	l.click(`#todo-missing-r1 [data-toggle]`)
 	l.click(`#todo-team-3 [data-open-form="finish"]`)
-	if now := l.text(`document.querySelector('#todo-team-3 form[data-form="finish"] input[name=time]').value`); len(now) != 8 || now[2] != ':' {
+	if now := eval[string](l.browserPage, `document.querySelector('#todo-team-3 form[data-form="finish"] input[name=time]').value`); len(now) != 8 || now[2] != ':' {
 		t.Errorf("the finish time is not preset to now: %q", now)
 	}
 	l.click(`#todo-team-2 [data-open-form="count"]`)
@@ -212,7 +173,7 @@ func TestAddingACountToATeamStillToCount(t *testing.T) {
 		t.Fatalf("logged %#v", lastEvent(deps).Payload)
 	}
 	l.waitFor(`document.querySelector("#todo-missing-r1 [data-group-text]").textContent === "Solo: 2 teams still to count"`)
-	if !l.is(`document.getElementById("todo-team-2").classList.contains("decided")`) {
+	if !eval[bool](l.browserPage, `document.getElementById("todo-team-2").classList.contains("decided")`) {
 		t.Error("the team given a count left at the refresh")
 	}
 
@@ -263,19 +224,19 @@ func TestABigRoundAtItsTimeLimitKeepsTheFlagsInView(t *testing.T) {
 	)
 	l := openRoundsView(t, deps, "/?lang=fr#todo")
 
-	lines := l.text(`[...document.querySelectorAll(".todo-list > li")].map((li) => li.id).join(" ")`)
+	lines := eval[string](l.browserPage, `[...document.querySelectorAll(".todo-list > li")].map((li) => li.id).join(" ")`)
 	want := "todo-u1 todo-late21 todo-late22 todo-late23 todo-late24 todo-late25 todo-dup1 todo-missing-r1 todo-e1"
 	if lines != want {
 		t.Errorf("lines\n got %s\nwant %s", lines, want)
 	}
-	if text := l.text(`document.querySelector("#todo-missing-r1 [data-group-text]").textContent`); text != "Solo : 40 équipes encore à compter" {
+	if text := eval[string](l.browserPage, `document.querySelector("#todo-missing-r1 [data-group-text]").textContent`); text != "Solo : 40 équipes encore à compter" {
 		t.Errorf("grouped line %q", text)
 	}
-	if got := l.text(`document.querySelector('.round-card[data-round="r1"] .card-todo').textContent`); got != "7 à faire" {
+	if got := eval[string](l.browserPage, `document.querySelector('.round-card[data-round="r1"] .card-todo').textContent`); got != "7 à faire" {
 		t.Errorf("Solo's card counts %q", got)
 	}
 	l.waitFor(`document.querySelector("#app-status .status-todo").textContent === "À faire : 9"`)
-	if running := l.count(`document.querySelectorAll(".round-card.stage-running").length`); running != 2 {
+	if running := eval[int](l.browserPage, `document.querySelectorAll(".round-card.stage-running").length`); running != 2 {
 		t.Errorf("%v running rounds shown", running)
 	}
 
@@ -283,22 +244,22 @@ func TestABigRoundAtItsTimeLimitKeepsTheFlagsInView(t *testing.T) {
 		const group = document.getElementById("todo-missing-r1").getBoundingClientRect();
 		return group.height < 100 && document.documentElement.scrollWidth <= window.innerWidth;
 	})()`
-	if !l.is(fits) {
+	if !eval[bool](l.browserPage, fits) {
 		t.Error("the grouped line is not one line, or the page overflows at 1024 px")
 	}
 
 	l.click(`[data-filter="r2"]`)
-	if shown := l.text(`[...document.querySelectorAll(".todo-list > li")].filter((li) => !li.hidden).map((li) => li.id).join(" ")`); shown != "todo-e1" {
+	if shown := eval[string](l.browserPage, `[...document.querySelectorAll(".todo-list > li")].filter((li) => !li.hidden).map((li) => li.id).join(" ")`); shown != "todo-e1" {
 		t.Errorf("the Duos filter shows %q", shown)
 	}
 	l.waitForRefresh()
-	if shown := l.count(`[...document.querySelectorAll(".todo-list > li")].filter((li) => !li.hidden).length`); shown != 1 {
+	if shown := eval[int](l.browserPage, `[...document.querySelectorAll(".todo-list > li")].filter((li) => !li.hidden).length`); shown != 1 {
 		t.Error("the filter did not hold through a refresh")
 	}
 
 	l.click(`[data-filter="all"]`)
 	l.click(`#todo-missing-r1 [data-toggle]`)
-	if teams := l.count(`document.querySelectorAll("#todo-missing-r1 .todo-team-row").length`); teams != 40 {
+	if teams := eval[int](l.browserPage, `document.querySelectorAll("#todo-missing-r1 .todo-team-row").length`); teams != 40 {
 		t.Errorf("%v teams unfolded, want 40", teams)
 	}
 }

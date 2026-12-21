@@ -16,27 +16,15 @@ func TestBigScreenShowsANewFinishWithoutAReload(t *testing.T) {
 	deps := newDeps(t)
 	runningContest(t, deps)
 	base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
-	ctx := apptest.Browser(t, 30*time.Second)
-
-	err := chromedp.Do(ctx,
-		chromedp.Navigate(base+"/screen/"),
-		chromedp.WaitVisible(".screen-table"),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`window.notReloaded = true`)); err != nil {
-		t.Fatal(err)
-	}
+	p := openPage(t, 1920, 1080)
+	p.do(chromedp.Navigate(base+"/screen/"), chromedp.WaitVisible(".screen-table"))
+	p.run(`window.notReloaded = true`)
 	start := deps.Store.State().Rounds[0].Start()
 	record(t, deps, contest.FinishRecorded{FinishID: "f3", Number: 3, TapTime: start.Add(20 * time.Minute), Judge: "j1"})
 
-	shown := `document.getElementById("screen-ranking").textContent.includes("Zoé")`
-	if _, err := chromedp.Run(ctx, chromedp.Poll[bool](shown, chromedp.WithPollingInterval(100*time.Millisecond), chromedp.WithPollingTimeout(5*time.Second))); err != nil {
-		t.Fatalf("the new finish did not show: %v", err)
-	}
-	if notReloaded, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`window.notReloaded === true`)); err != nil || !notReloaded {
-		t.Errorf("the page was reloaded (%v)", err)
+	p.waitFor(`document.getElementById("screen-ranking").textContent.includes("Zoé")`)
+	if !eval[bool](p, `window.notReloaded === true`) {
+		t.Error("the page was reloaded")
 	}
 }
 
@@ -49,20 +37,14 @@ func TestBigScreenClockTicksAndNeverJumpsOnARefresh(t *testing.T) {
 	deps := newDeps(t)
 	runningContest(t, deps)
 	base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
-	ctx := apptest.Browser(t, 30*time.Second)
-	if err := chromedp.Do(ctx, chromedp.Navigate(base+"/screen/"), chromedp.WaitVisible(".clock")); err != nil {
-		t.Fatal(err)
-	}
+	p := openPage(t, 1920, 1080)
+	p.do(chromedp.Navigate(base+"/screen/"), chromedp.WaitVisible(".clock"))
 
 	read := `({clock: document.querySelector(".clock").textContent, laptopNowMs: document.querySelector("[data-laptop-now-ms]").dataset.laptopNowMs})`
 	var samples []clockSample
 	began := time.Now()
 	for time.Since(began) < 5500*time.Millisecond {
-		sample, err := chromedp.Run(ctx, chromedp.Evaluate[clockSample](read))
-		if err != nil {
-			t.Fatal(err)
-		}
-		samples = append(samples, sample)
+		samples = append(samples, eval[clockSample](p, read))
 		time.Sleep(150 * time.Millisecond)
 	}
 	took := time.Since(began)
