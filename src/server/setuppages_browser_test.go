@@ -45,7 +45,7 @@ func TestBrowserAddsAParticipantAndWarnsOfATakenName(t *testing.T) {
 
 	p.do(chromedp.SetValue("#new-participant-name", ""), chromedp.SendKeys("#new-participant-name", "Anna Martin (Lyon)"))
 	p.waitFor(`document.getElementById("name-taken").hidden && !document.querySelector("#new-participant button").disabled`)
-	p.do(chromedp.Click("#new-participant button"))
+	p.click("#new-participant button")
 	p.waitFor(toast("Participant added: Anna Martin (Lyon)."))
 	if got := len(deps.Contests.Current().Setup().Participants); got != 2 {
 		t.Fatalf("%d participants", got)
@@ -62,8 +62,9 @@ func TestBrowserMakesATeamFromParticipantsPickedByName(t *testing.T) {
 	addParticipant(t, deps, "Zoé Pittet")
 	p, base := setupBrowser(t, deps)
 
-	p.do(chromedp.Navigate(base+"/setup/teams"), chromedp.WaitVisible("#new-team-link"), chromedp.Click("#new-team-link"),
-		chromedp.WaitVisible("#team-form"))
+	p.do(chromedp.Navigate(base+"/setup/teams"), chromedp.WaitVisible("#new-team-link"))
+	p.click("#new-team-link")
+	p.do(chromedp.WaitVisible("#team-form"))
 	if got := eval[string](p, `document.getElementById("team-number").value`); got != "102" {
 		t.Errorf("number %q, want 102", got)
 	}
@@ -74,7 +75,7 @@ func TestBrowserMakesATeamFromParticipantsPickedByName(t *testing.T) {
 
 	p.do(chromedp.SendKeys("#member-search", "pau"))
 	p.waitFor(`document.getElementById("member-suggestions").textContent.includes("Paul Favre") && document.getElementById("member-suggestions").textContent.includes("101 · Solo")`)
-	p.do(chromedp.Click("#member-suggestions button"))
+	p.click("#member-suggestions button")
 	p.do(chromedp.SendKeys("#member-search", "zoe"))
 	p.waitFor(`document.getElementById("member-suggestions").textContent.includes("no team")`)
 	p.do(chromedp.SendKeys("#member-search", "\r"))
@@ -84,11 +85,11 @@ func TestBrowserMakesATeamFromParticipantsPickedByName(t *testing.T) {
 		t.Fatalf("%d members", got)
 	}
 
-	p.do(chromedp.Click(`#team-form button.primary`))
+	p.click(`#team-form button.primary`)
 	p.waitFor(toast("Team 201 added."))
 	assertTeams(t, deps, `101 r1: Paul Favre ["Paul Favre"]`, `201 r2: Paul Favre, Zoé Pittet ["Paul Favre" "Zoé Pittet"]`)
 
-	p.do(chromedp.Click(`#setup-toast button`))
+	p.click(`#setup-toast button`)
 	p.waitFor(toast("Change undone."))
 	assertTeams(t, deps, `101 r1: Paul Favre ["Paul Favre"]`)
 }
@@ -137,25 +138,26 @@ func TestBrowserAsksBeforeLeavingATeamWithUnsavedChanges(t *testing.T) {
 	dialogShows := `document.getElementById("unsaved-dialog").open && document.getElementById("unsaved-text").textContent === "Team 101 has unsaved changes."`
 	otherTeam := `#teams-list tr[data-number="102"] td.num a`
 
-	p.do(chromedp.Navigate(base+"/setup/teams?team=101"), chromedp.WaitVisible("#team-form"), chromedp.Click(otherTeam))
+	p.do(chromedp.Navigate(base+"/setup/teams?team=101"), chromedp.WaitVisible("#team-form"))
+	p.click(otherTeam)
 	p.waitFor(`location.search.includes("team=102")`)
 
-	p.do(chromedp.Navigate(base+"/setup/teams?team=101"), chromedp.WaitVisible("#team-form"), chromedp.SendKeys("#team-name", "Les Rapides"),
-		chromedp.Click(otherTeam))
+	p.do(chromedp.Navigate(base+"/setup/teams?team=101"), chromedp.WaitVisible("#team-form"), chromedp.SendKeys("#team-name", "Les Rapides"))
+	p.click(otherTeam)
 	p.waitFor(dialogShows)
-	p.do(chromedp.Click(`#unsaved-dialog button[value="keep"]`))
+	p.click(`#unsaved-dialog button[value="keep"]`)
 	p.waitFor(`!document.getElementById("unsaved-dialog").open && document.getElementById("team-name").value === "Les Rapides" && location.search.includes("team=101")`)
 
-	p.do(chromedp.Click(`a[href="/setup/participants"]`))
+	p.click(`a[href="/setup/participants"]`)
 	p.waitFor(dialogShows)
-	p.do(chromedp.Click(`#unsaved-dialog button[value="discard"]`))
+	p.click(`#unsaved-dialog button[value="discard"]`)
 	p.waitFor(`location.pathname === "/setup/participants"`)
 	assertTeams(t, deps, `101 r1: Anna ["Anna"]`, `102 r1: Paul ["Paul"]`)
 
-	p.do(chromedp.Navigate(base+"/setup/teams?team=101"), chromedp.WaitVisible("#team-form"), chromedp.SendKeys("#team-name", "Les Rapides"),
-		chromedp.Click(otherTeam))
+	p.do(chromedp.Navigate(base+"/setup/teams?team=101"), chromedp.WaitVisible("#team-form"), chromedp.SendKeys("#team-name", "Les Rapides"))
+	p.click(otherTeam)
 	p.waitFor(dialogShows)
-	p.do(chromedp.Click(`#unsaved-dialog button[value="save"]`))
+	p.click(`#unsaved-dialog button[value="save"]`)
 	p.waitFor(`location.search.includes("team=102") && document.getElementById("setup-toast").textContent.includes("Team 101 saved.")`)
 	assertTeams(t, deps, `101 r1: Les Rapides ["Anna"]`, `102 r1: Paul ["Paul"]`)
 }
@@ -172,22 +174,24 @@ func TestBrowserImportsACSVThroughPreviewAndConfirmThenUndoes(t *testing.T) {
 	p, base := setupBrowser(t, deps)
 
 	p.do(chromedp.Navigate(base+"/setup/import"), chromedp.WaitVisible(`input[name=csv]`),
-		chromedp.SetUploadFiles(`input[name=csv]`, []string{file}), chromedp.Click(`form[action="/setup/import"] button`))
+		chromedp.SetUploadFiles(`input[name=csv]`, []string{file}))
+	p.click(`form[action="/setup/import"] button`)
 	p.waitFor(`document.getElementById("import-refused").textContent.includes("Line 5") && document.getElementById("import-confirm") === null`)
 
 	if err := os.WriteFile(file, []byte(strings.Replace(content, ";Trio;;Lost\n", "", 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	p.do(chromedp.Navigate(base+"/setup/import"), chromedp.WaitVisible(`input[name=csv]`),
-		chromedp.SetUploadFiles(`input[name=csv]`, []string{file}), chromedp.Click(`form[action="/setup/import"] button`))
+		chromedp.SetUploadFiles(`input[name=csv]`, []string{file}))
+	p.click(`form[action="/setup/import"] button`)
 	p.waitFor(`document.getElementById("import-added").textContent.includes("Twins") && document.getElementById("import-preview").textContent.includes("Teams added: 1")`)
 	assertTeams(t, deps, `101 r1: Anna ["Anna"]`)
 
-	p.do(chromedp.Click("#import-confirm"))
+	p.click("#import-confirm")
 	p.waitFor(toast("Import done: 1 added, 0 changed, 0 removed."))
 	assertTeams(t, deps, `101 r1: Anna ["Anna"]`, `201 r2: Twins ["Zoé" "Max"]`)
 
-	p.do(chromedp.Click(`#setup-toast button`))
+	p.click(`#setup-toast button`)
 	p.waitFor(toast("Change undone."))
 	assertTeams(t, deps, `101 r1: Anna ["Anna"]`)
 }

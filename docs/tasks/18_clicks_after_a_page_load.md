@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: done; depends on: none; every browser test clicks through the retrying click
 Labels:
 
 # 18: Clicks after a page load
@@ -20,10 +20,18 @@ loading (the URL changes at commit) is the usual cause: `document.readyState ===
 way out.
 
 ## State
-Not started.
+Done.
 
 ## Open questions
 -
 
 ## Outcome
-(filled when done)
+- All 16 direct `chromedp.Click` calls (15 in `setuppages_browser_test.go`, 1 in `walk_fixes_browser_test.go`) now go
+  through `click`; only the helper calls `chromedp.Click`. Few were truly exposed: most followed `chromedp.Navigate`,
+  which waits for the load, or stayed in one page (dialogs, suggestions). The exposed ones followed a form post or a
+  reload, `#import-confirm` first. All moved, so the tests have one way to click.
+- The setup and walk tests passed 10 runs in a row; the browser tests passed 3 runs in a row and a full run.
+- Found on the way, another race: `TestJudgeFixesAndDeletesOwnFinishesAndWaitingTaps` read the pad right after
+  tapping Corriger and failed once (`""`, want `1`): the judge page renders an action once the actions queued before
+  it are saved. Its three reads after a tap now `waitFor` what they check. The same pattern is left in other judge page
+  tests: task 19.

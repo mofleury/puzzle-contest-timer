@@ -60,7 +60,8 @@ func TestLogListAndDetailTablesStayReadableAt1024And1600InFrench(t *testing.T) {
 		if page := eval[float64](p, `document.querySelector(".log-page").getBoundingClientRect().width`); width == 1600 && page < 1500 {
 			t.Errorf("1600 px: the log page is %.0f px wide", page)
 		}
-		p.do(chromedp.Click(`.log-table tbody tr:nth-child(5) .log-pick`), chromedp.WaitVisible(`.log-detail .history-table`))
+		p.click(`.log-table tbody tr:nth-child(5) .log-pick`)
+		p.do(chromedp.WaitVisible(`.log-detail .history-table`))
 		measure("detail")
 	}
 }

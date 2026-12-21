@@ -300,20 +300,15 @@ func TestJudgeFixesAndDeletesOwnFinishesAndWaitingTaps(t *testing.T) {
 	p.waitItem("1 ·", "envoyé")
 	first := judgeFinishes(deps)[0]
 
+	// The page renders a tap once the actions queued before it are saved: what it shows is waited for.
 	p.click(`[data-item] [data-act=fix]`)
-	if shown := p.text("[data-display=number]"); shown != "1" {
-		t.Errorf("Corriger opened the pad with %q, want 1", shown)
-	}
+	p.waitFor(`document.querySelector("[data-display=number]")?.innerText === "1"`)
 	p.keys("<3")
 	p.click(`[data-act="nav"][data-screen="back"]`)
-	if n := eval[int](p.browserPage, `document.querySelectorAll("[data-item]").length`); n != 1 {
-		t.Errorf("‹ Retour from a fix left %d items, want 1", n)
-	}
+	p.waitFor(`document.querySelectorAll("[data-item]").length === 1`)
 	p.click(`[data-item] [data-act=fix]`)
 	p.keys("<3")
-	if label := p.text(".confirm"); label != "Enregistrer" {
-		t.Errorf("confirm key %q while fixing, want Enregistrer", label)
-	}
+	p.waitFor(`document.querySelector(".confirm")?.innerText === "Enregistrer"`)
 	p.click(`[data-act=confirm_finish]`)
 	p.waitItem("3 ·", "envoyé")
 	p.waitItem("1 ·", "corrigé")
