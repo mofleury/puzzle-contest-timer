@@ -13,6 +13,9 @@ find what they need in one file instead of in the chromedp module cache.
 - `judgepage_browser_test.go` (`phone`), `organizer_browser_test.go` (`laptop`, `evalIn`) and
   `setuppages_browser_test.go` (`setupBrowser`, `run`, `act`, `waitFor`) use it; the duplicates are gone. The other
   `*_browser_test.go` files use it too.
+- The browser tests of a package share one Chrome, started once (e.g. in `TestMain`, or lazily by the first test),
+  each test getting a fresh tab and closing it. Today `apptest.Browser` starts a Chrome per test (34 starts). The
+  skip under `-short` stays (`test.sh` relies on it).
 - `CODING_CONVENTIONS.md` **Tests** has one line pointing to that file for browser tests.
 - `./test.sh -count=1` passes, and the browser tests pass 3 runs in a row (`./test.sh ./server/ -run Browser -count=3`
   and the other browser test names).

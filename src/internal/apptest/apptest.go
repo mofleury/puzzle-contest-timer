@@ -157,8 +157,12 @@ func (s *Server) serve(listener net.Listener, router http.Handler) {
 
 // Browser gives a context in which chromedp actions drive one headless Chrome tab; it ends after the timeout or when
 // the test ends. Use it as chromedp.Do(ctx, chromedp.Navigate(url), ...) or chromedp.Run(ctx, chromedp.Text(...)).
+// With go test -short, it skips the test: browser tests are the slow ones.
 func Browser(t *testing.T, timeout time.Duration) context.Context {
 	t.Helper()
+	if testing.Short() {
+		t.Skip("browser test, skipped by -short")
+	}
 	options := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.NoSandbox)
 	if path := os.Getenv("CHROME_PATH"); path != "" {
 		options = append(options, chromedp.ExecPath(path))

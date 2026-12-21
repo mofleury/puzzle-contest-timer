@@ -51,8 +51,11 @@ Check: `~/.local/chrome/chrome --version`.
 
 From the repository root:
 
-- `./test.sh`: a `gofmt` check, `go vet`, then `go test`. Arguments go to `go test`, package paths relative to `src/`
-  and starting with `./`: `./test.sh -count=1`, `./test.sh ./server/ -run TestJudge`.
+- `./test.sh`: a `gofmt` check, `go vet`, the Go-only tests, then, if they pass, the browser tests. Arguments go to
+  `go test`, package paths relative to `src/` and starting with `./`: `./test.sh -count=1`,
+  `./test.sh ./server/ -run TestJudge`. `./test.sh -short` runs only the Go-only tests (seconds instead of a minute).
+- Browser tests live in `*_browser_test.go` files and open Chrome through `apptest.Browser`, which skips them under
+  `-short`; `test.sh` finds them by that file name.
 - Pre-commit hook: once per clone, `git config core.hooksPath .githooks`. Each commit then runs `test.sh` without the
   tests (formatting, vet, compiling), about 10 s.
 - `./build.sh`: the executables for Windows, macOS and Linux in `dist/`. Stop a running `dist/` executable first.

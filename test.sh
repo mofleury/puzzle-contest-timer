@@ -1,6 +1,9 @@
 #!/bin/sh
-# Checks the formatting, vets and tests the Go module. Arguments go to go test, package paths relative to src/ and starting with ./ (default ./...).
-# Example: ./test.sh ./server/ -run TestJudge -count=1
+# Checks the formatting, vets and tests the Go module: the Go-only tests first (go test -short), then, if they pass,
+# the browser tests (the tests of the *_browser_test.go files, which skip themselves under -short).
+# Arguments go to go test, package paths relative to src/ and starting with ./ (default ./...). With -short, only the
+# Go-only tests run.
+# Examples: ./test.sh -count=1; ./test.sh -short; ./test.sh ./server/ -run TestJudge -count=1
 set -eu
 
 root="$(cd "$(dirname "$0")" && pwd)"
@@ -21,8 +24,14 @@ fi
 cd "$root/src"
 
 packages_given=false
+short=false
+run_given=false
 for arg in "$@"; do
-	case "$arg" in ./*) packages_given=true ;; esac
+	case "$arg" in
+	./*) packages_given=true ;;
+	-short | -short=true) short=true ;;
+	-run | -run=*) run_given=true ;;
+	esac
 done
 if [ "$packages_given" = false ]; then
 	set -- "$@" ./...
@@ -36,4 +45,21 @@ if [ -n "$unformatted" ]; then
 fi
 
 "$go" vet ./...
-"$go" test "$@"
+
+if [ "$short" = true ]; then
+	"$go" test "$@"
+	exit
+fi
+
+"$go" test -short "$@"
+
+browser_tests="$(find . -name '*_browser_test.go' -exec sed -n 's/^func \(Test[A-Za-z0-9_]*\)(.*/\1/p' {} + | paste -sd '|' -)"
+if [ -z "$browser_tests" ]; then
+	exit
+fi
+echo "Go-only tests passed; now the browser tests."
+if [ "$run_given" = true ]; then
+	"$go" test "$@"
+else
+	"$go" test -run "^($browser_tests)\$" "$@"
+fi
