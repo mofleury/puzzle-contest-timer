@@ -154,7 +154,7 @@ func (h handlers) errorMessage(lang string, r *http.Request) string {
 	return message
 }
 
-// redirectAfter answers a form post of the live page: back to it, with the error if the form was refused.
+// redirectAfter answers a form post of the rounds view: back to it, with the error if the form was refused.
 func (h handlers) redirectAfter(w http.ResponseWriter, r *http.Request, err error) {
 	h.redirectTo(w, r, "/", err)
 }
@@ -329,7 +329,7 @@ func (h handlers) doStartRound(id string) error {
 }
 
 func (h handlers) correctStart(w http.ResponseWriter, r *http.Request) {
-	h.redirectAfter(w, r, h.doCorrectStart(r))
+	h.answerDecision(w, r, pickLang(w, r, "en"), "/", decided{}, h.doCorrectStart(r))
 }
 
 // doCorrectStart reads the time of day on the date of the round's current start, in the zone of that start.

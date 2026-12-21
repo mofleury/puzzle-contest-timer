@@ -35,6 +35,7 @@ var payloadKinds = indexByKind(
 	FinishNumberCorrected{},
 	FinishTimeCorrected{},
 	ItemAccepted{},
+	ItemAcceptanceWithdrawn{},
 	FinishAdded{},
 	CountAdded{},
 	JudgePinSet{},

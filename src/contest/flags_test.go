@@ -200,6 +200,19 @@ func TestAcceptedEarlyCountIsNoLongerFlagged(t *testing.T) {
 	}
 }
 
+func TestWithdrawnAcceptanceFlagsTheItemAgain(t *testing.T) {
+	events := withTeams(1, fin("f1", 1, 5500), count("k2", 2, 100, "placed", 1000)).then(
+		ev(6000, contest.ItemAccepted{ItemID: "f1"}),
+		ev(6001, contest.ItemAccepted{ItemID: "k2"}),
+		ev(6100, contest.ItemAcceptanceWithdrawn{ItemID: "f1", Note: "undo"}),
+		ev(6101, contest.ItemAcceptanceWithdrawn{ItemID: "k2"}),
+	)
+	assertCodes(t, events, map[string]string{"f1": contest.FlagLate, "k2": contest.FlagEarly})
+	if r := row(t, events, 1); r.Finished {
+		t.Errorf("team 1 still ranks with its withdrawn late finish: %+v", r)
+	}
+}
+
 func TestFinishAddedByTheOrganizerCounts(t *testing.T) {
 	events := withTeams(0, contest.FinishAdded{FinishID: "o1", Number: 2, Time: at(404), Note: "paper list"})
 	assertCodes(t, events, nil)
@@ -330,6 +343,7 @@ func TestDecisionEventsSurviveTheLog(t *testing.T) {
 		contest.FinishNumberCorrected{FinishID: "f1", Number: 7, Note: "n"},
 		contest.FinishTimeCorrected{FinishID: "f1", Time: at(300), Note: "n"},
 		contest.ItemAccepted{ItemID: "k1", Note: "n"},
+		contest.ItemAcceptanceWithdrawn{ItemID: "k1", Note: "n"},
 		contest.FinishAdded{FinishID: "o1", Number: 3, Time: at(400), Note: "paper list"},
 		contest.CountAdded{ID: "o2", Number: 3, Pieces: 20, Mode: "remaining", Note: "n"},
 	} {

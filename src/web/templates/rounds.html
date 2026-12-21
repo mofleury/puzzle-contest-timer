@@ -1,0 +1,214 @@
+{{define "title"}}{{t "nav.rounds"}}{{end}}
+
+{{define "scripts"}}
+<script type="module" src="/static/rounds.js"></script>
+{{end}}
+
+{{define "body_class"}}organizer{{end}}
+
+{{define "content"}}
+{{template "app_header" .Header}}
+<main class="rounds-view">
+  <h1>{{t "nav.rounds"}}</h1>
+  {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+
+  {{if not .HasContest}}
+  <p>{{t "admin.no_contest"}} <a href="/setup">{{t "live.go_setup"}}</a></p>
+  {{else if not .Cards}}
+  <p>{{t "admin.no_rounds"}} <a href="/setup">{{t "live.go_setup"}}</a></p>
+  {{else}}
+  <div id="round-cards" class="round-cards" data-refresh-url="/rounds/cards?lang={{lang}}" data-refresh-seconds="2">{{template "round_cards" .Cards}}</div>
+
+  {{range .Cards}}{{if eq .Stage "waiting"}}
+  <dialog id="start-{{.ID}}" class="start-dialog">
+    <form method="post" action="/rounds/{{.ID}}/start">
+      <h2>{{t "rounds.start_title" "round" .Name}}</h2>
+      <p>{{t "rounds.start_text" "teams" .Teams "limit" .LimitMinutes}}</p>
+      <div class="dialog-actions">
+        <button type="submit" formmethod="dialog">{{t "rounds.start_cancel"}}</button>
+        <button type="submit" class="primary">{{t "rounds.start_now"}}</button>
+      </div>
+    </form>
+  </dialog>
+  {{end}}{{end}}
+
+  <section id="todo" class="todo-section">
+    <h2>{{t "todo.title"}}</h2>
+    <div id="todo-body" data-todo-url="/rounds/todo?lang={{lang}}" data-not-saved="{{t "todo.not_saved"}}">{{template "todo" .ToDo}}</div>
+  </section>
+
+  {{range .Rankings}}
+  <aside id="ranking-{{.ID}}" class="ranking-panel">
+    <div class="ranking-head">
+      <h2 title="{{.Name}}">{{t "rounds.ranking_title" "round" .Name}}</h2>
+      <a class="button" href="#round-cards">{{t "todo.close"}}</a>
+    </div>
+    <div data-refresh-url="/rounds/ranking/{{.ID}}?lang={{lang}}" data-refresh-seconds="2">{{template "ranking_table" .}}</div>
+    {{if .Started}}
+    <details class="start-correction">
+      <summary>{{t "admin.correct_start"}}</summary>
+      {{if .Corrected}}<p>{{t "admin.corrected"}} {{.Note}}</p>{{end}}
+      <form method="post" action="/rounds/{{.ID}}/start-correction" data-inline>
+        <label>{{t "admin.correct_time"}} <input name="time" value="{{.StartTime}}" placeholder="{{t "todo.time_placeholder"}}" inputmode="numeric" size="8" autocomplete="off"></label>
+        <label>{{t "admin.correct_note"}} <input name="note"></label>
+        <button type="submit">{{t "admin.correct_button"}}</button>
+        <p class="form-error" role="alert" hidden></p>
+      </form>
+    </details>
+    {{end}}
+  </aside>
+  {{end}}
+  {{end}}
+</main>
+{{end}}
+
+{{define "round_cards"}}
+{{range .}}
+<article class="round-card stage-{{.Stage}}" data-round="{{.ID}}"{{if ne .Stage "waiting"}} data-start-ms="{{.StartMS}}" data-limit-ms="{{.LimitMS}}"{{end}}>
+  <h3 title="{{.Name}}">{{.Name}}</h3>
+  {{if eq .Stage "waiting"}}
+  <p class="round-clock">—</p>
+  <p class="round-stage">{{t "rounds.stage_waiting" "teams" .Teams "limit" .LimitMinutes}}</p>
+  {{else if eq .Stage "running"}}
+  <p class="round-clock" data-clock>{{.Elapsed}}</p>
+  <p class="round-stage" data-stage-template="{{t "rounds.stage_running" "remaining" "%R" "time" .StartTime}}">{{t "rounds.stage_running" "remaining" .Remaining "time" .StartTime}}</p>
+  {{else}}
+  <p class="round-clock" data-clock>{{.Elapsed}}</p>
+  <p class="round-stage stage-over-text">{{t "rounds.stage_over" "time" .StartTime}}</p>
+  {{end}}
+  <div class="round-card-row">
+    <span class="card-todo{{if .ToDo}} card-todo-open{{end}}">{{t "rounds.to_do" "count" .ToDo}}</span>
+    {{if eq .Stage "waiting"}}
+    <button type="button" class="primary" data-open-dialog="start-{{.ID}}">{{t "rounds.start"}}</button>
+    {{else}}
+    <a class="button" href="#ranking-{{.ID}}">{{t "rounds.ranking"}}</a>
+    {{end}}
+  </div>
+</article>
+{{end}}
+{{end}}
+
+{{define "item_label"}}{{if eq .Item "finish"}}{{t "live.item_finish" "number" .Number}}{{else}}{{t (print "live.item_count_" .Mode) "number" .Number "pieces" .Pieces}}{{end}}{{end}}
+
+{{define "todo"}}
+<div class="todo-filters" role="group" aria-label="{{t "todo.title"}}">
+  <button type="button" data-filter="all">{{t "todo.filter_all" "count" .Total}}</button>
+  {{range .Filters}}<button type="button" data-filter="{{.Key}}" title="{{.Name}}">{{t "todo.filter_round" "round" .Name "count" .Count}}</button>{{end}}
+</div>
+<ul class="todo-list" data-lines>
+  {{range .Lines}}{{if .Missing}}{{template "todo_missing" .}}{{else}}{{template "todo_flag" .}}{{end}}{{end}}
+</ul>
+<p class="todo-empty"{{if .Lines}} hidden{{end}}>{{t "todo.empty"}}</p>
+{{end}}
+
+{{define "todo_done"}}
+<p class="todo-done" hidden><span class="todo-done-text"></span> · <button type="button" class="link-button" data-undo>{{t "todo.undo"}}</button></p>
+{{end}}
+
+{{define "todo_flag"}}{{with .Flag}}
+<li class="todo-line todo-flag" id="{{$.ID}}" data-line="{{$.ID}}" data-round="{{$.RoundKey}}">
+  <div class="todo-head">
+    <span class="todo-tags"><span class="tag tag-round" title="{{$.RoundName}}">{{$.RoundName}}</span><span class="tag">{{t (print "flag.short_" .Code)}}</span></span>
+    <span class="todo-team" title="{{.Names}}"><a class="num" href="{{.NumberURL}}">{{.Number}}</a> {{.Names}}</span>
+    <button type="button" class="todo-toggle" data-toggle aria-expanded="false"><span class="when-closed">{{t "todo.decide"}}</span><span class="when-open">{{t "todo.close"}}</span></button>
+  </div>
+  <p class="todo-why"><strong>{{template "item_label" .}}</strong>, {{t "live.by_judge_at" "judge" .Judge "time" .Time}}.
+    {{if eq .Code "dup"}}{{t "flag.dup" "other_time" .Other.Time "other_judge" .Other.Judge}}
+    {{else if eq .Code "unknown"}}{{if eq .Item "finish"}}{{t "flag.unknown_finish"}}{{else}}{{t "flag.unknown_count"}}{{end}}
+    {{else if eq .Code "late"}}{{t "flag.late" "elapsed" .Elapsed "limit" .Limit}}
+    {{else if eq .Code "counted"}}{{t "flag.counted" "other" (t (print "count." .Other.Mode) "pieces" .Other.Pieces) "other_judge" .Other.Judge}}
+    {{else if eq .Code "hasFinish"}}{{t "flag.has_finish" "other_time" .Other.Time "other_judge" .Other.Judge}}
+    {{else if eq .Code "early"}}{{if .LimitEnd}}{{t "flag.early" "limit_end" .LimitEnd}}{{else}}{{t "flag.early_not_started"}}{{end}}{{end}}</p>
+  {{template "todo_done"}}
+  <form class="todo-panel" method="post" action="/items/{{.ItemID}}/discard" data-decide hidden>
+    <label>{{t "live.note"}} <input name="note" placeholder="{{t "todo.note_placeholder"}}" autocomplete="off"></label>
+    <div class="todo-actions">
+      {{if eq .Code "late"}}<button type="submit" class="primary" formaction="/items/{{.ItemID}}/accept">{{t "live.accept_finish"}}</button>{{end}}
+      {{if eq .Code "early"}}<button type="submit" class="primary" formaction="/items/{{.ItemID}}/accept">{{t "live.accept_count"}}</button>{{end}}
+      {{if and (eq .Item "finish") (or (eq .Code "dup") (eq .Code "unknown"))}}
+      <span class="todo-field"><label>{{t "live.new_number"}} <input name="number" inputmode="numeric" size="5" autocomplete="off"></label>
+        <button type="submit" formaction="/items/{{.ItemID}}/correct-number">{{t "live.correct_number"}}</button></span>
+      {{end}}
+      {{if eq .Code "late"}}
+      <span class="todo-field"><label>{{t "live.new_time"}} <input name="time" value="{{.Time}}" placeholder="{{t "todo.time_placeholder"}}" inputmode="numeric" size="8" autocomplete="off"></label>
+        <button type="submit" formaction="/items/{{.ItemID}}/correct-time">{{t "live.correct_time"}}</button></span>
+      {{end}}
+      {{if eq .Code "counted"}}
+      <span class="todo-field"><input type="hidden" name="number" value="{{.Number}}">
+        <label>{{t "add.pieces"}} <input name="pieces" inputmode="numeric" size="5" autocomplete="off"></label>
+        <label>{{t "add.mode"}} <select name="mode"><option value="placed">{{t "add.mode_placed"}}</option><option value="remaining">{{t "add.mode_remaining"}}</option></select></label>
+        <button type="submit" formaction="/add/count">{{t "live.add_organizer_count"}}</button></span>
+      {{end}}
+      <button type="submit" class="danger">{{if eq .Item "finish"}}{{t "live.discard_finish"}}{{else}}{{t "live.discard_count"}}{{end}}</button>
+    </div>
+    {{if eq .Code "dup"}}<div class="todo-other"><span>{{t "todo.other_earlier" "time" .Other.Time "judge" .Other.Judge}}</span>
+      <button type="submit" class="danger" formaction="/items/{{.Other.ItemID}}/discard" name="as" value="earlier">{{t "live.discard_earlier_finish"}}</button></div>{{end}}
+    {{if eq .Code "hasFinish"}}<div class="todo-other"><span>{{t "todo.other_finish" "time" .Other.Time "judge" .Other.Judge}}</span>
+      <button type="submit" class="danger" formaction="/items/{{.Other.ItemID}}/discard">{{t "live.discard_counting_finish"}}</button></div>{{end}}
+    {{if eq .Code "counted"}}<div class="todo-other"><span>{{t "todo.other_count" "count" (t (print "count." .Other.Mode) "pieces" .Other.Pieces) "judge" .Other.Judge}}</span>
+      <button type="submit" class="danger" formaction="/items/{{.Other.ItemID}}/discard">{{t "todo.discard_other_count"}}</button></div>{{end}}
+    {{if .AddTeam}}<a href="{{.AddTeam}}" target="_blank">{{t "live.add_team"}}</a>{{end}}
+    <p class="form-error" role="alert" hidden></p>
+  </form>
+</li>
+{{end}}{{end}}
+
+{{define "todo_missing"}}
+<li class="todo-line todo-missing" id="{{.ID}}" data-line="{{.ID}}" data-round="{{.RoundKey}}" data-group>
+  <div class="todo-head">
+    <span class="todo-tags"><span class="tag tag-round" title="{{.RoundName}}">{{.RoundName}}</span><span class="tag tag-count">{{t "todo.to_count"}}</span></span>
+    <span class="todo-team" data-group-text>{{if eq (len .Missing) 1}}{{t "todo.teams_to_count_one" "round" .RoundName}}{{else}}{{t "todo.teams_to_count" "round" .RoundName "count" (len .Missing)}}{{end}}</span>
+    <button type="button" class="todo-toggle" data-toggle aria-expanded="false"><span class="when-closed">{{t "todo.show_teams"}}</span><span class="when-open">{{t "todo.close"}}</span></button>
+  </div>
+  <ul class="todo-teams" data-lines hidden>
+    {{range .Missing}}
+    <li class="todo-team-row" id="{{.ID}}" data-line="{{.ID}}">
+      <div class="todo-head">
+        <span class="todo-team" title="{{.Names}}"><a class="num" href="{{.NumberURL}}">{{.Number}}</a> {{.Names}}</span>
+        <span class="team-buttons"><button type="button" data-open-form="count">{{t "todo.add_count"}}</button><button type="button" data-open-form="finish">{{t "todo.add_finish"}}</button></span>
+      </div>
+      {{template "todo_done"}}
+      <form class="todo-panel" method="post" action="/add/count" data-decide data-form="count" hidden>
+        <input type="hidden" name="number" value="{{.Number}}">
+        <label>{{t "add.pieces"}} <input name="pieces" inputmode="numeric" size="5" autocomplete="off"></label>
+        <label>{{t "add.mode"}} <select name="mode"><option value="placed">{{t "add.mode_placed"}}</option><option value="remaining">{{t "add.mode_remaining"}}</option></select></label>
+        <label>{{t "add.note"}} <input name="note" autocomplete="off"></label>
+        <button type="submit" class="primary">{{t "add.count_button"}}</button>
+        <p class="form-error" role="alert" hidden></p>
+      </form>
+      <form class="todo-panel" method="post" action="/add/finish" data-decide data-form="finish" hidden>
+        <input type="hidden" name="number" value="{{.Number}}">
+        <label>{{t "add.time"}} <input name="time" placeholder="{{t "todo.time_placeholder"}}" inputmode="numeric" size="8" autocomplete="off" data-now></label>
+        <label>{{t "add.note"}} <input name="note" autocomplete="off"></label>
+        <button type="submit" class="primary">{{t "add.finish_button"}}</button>
+        <p class="form-error" role="alert" hidden></p>
+      </form>
+    </li>
+    {{end}}
+  </ul>
+</li>
+{{end}}
+
+{{define "ranking_table"}}
+<p class="export">
+  <a class="button" href="/export/{{.ID}}.csv">{{t "live.export"}}</a>
+  {{if .OpenFlags}}<span class="export-warning" role="status">{{if eq .OpenFlags 1}}{{t "live.export_warning_one"}}{{else}}{{t "live.export_warning" "count" .OpenFlags}}{{end}}</span>{{end}}
+</p>
+{{if .Rows}}
+<table class="organizer-ranking">
+  <thead><tr><th>{{t "live.col_rank"}}</th><th>{{t "admin.col_number"}}</th><th>{{t "admin.col_names"}}</th><th>{{t "live.col_result"}}</th></tr></thead>
+  <tbody>
+    {{range .Rows}}
+    <tr{{if not .Rank}} class="unranked"{{end}}>
+      <td>{{if .Rank}}{{.Rank}}{{end}}</td>
+      <td><a class="num" href="{{.NumberURL}}">{{.Number}}</a></td>
+      <td class="ranking-names" title="{{.Names}}">{{.Names}}</td>
+      <td class="ranking-result">{{if .FlagLine}}<a class="flag-mark" href="#{{.FlagLine}}" title="{{t "rounds.flag_mark"}}">⚑</a> {{end}}{{if .Finished}}{{.Time}}{{if .LateAccepted}} {{t "live.late_accepted"}}{{end}}{{if .TapTime}} <span class="tap-time">{{t "live.tap_time" "time" .TapTime}}</span>{{end}}{{else if .Counted}}{{t "screen.pieces" "pieces" .PiecesPlaced}}{{else}}—{{end}}</td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{else}}
+<p>{{t "live.no_teams"}}</p>
+{{end}}
+{{end}}

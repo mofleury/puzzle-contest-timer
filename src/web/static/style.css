@@ -310,32 +310,9 @@ body.organizer main {
   gap: 0 1.5rem;
 }
 
-.rounds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.5rem;
-}
-
-.flag-list,
 .activity-list {
   list-style: none;
   padding: 0;
-}
-
-.flag {
-  border: 1px solid #c00;
-  margin-bottom: 0.75rem;
-  padding: 0.5rem 0.75rem;
-}
-
-.flag p {
-  margin: 0.25rem 0;
-}
-
-.flag summary {
-  cursor: pointer;
-  min-height: 2.75rem;
-  line-height: 2.75rem;
 }
 
 .activity {
@@ -514,4 +491,407 @@ body.organizer main {
 .tunnel-state,
 .tunnel-result {
   overflow-wrap: anywhere;
+}
+
+/* Buttons and links that look like buttons: the same control has the same look on every page of the rounds view. */
+.rounds-view button,
+.rounds-view a.button {
+  display: inline-block;
+  min-height: 2.75rem;
+  line-height: normal;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid #888;
+  border-radius: 6px;
+  background: #fff;
+  color: #111;
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+  white-space: normal;
+}
+
+.rounds-view button.primary,
+.start-dialog button.primary {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #fff;
+}
+
+.rounds-view button.danger {
+  border-color: #b91c1c;
+  color: #b91c1c;
+}
+
+.rounds-view button.link-button {
+  min-height: 2.75rem;
+  border-color: transparent;
+  background: transparent;
+  color: #1d4ed8;
+  text-decoration: underline;
+  padding: 0 0.4rem;
+}
+
+.rounds-view button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+body.organizer main.rounds-view {
+  max-width: 75rem;
+}
+
+.round-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.round-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.7rem;
+  border: 1px solid #ddd;
+  border-top: 6px solid #9ca3af;
+  border-radius: 8px;
+}
+
+.round-card.stage-running {
+  border-top-color: #16a34a;
+}
+
+.round-card.stage-over {
+  border-top-color: #d97706;
+}
+
+.round-card h3,
+.ranking-head h2 {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.round-card p {
+  margin: 0;
+}
+
+.round-clock {
+  font-size: 1.8rem;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+}
+
+.round-stage {
+  color: #444;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.stage-over-text {
+  color: #b45309;
+  font-weight: 600;
+}
+
+.round-card-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.card-todo {
+  border-radius: 999px;
+  padding: 0.1rem 0.6rem;
+  background: #e5e7eb;
+}
+
+.card-todo-open {
+  background: #b91c1c;
+  color: #fff;
+  font-weight: 600;
+}
+
+.start-dialog {
+  max-width: 32rem;
+  border: 1px solid #888;
+  border-radius: 10px;
+}
+
+.start-dialog form {
+  display: block;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.dialog-actions button {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.9rem;
+}
+
+.todo-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+}
+
+.rounds-view .todo-filters button {
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rounds-view .todo-filters button[aria-pressed="true"] {
+  background: #1f2937;
+  border-color: #1f2937;
+  color: #fff;
+}
+
+.todo-list,
+.todo-teams {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.todo-line {
+  margin: 0.5rem 0;
+  border: 1px solid #e5e7eb;
+  border-left: 5px solid #dc2626;
+  border-radius: 6px;
+}
+
+.todo-missing {
+  border-left-color: #d97706;
+}
+
+.todo-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 0.6rem;
+}
+
+.todo-team-row .todo-head {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.todo-team-row {
+  border-top: 1px solid #eee;
+}
+
+.todo-tags {
+  display: flex;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.tag {
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: 4px;
+  padding: 0.15rem 0.4rem;
+  background: #fee2e2;
+  color: #991b1b;
+  white-space: nowrap;
+}
+
+.tag-round {
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+.tag-count {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.todo-team {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.num {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.todo-team .num,
+.organizer-ranking .num {
+  min-height: auto;
+  line-height: inherit;
+}
+
+.todo-line .when-open,
+.todo-line.open > .todo-head .when-closed {
+  display: none;
+}
+
+.todo-line.open > .todo-head .when-open {
+  display: inline;
+}
+
+.todo-why {
+  margin: 0 0.6rem 0.5rem;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.team-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.todo-panel {
+  padding: 0.6rem;
+  border-top: 1px solid #eee;
+  background: #fafafa;
+}
+
+.todo-panel[hidden],
+.todo-teams[hidden] {
+  display: none;
+}
+
+.todo-actions,
+.todo-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.todo-other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px dashed #bbb;
+  border-radius: 6px;
+  box-sizing: border-box;
+}
+
+.todo-other span {
+  flex: 1 1 14rem;
+  font-size: 0.9rem;
+}
+
+.form-error {
+  width: 100%;
+  margin: 0;
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+.todo-done {
+  margin: 0 0.6rem 0.4rem;
+  font-weight: 600;
+}
+
+.decided > .todo-head,
+.decided > .todo-why {
+  color: #6b7280;
+  background: #f3f4f6;
+}
+
+.decided > .todo-head button,
+.decided > .todo-head .team-buttons {
+  visibility: hidden;
+}
+
+.todo-empty {
+  padding: 0.75rem;
+  border: 1px dashed #86efac;
+  border-radius: 6px;
+  background: #f0fdf4;
+}
+
+.ranking-panel {
+  display: none;
+  position: fixed;
+  top: 3.5rem;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  width: min(34rem, 90vw);
+  overflow: auto;
+  padding: 1rem;
+  border-left: 1px solid #888;
+  background: #fff;
+  box-shadow: -6px 0 20px rgba(0, 0, 0, 0.15);
+  box-sizing: border-box;
+}
+
+.ranking-panel:target {
+  display: block;
+}
+
+.ranking-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.organizer-ranking {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.organizer-ranking th:nth-child(1) {
+  width: 3rem;
+}
+
+.organizer-ranking th:nth-child(2) {
+  width: 4rem;
+}
+
+.organizer-ranking th:nth-child(4) {
+  width: 9rem;
+}
+
+.ranking-names {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.unranked td {
+  color: #6b7280;
+}
+
+.flag-mark {
+  min-height: auto;
+  line-height: inherit;
+  padding: 0.2rem 0.5rem;
+  font-size: 1.2em;
+  color: #b91c1c;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.start-correction summary {
+  min-height: 2.75rem;
+  line-height: 2.75rem;
+  cursor: pointer;
 }
