@@ -1,6 +1,6 @@
 #!/bin/sh
 # Packs a release: builds with build.sh, then zips each dist/ platform folder's executable with LICENSE and the
-# licences of the Go code built into it, into dist/release/puzzle-contest-timer-<version>-<platform>.zip.
+# licences of the Go code built into it and the quick start demo CSVs, into dist/release/puzzle-contest-timer-<version>-<platform>.zip.
 # Usage: ./release.sh v0.1.0
 set -eu
 
@@ -67,6 +67,6 @@ for platform in windows macos-arm macos-intel linux; do
 	exe="puzzle-contest-timer"
 	[ "$platform" = windows ] && exe="puzzle-contest-timer.exe"
 	zip="$out/puzzle-contest-timer-$version-$platform.zip"
-	python3 -m zipfile -c "$zip" "$dist/$platform/$exe" "$root/LICENSE" "$notices"
+	python3 -m zipfile -c "$zip" "$dist/$platform/$exe" "$root/LICENSE" "$notices" "$root/docs/demo"
 	echo "packed $zip"
 done

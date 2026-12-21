@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: active; depends on: none
 Labels:
 
 # 16: Quick start and demo CSV
@@ -16,8 +16,8 @@ teams, run a round, record a finish from a phone, see the big screen.
 - A demo rounds CSV (`docs/demo/rounds.csv`, `round;pieces;time limit (minutes)`, a few rounds) and teams CSV
   (`docs/demo/teams.csv`, `round;team name;participant`, a dozen teams, some with several participants, each of those
   with a team name), downloadable from the README and shipped in each release zip.
-- A test imports the demo rounds then teams through `contest.PlanRoundsImport` and `contest.PlanImport` without
-  refusals, so a format change cannot silently break them.
+- A test imports the demo rounds then teams through the server's import routes (CSV parsing, then
+  `contest.PlanRoundsImport` and `contest.PlanImport`) without refusals, so a format change cannot silently break them.
 - Someone who did not build the app follows the README on a fresh machine and gets to the big screen without help.
 
 ## Approach
@@ -26,11 +26,16 @@ French, the whole contest day. Write this one first: the guide can start from it
 `release.sh` (the executable, `LICENSE`, `THIRD_PARTY_NOTICES.txt`): this task adds the demo CSVs to them.
 
 ## State
-Not started.
+Done, not committed: `docs/demo/rounds.csv` (Solo, Pairs, Teams) and `teams.csv` (12 teams), the test
+`TestTheQuickStartDemoFilesImport` in `src/server/importrounds_test.go`, `release.sh` zipping `docs/demo` as `demo/`,
+`README.md` with `docs/images/judge_phone.png` and `big_screen.png` (headless Chrome on the app running the demo data, the
+phone signed in as a judge and recording two of the finishes).
+Left: release a version with the demo CSVs, then the fresh-machine check by someone who did not build the app.
 
 ## Open questions
-- Whether an in-app "load demo teams" action later replaces the download (new UI, both languages).
-- Whether the README needs a French version.
+- Whether an in-app "load demo teams" action later replaces the download (new UI, both languages): not for now, a
+  new task if wanted.
+- Whether the README needs a French version: no, the organizer guide (task 06) is the French document.
 
 ## Outcome
 (filled when done)

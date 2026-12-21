@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -66,6 +67,25 @@ func TestRoundsImportStartsAContestFromTwoFiles(t *testing.T) {
 
 	assertRedirect(t, confirmImport(t, router, "number,round,team name,participant\n,Solo,,Anna\n,Duo,,Zoé\n"), "/setup/import?undo=3")
 	assertTeams(t, deps, `101 r1: Anna ["Anna"]`, `201 r2: Zoé ["Zoé"]`)
+}
+
+func TestTheQuickStartDemoFilesImport(t *testing.T) {
+	read := func(name string) string {
+		data, err := os.ReadFile("../../docs/demo/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	deps := newDeps(t)
+	router := server.NewLocalhostRouter(deps)
+	assertPage(t, post(t, router, "/setup/contest", url.Values{"name": {"Demo"}}), http.StatusSeeOther)
+	assertRedirect(t, confirmRoundsImport(t, router, read("rounds.csv")), "/setup/import?undo=2")
+	assertRounds(t, deps, "r1 Solo 500 5400", "r2 Pairs 1000 7200", "r3 Teams 1000 5400")
+	assertRedirect(t, confirmImport(t, router, read("teams.csv")), "/setup/import?undo=3")
+	if teams := teamsOf(deps); len(teams) != 12 {
+		t.Errorf("teams %q, want 12", teams)
+	}
 }
 
 func TestRoundsImportWarnsAboutTheTeamsItDeletes(t *testing.T) {
