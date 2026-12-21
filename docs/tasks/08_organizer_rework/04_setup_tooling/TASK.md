@@ -1,4 +1,4 @@
-Status: todo; depends on: 08_organizer_rework/03_setup_storage, 08_organizer_rework/05_in_round_redesign/01_shared_frame, 08_organizer_rework/07_prototypes
+Status: done; depends on: 08_organizer_rework/03_setup_storage, 08_organizer_rework/05_in_round_redesign/01_shared_frame, 08_organizer_rework/07_prototypes; Setup is five sub-tabs: contest and rounds, teams and participants by list and panel, CSV round trip with a preview, badges
 Labels:
 
 # 04: Setup tooling
@@ -22,7 +22,13 @@ main flows.
   `08_organizer_rework/12_date_fields_in_french`.
 
 ## State
-Not started.
+Done.
 
 ## Outcome
-(filled when done)
+- `/setup` (contest and rounds), `/setup/teams`, `/setup/participants`, `/setup/import`, `/setup/badges`
+  (`setuppages.go`, `setup.html`, `setup.js`; CSV in `importcsv.go` and `contest/csvimport.go`; automatic numbers in
+  `contest/numbers.go`). Each subtask's Outcome lists its strings.
+- The judge PIN, QR codes and big screen links moved to `/judges` (`05_in_round_redesign/03_judges_and_devices`).
+- Still to ask the organizer once they try the pages (01's open question): whether adding a participant from inside
+  the team panel is wanted.
+- Decisions taken without the organizer: `08_organizer_rework/DECISIONS_TO_REVIEW.md`.
