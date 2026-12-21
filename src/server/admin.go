@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -27,7 +26,6 @@ func refuse(code string, args ...string) formError {
 // query string.
 var errorPlaceholders = map[string][]string{
 	"no_contest":            nil,
-	"contest_exists":        nil,
 	"contest_name":          nil,
 	"contest_date":          nil,
 	"round_name":            nil,
@@ -40,6 +38,10 @@ var errorPlaceholders = map[string][]string{
 	"participant_name":      nil,
 	"participant_name_used": {"name"},
 	"participant_twice":     {"name", "round"},
+	"participant_in_team":   {"name"},
+	"participant_unknown":   nil,
+	"team_unknown":          nil,
+	"undo_stale":            nil,
 	"team_round":            nil,
 	"team_number":           nil,
 	"team_number_used":      nil,
@@ -63,17 +65,6 @@ var errorPlaceholders = map[string][]string{
 	"add_time":              nil,
 	"add_pieces":            nil,
 	"add_mode":              nil,
-}
-
-type adminView struct {
-	Header     headerView
-	Contest    contest.Contest
-	HasContest bool
-	Rounds     []roundView
-	Screen     screenLinks
-	JudgePin   string
-	Number     string
-	Error      string
 }
 
 type roundView struct {
@@ -116,36 +107,21 @@ func sortTeams(teams []contest.Team) {
 	slices.SortFunc(teams, func(a, b contest.Team) int { return a.Number - b.Number })
 }
 
-func (h handlers) setupPage(w http.ResponseWriter, r *http.Request) {
-	lang := pickLang(w, r, "en")
-	state := h.Store.State()
-	view := adminView{Header: h.header(lang, r, viewSetup), Contest: state.Contest, HasContest: state.Contest.Name != "", JudgePin: state.JudgePin, Number: r.URL.Query().Get("number")}
-	if view.HasContest {
-		links, err := h.screenLinks(r, state.ScreenKey)
-		if err != nil {
-			h.Log.Error("cannot make the big screen links", "err", err)
-			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-			return
-		}
-		view.Screen = links
-	}
-	for _, round := range state.Rounds {
-		view.Rounds = append(view.Rounds, newRoundView(round, state.Teams))
-	}
-	view.Error = h.errorMessage(lang, r)
-	h.render(w, lang, "admin", view)
-}
-
 // errorMessage is the translated refusal a form redirect carries in its query string, if any.
 func (h handlers) errorMessage(lang string, r *http.Request) string {
-	code := r.URL.Query().Get("error")
+	return h.errorText(lang, r.URL.Query(), "")
+}
+
+// errorText reads a refusal from a query: its code in "error", each placeholder in prefix + its name.
+func (h handlers) errorText(lang string, query url.Values, prefix string) string {
+	code := query.Get("error")
 	placeholders, known := errorPlaceholders[code]
 	if !known {
 		return ""
 	}
 	var args []any
 	for _, name := range placeholders {
-		args = append(args, name, r.URL.Query().Get(name))
+		args = append(args, name, query.Get(prefix+name))
 	}
 	message, err := h.Web.Translate(lang, "error."+code, args...)
 	if err != nil {
@@ -182,70 +158,6 @@ func (h handlers) redirectTo(w http.ResponseWriter, r *http.Request, base string
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
-func (h handlers) createContest(w http.ResponseWriter, r *http.Request) {
-	h.redirectSetup(w, r, h.doCreateContest(r))
-}
-
-func (h handlers) doCreateContest(r *http.Request) error {
-	name := strings.TrimSpace(r.FormValue("name"))
-	date := strings.TrimSpace(r.FormValue("date"))
-	if h.Store.State().Contest.Name != "" {
-		return refuse("contest_exists")
-	}
-	if name == "" {
-		return refuse("contest_name")
-	}
-	if _, err := time.Parse(time.DateOnly, date); err != nil {
-		return refuse("contest_date")
-	}
-	// Logged before the setup is saved, so a contest never exists without them; a retry after a crash keeps them.
-	_, err := h.Store.RecordFrom(func(state contest.State) []contest.Payload {
-		var missing []contest.Payload
-		if state.ScreenKey == "" {
-			missing = append(missing, contest.ScreenKeyCreated{Key: newScreenKey()})
-		}
-		if state.JudgePin == "" {
-			missing = append(missing, contest.JudgePinSet{Pin: newJudgePin()})
-		}
-		return missing
-	})
-	if err != nil {
-		return err
-	}
-	_, err = h.Store.ChangeSetup(func(setup contest.Setup) (contest.Setup, error) {
-		if setup.Contest.Name != "" {
-			return setup, refuse("contest_exists")
-		}
-		setup.Contest = contest.Contest{Name: name, Date: date}
-		return setup, nil
-	})
-	return err
-}
-
-func (h handlers) addRound(w http.ResponseWriter, r *http.Request) {
-	h.redirectSetup(w, r, h.doAddRound(r))
-}
-
-// doAddRound leaves the round's own rules to the setup: a number that cannot be read is 0, which it refuses.
-func (h handlers) doAddRound(r *http.Request) error {
-	name := strings.TrimSpace(r.FormValue("name"))
-	pieces, _ := strconv.Atoi(strings.TrimSpace(r.FormValue("piece_total")))
-	minutes, _ := strconv.Atoi(strings.TrimSpace(r.FormValue("time_limit_minutes")))
-	_, err := h.Store.ChangeSetup(func(setup contest.Setup) (contest.Setup, error) {
-		if setup.Contest.Name == "" {
-			return setup, refuse("no_contest")
-		}
-		setup.Rounds = append(setup.Rounds, contest.RoundSetup{
-			ID:               setup.NewRoundID(),
-			Name:             name,
-			PieceTotal:       pieces,
-			TimeLimitSeconds: minutes * 60,
-		})
-		return setup, nil
-	})
-	return err
-}
-
 func findRound(state contest.State, id string) *contest.Round {
 	for i := range state.Rounds {
 		if state.Rounds[i].ID == id {
@@ -253,60 +165,6 @@ func findRound(state contest.State, id string) *contest.Round {
 		}
 	}
 	return nil
-}
-
-func usedNumbers(teams []contest.TeamSetup) map[int]bool {
-	used := map[int]bool{}
-	for _, team := range teams {
-		used[team.Number] = true
-	}
-	return used
-}
-
-func smallestUnused(used map[int]bool) int {
-	n := 1
-	for used[n] {
-		n++
-	}
-	return n
-}
-
-func (h handlers) addTeam(w http.ResponseWriter, r *http.Request) {
-	h.redirectSetup(w, r, h.doAddTeam(r))
-}
-
-// doAddTeam reads the names as the team's participants, separated by commas.
-func (h handlers) doAddTeam(r *http.Request) error {
-	members := participantNames(r.FormValue("names"))
-	roundID := r.FormValue("round_id")
-	number := 0
-	if text := strings.TrimSpace(r.FormValue("number")); text != "" {
-		parsed, err := strconv.Atoi(text)
-		if err != nil || parsed <= 0 {
-			return refuse("team_number")
-		}
-		number = parsed
-	}
-	if len(members) == 0 {
-		return refuse("team_names")
-	}
-	_, err := h.Store.ChangeSetup(func(setup contest.Setup) (contest.Setup, error) {
-		if number == 0 {
-			number = smallestUnused(usedNumbers(setup.Teams))
-		}
-		return setup.WithTeam(number, roundID, members...), nil
-	})
-	return err
-}
-
-func participantNames(text string) []string {
-	var names []string
-	for name := range strings.SplitSeq(text, ",") {
-		if name = strings.TrimSpace(name); name != "" {
-			names = append(names, name)
-		}
-	}
-	return names
 }
 
 func (h handlers) startRound(w http.ResponseWriter, r *http.Request) {

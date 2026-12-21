@@ -28,21 +28,18 @@ type Deps struct {
 type handlers struct {
 	Deps
 	screen screenAccess
+	undo   *setupUndo
 }
 
 func NewLocalhostRouter(deps Deps) http.Handler {
-	h := handlers{Deps: deps, screen: openScreen}
+	h := handlers{Deps: deps, screen: openScreen, undo: &setupUndo{}}
 	mux := http.NewServeMux()
 	h.addShared(mux)
-	mux.HandleFunc("GET /setup", h.setupPage)
 	h.addOrganizer(mux)
+	h.addSetupPages(mux)
 	mux.HandleFunc("GET /badges", h.badgePage)
-	mux.HandleFunc("POST /contest", h.createContest)
-	mux.HandleFunc("POST /rounds", h.addRound)
 	mux.HandleFunc("POST /rounds/{id}/start", h.startRound)
 	mux.HandleFunc("POST /rounds/{id}/start-correction", h.correctStart)
-	mux.HandleFunc("POST /teams", h.addTeam)
-	mux.HandleFunc("POST /teams/import", h.importTeams)
 	mux.HandleFunc("POST /judges/pin", h.newPin)
 	mux.HandleFunc("POST /judges/{id}/sign-out", h.signOutJudge)
 	mux.HandleFunc("GET /tunnel-setup", h.tunnelSetupPage)

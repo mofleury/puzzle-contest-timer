@@ -241,7 +241,7 @@ func assertRecentLaptopTime(t *testing.T, text string) {
 func TestCreatingTheContestMakesASixDigitPinShownOnTheAdminPage(t *testing.T) {
 	deps := newDeps(t)
 	router := server.NewLocalhostRouter(deps)
-	assertRedirect(t, post(t, router, "/contest", url.Values{"name": {"Puzzle day"}, "date": {"2026-12-20"}}), "/setup")
+	assertRedirect(t, post(t, router, "/setup/contest", url.Values{"name": {"Puzzle day"}, "date": {"20.12.2026"}}), "/setup?undo=1")
 	pin := deps.Store.State().JudgePin
 	if !regexp.MustCompile(`^\d{6}$`).MatchString(pin) {
 		t.Fatalf("PIN %q is not 6 digits", pin)

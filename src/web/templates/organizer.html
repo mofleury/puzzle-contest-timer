@@ -129,7 +129,7 @@
         {{if eq .Code "dup"}}<button type="submit" formaction="/items/{{.Other.ItemID}}/discard">{{t "live.discard_earlier_finish"}}</button>{{end}}
         {{if eq .Code "hasFinish"}}<button type="submit" formaction="/items/{{.Other.ItemID}}/discard">{{t "live.discard_counting_finish"}}</button>{{end}}
       </form>
-      {{if eq .Code "unknown"}}<a href="/setup?number={{.Number}}#add-team">{{t "live.add_team"}}</a>{{end}}
+      {{if eq .Code "unknown"}}<a href="/setup/teams?team=new&amp;number={{.Number}}">{{t "live.add_team"}}</a>{{end}}
       {{if eq .Code "counted"}}<a href="/?add_count={{.Number}}#add-count">{{t "live.add_organizer_count"}}</a>{{end}}
     </details>
   </li>
