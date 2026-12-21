@@ -6,7 +6,7 @@
 const cacheName = "judge-v1";
 const scopePath = "/judge/";
 const pageFiles = ["/judge/", "/judge/app.js", "/judge/judge.js", "/judge/store.js", "/judge/api.js", "/judge/i18n.js",
-  "/judge/view.js", "/judge/judge.css"];
+  "/judge/view.js", "/judge/sender.js", "/judge/judge.css"];
 const networkTimeoutMs = 4000;
 
 const fromApp = res =>

@@ -16,14 +16,20 @@ import (
 
 // screenAccess is how one listener serves the big screen.
 type screenAccess struct {
-	refresh     time.Duration
 	keyRequired bool
 }
 
 var (
-	openScreen  = screenAccess{refresh: 2 * time.Second}
-	keyedScreen = screenAccess{refresh: 10 * time.Second, keyRequired: true}
+	openScreen  = screenAccess{}
+	keyedScreen = screenAccess{keyRequired: true}
 )
+
+func (h handlers) screenRefresh() time.Duration {
+	if h.screen.keyRequired {
+		return h.Timings.ScreenRefreshKeyed
+	}
+	return h.Timings.ScreenRefresh
+}
 
 // ScreenSightings is when a big screen last fetched the ranking, by route: the judges and devices view tells from it
 // whether a screen is showing. Kept in memory only. A nil *ScreenSightings notes nothing and has seen nothing.
@@ -65,9 +71,9 @@ func newScreenKey() string {
 }
 
 type screenView struct {
-	RefreshURL     string
-	RefreshSeconds int
-	Ranking        screenRanking
+	RefreshURL string
+	RefreshMS  int64
+	Ranking    screenRanking
 }
 
 type screenRanking struct {
@@ -120,9 +126,9 @@ func (h handlers) screenPage(w http.ResponseWriter, r *http.Request) {
 		query.Set("key", r.URL.Query().Get("key"))
 	}
 	h.render(w, lang, "screen", screenView{
-		RefreshURL:     "/screen/ranking?" + query.Encode(),
-		RefreshSeconds: int(h.screen.refresh / time.Second),
-		Ranking:        newScreenRanking(h.Store.State(), time.Now()),
+		RefreshURL: "/screen/ranking?" + query.Encode(),
+		RefreshMS:  h.screenRefresh().Milliseconds(),
+		Ranking:    newScreenRanking(h.Store.State(), time.Now()),
 	})
 }
 

@@ -24,6 +24,7 @@ type headerView struct {
 	Views       []headerLink
 	Langs       []headerLang
 	Status      headerStatus
+	RefreshMS   int64
 }
 
 type headerLink struct {
@@ -39,14 +40,13 @@ type headerLang struct {
 }
 
 type headerStatus struct {
-	ToDo         int
-	Tunnel       string
-	TunnelText   string
-	ClocksOff    int
-	ClockJudge   string
-	ClockURL     string
-	RefreshURL   string
-	RefreshEvery int
+	ToDo       int
+	Tunnel     string
+	TunnelText string
+	ClocksOff  int
+	ClockJudge string
+	ClockURL   string
+	RefreshURL string
 }
 
 var headerViews = []headerLink{
@@ -62,7 +62,7 @@ func (h handlers) addHeader(mux *http.ServeMux) {
 
 func (h handlers) header(lang string, r *http.Request, current string) headerView {
 	state := h.Store.State()
-	view := headerView{Contest: h.tr(lang, "admin.title"), Status: h.headerStatus(lang, state)}
+	view := headerView{Contest: h.tr(lang, "admin.title"), Status: h.headerStatus(lang, state), RefreshMS: h.Timings.OrganizerRefresh.Milliseconds()}
 	view.ContestFull = view.Contest
 	if state.Contest.Name != "" {
 		view.Contest = state.Contest.Name
@@ -80,15 +80,12 @@ func (h handlers) header(lang string, r *http.Request, current string) headerVie
 	return view
 }
 
-const headerRefreshSeconds = 2
-
 func (h handlers) headerStatus(lang string, state contest.State) headerStatus {
 	status := headerStatus{
-		ToDo:         openToDo(state, time.Now()),
-		Tunnel:       string(h.Tunnel.Runner.State().Status),
-		RefreshURL:   "/header/status?lang=" + lang,
-		ClockURL:     "/judges#judges",
-		RefreshEvery: headerRefreshSeconds,
+		ToDo:       openToDo(state, time.Now()),
+		Tunnel:     string(h.Tunnel.Runner.State().Status),
+		RefreshURL: "/header/status?lang=" + lang,
+		ClockURL:   "/judges#judges",
 	}
 	status.TunnelText = h.tr(lang, "tunnel.status."+status.Tunnel)
 	var off []judgeRow

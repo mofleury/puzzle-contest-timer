@@ -63,7 +63,7 @@ func TestRoundsViewStartsARoundOnlyAfterItsConfirmation(t *testing.T) {
 }
 
 func TestDecidingAFlagGreysItsLineWithUndoUntilTheNextReload(t *testing.T) {
-	deps := newDeps(t)
+	deps := newFastDeps(t)
 	start := liveContest(t, deps)
 	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), Judge: "j1"})
 	l := openRoundsView(t, deps, "/")
@@ -128,7 +128,7 @@ func TestARefusedDecisionKeepsWhatWasTypedAndSaysWhyBesideIt(t *testing.T) {
 }
 
 func TestTheToDoListRefreshesWhileAPanelIsOpenKeepingWhatIsTyped(t *testing.T) {
-	deps := newDeps(t)
+	deps := newFastDeps(t)
 	start := liveContest(t, deps)
 	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), Judge: "j1"})
 	l := openRoundsView(t, deps, "/")
@@ -152,7 +152,7 @@ func TestTheToDoListRefreshesWhileAPanelIsOpenKeepingWhatIsTyped(t *testing.T) {
 }
 
 func TestAddingACountToATeamStillToCount(t *testing.T) {
-	deps := newDeps(t)
+	deps := newFastDeps(t)
 	liveContest(t, deps)
 	l := openRoundsView(t, deps, "/")
 	if text := eval[string](l.browserPage, `document.querySelector("#todo-missing-r1 [data-group-text]").textContent`); text != "Solo: 3 teams still to count" {
@@ -187,7 +187,7 @@ func TestAddingACountToATeamStillToCount(t *testing.T) {
 // TestABigRoundAtItsTimeLimitKeepsTheFlagsInView: 65 teams in Solo, 40 of them with no result at the time limit, while
 // two other rounds run, at 1024 px in French.
 func TestABigRoundAtItsTimeLimitKeepsTheFlagsInView(t *testing.T) {
-	deps := newDeps(t)
+	deps := newFastDeps(t)
 	apptest.SetSetup(t, deps, contest.Setup{
 		Contest: contest.Contest{Name: "Puzzle day", Date: "2026-12-20"},
 		Rounds: []contest.RoundSetup{

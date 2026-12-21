@@ -13,7 +13,7 @@ import (
 )
 
 func TestBigScreenShowsANewFinishWithoutAReload(t *testing.T) {
-	deps := newDeps(t)
+	deps := newFastDeps(t)
 	runningContest(t, deps)
 	base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
 	p := openPage(t, 1920, 1080)
@@ -34,7 +34,7 @@ type clockSample struct {
 }
 
 func TestBigScreenClockTicksAndNeverJumpsOnARefresh(t *testing.T) {
-	deps := newDeps(t)
+	deps := newFastDeps(t)
 	runningContest(t, deps)
 	base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
 	p := openPage(t, 1920, 1080)
@@ -43,7 +43,7 @@ func TestBigScreenClockTicksAndNeverJumpsOnARefresh(t *testing.T) {
 	read := `({clock: document.querySelector(".clock").textContent, laptopNowMs: document.querySelector("[data-laptop-now-ms]").dataset.laptopNowMs})`
 	var samples []clockSample
 	began := time.Now()
-	for time.Since(began) < 5500*time.Millisecond {
+	for time.Since(began) < 1600*time.Millisecond {
 		samples = append(samples, eval[clockSample](p, read))
 		time.Sleep(150 * time.Millisecond)
 	}
@@ -67,7 +67,8 @@ func TestBigScreenClockTicksAndNeverJumpsOnARefresh(t *testing.T) {
 			t.Errorf("clock went from %s to %s", samples[i-1].Clock, samples[i].Clock)
 		}
 	}
-	if advanced := seconds[len(seconds)-1] - seconds[0]; advanced < int(took.Seconds())-1 || advanced > int(took.Seconds())+1 {
+	// The samples span more than a second, so the clock ticked at least once.
+	if advanced := seconds[len(seconds)-1] - seconds[0]; advanced < 1 || advanced > int(took.Seconds())+1 {
 		t.Errorf("clock advanced %d s in %s", advanced, took)
 	}
 }

@@ -8,7 +8,7 @@
 <script type="application/json" id="judge-texts">{{.Texts}}</script>
 <script type="module" src="/judge/app.js"></script>
 </head>
-<body class="judge">
+<body class="judge" data-retry-ms="{{.RetryMS}}" data-confirm-ms="{{.ConfirmMS}}">
 <div id="app"><p class="loading">{{t "judge.loading"}}</p></div>
 <div id="toast" class="toast" role="status" hidden></div>
 <noscript><p>{{t "judge.no_script"}}</p></noscript>

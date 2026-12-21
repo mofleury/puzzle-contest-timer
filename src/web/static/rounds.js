@@ -1,9 +1,9 @@
-// The rounds view: the cards' clocks, the start dialogs and the to-do list. The list is fetched again every 2 s and
-// merged in place: a line the organizer has open, or has decided, stays where it is with what is typed in it, until
+// The rounds view: the cards' clocks, the start dialogs and the to-do list. The list is fetched again every data-refresh-ms
+// and merged in place: a line the organizer has open, or has decided, stays where it is with what is typed in it, until
 // the page is reloaded. Decisions are sent with fetch, so a refused one keeps what was typed and shows why beside it.
 
-const todoRefreshMs = 2000;
 const todoBody = document.getElementById("todo-body");
+const todoRefreshMs = Number(todoBody?.dataset.refreshMs);
 let filter = "all";
 
 const clockText = (ms) => {

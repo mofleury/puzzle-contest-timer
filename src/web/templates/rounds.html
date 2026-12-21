@@ -17,7 +17,7 @@
   {{else if not .Cards}}
   <p>{{t "admin.no_rounds"}} <a href="/setup">{{t "live.go_setup"}}</a></p>
   {{else}}
-  <div id="round-cards" class="round-cards" data-refresh-url="/rounds/cards?lang={{lang}}" data-refresh-seconds="2">{{template "round_cards" .Cards}}</div>
+  <div id="round-cards" class="round-cards" data-refresh-url="/rounds/cards?lang={{lang}}" data-refresh-ms="{{$.Header.RefreshMS}}">{{template "round_cards" .Cards}}</div>
 
   {{range .Cards}}{{if eq .Stage "waiting"}}
   <dialog id="start-{{.ID}}" class="start-dialog">
@@ -34,7 +34,7 @@
 
   <section id="todo" class="todo-section">
     <h2>{{t "todo.title"}}</h2>
-    <div id="todo-body" data-todo-url="/rounds/todo?lang={{lang}}" data-not-saved="{{t "todo.not_saved"}}">{{template "todo" .ToDo}}</div>
+    <div id="todo-body" data-todo-url="/rounds/todo?lang={{lang}}" data-refresh-ms="{{$.Header.RefreshMS}}" data-not-saved="{{t "todo.not_saved"}}">{{template "todo" .ToDo}}</div>
   </section>
 
   {{range .Rankings}}
@@ -43,7 +43,7 @@
       <h2 title="{{.Name}}">{{t "rounds.ranking_title" "round" .Name}}</h2>
       <a class="button" href="#round-cards">{{t "todo.close"}}</a>
     </div>
-    <div data-refresh-url="/rounds/ranking/{{.ID}}?lang={{lang}}" data-refresh-seconds="2">{{template "ranking_table" .}}</div>
+    <div data-refresh-url="/rounds/ranking/{{.ID}}?lang={{lang}}" data-refresh-ms="{{$.Header.RefreshMS}}">{{template "ranking_table" .}}</div>
     {{if .Started}}
     <details class="start-correction" id="start-correction-{{.ID}}">
       <summary>{{t "admin.correct_start"}}</summary>

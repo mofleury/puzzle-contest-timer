@@ -49,7 +49,7 @@ func NewDepsIn(t *testing.T, dataDir string) server.Deps {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deps := server.Deps{Store: store, Web: pages, Log: testlog.New(t), Screens: server.NewScreenSightings()}
+	deps := server.Deps{Store: store, Web: pages, Log: testlog.New(t), Screens: server.NewScreenSightings(), Timings: server.DefaultTimings()}
 	tunnelRouter := http.NotFoundHandler()
 	runner := tunnel.NewRunner(func(ctx context.Context, listener net.Listener) error {
 		return server.Serve(ctx, listener, tunnelRouter, deps.Log)

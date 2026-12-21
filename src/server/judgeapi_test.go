@@ -45,7 +45,7 @@ func openDeps(t *testing.T, dir string) (server.Deps, *eventlog.Log) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return server.Deps{Store: store, Web: w, Log: testlog.New(t), TunnelURL: func() string { return "" }}, log
+	return server.Deps{Store: store, Web: w, Log: testlog.New(t), TunnelURL: func() string { return "" }, Timings: server.DefaultTimings()}, log
 }
 
 // judgeContest is the setup contest with the PIN and round r1 started; numbers 1-3 are in r1, 4 in r2.
@@ -292,8 +292,9 @@ func TestSignInReturnsATokenAndRecordsTheSignIn(t *testing.T) {
 	}
 }
 
-func TestWrongPinIsAnsweredAfterOneSecondOneAtATimeWithNoLockout(t *testing.T) {
+func TestWrongPinIsAnsweredAfterTheDelayOneAtATimeWithNoLockout(t *testing.T) {
 	deps := newDeps(t)
+	deps.Timings.FailedSignIn = 400 * time.Millisecond
 	judgeContest(t, deps)
 	router := server.NewTunnelRouter(deps)
 
@@ -305,15 +306,15 @@ func TestWrongPinIsAnsweredAfterOneSecondOneAtATimeWithNoLockout(t *testing.T) {
 			codes[i] = decode[errorReply](t, signIn(t, router, attempt.name, attempt.pin), http.StatusForbidden).Error
 		})
 	}
-	time.Sleep(200 * time.Millisecond)
+	time.Sleep(100 * time.Millisecond)
 	quick := time.Now()
 	signedIn(t, router, "Zoé")
-	if took := time.Since(quick); took > 500*time.Millisecond {
+	if took := time.Since(quick); took > 300*time.Millisecond {
 		t.Errorf("a right sign-in waited %s behind the wrong ones", took)
 	}
 	wg.Wait()
-	if took := time.Since(began); took < 3*time.Second {
-		t.Errorf("three failed sign-ins took %s, want one second each, one at a time", took)
+	if took := time.Since(began); took < 3*deps.Timings.FailedSignIn {
+		t.Errorf("three failed sign-ins took %s, want %s each, one at a time", took, deps.Timings.FailedSignIn)
 	}
 	if codes[0] != "wrong_pin" || codes[1] != "wrong_pin" || codes[2] != "name_missing" {
 		t.Errorf("errors %v", codes)
@@ -576,7 +577,7 @@ func TestNothingIsAcknowledgedWhenTheItemsCannotBeLogged(t *testing.T) {
 		t.Fatal(err)
 	}
 	var logged bytes.Buffer
-	deps := server.Deps{Store: store, Web: w, Log: testlogToBuffer(&logged), TunnelURL: func() string { return "" }}
+	deps := server.Deps{Store: store, Web: w, Log: testlogToBuffer(&logged), TunnelURL: func() string { return "" }, Timings: server.DefaultTimings()}
 	judgeContest(t, deps)
 	router := server.NewTunnelRouter(deps)
 	lea := signedIn(t, router, "Léa")

@@ -5,11 +5,13 @@ import * as Judge from "./judge.js";
 import * as api from "./api.js";
 import { openStore } from "./store.js";
 import { makeTexts, langs, timeOfDay } from "./i18n.js";
+import { makeSender } from "./sender.js";
 import { renderApp, renderSignIn, contestView, agoText } from "./view.js";
 
 const root = document.getElementById("app");
 const toastBox = document.getElementById("toast");
 const allTexts = JSON.parse(document.getElementById("judge-texts").textContent);
+const confirmMs = Number(document.body.dataset.confirmMs);
 
 const store = await openStore();
 const saved = await store.load();
@@ -145,7 +147,7 @@ function arm(key, act) {
     return;
   }
   armed = key;
-  armedTimer = setTimeout(() => { armed = null; render(); }, 3000);
+  armedTimer = setTimeout(() => { armed = null; render(); }, confirmMs);
   render();
 }
 
@@ -195,53 +197,43 @@ async function refreshContest() {
   await keepContest(reply);
 }
 
-async function send() {
-  if (!signIn || state.sending) return;
+const sender = makeSender({
+  retryMs: Number(document.body.dataset.retryMs),
+  clock: { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: id => clearTimeout(id) },
+  ready: () => Boolean(signIn) && !state.sending,
+  hasUnsent: () => Judge.unsent(state).length > 0,
+  signedOut: () => signedOut,
+  visible: () => document.visibilityState === "visible",
+  sendOnce,
+});
+const send = () => sender.send();
+
+// sendOnce sends what is unsent in one batch. True when items queued meanwhile are left to send.
+async function sendOnce() {
   const items = Judge.unsent(state);
-  if (!items.length) return;
   await dispatch({ type: "send_started" });
-  try {
-    await sendItems(items);
-  } finally {
-    retryLater();
-  }
-}
-
-// While something is unsent, the page tries again on its own, but not while the judge is signed out: the laptop
-// would answer signed out again until they sign in, which sends everything.
-const retryAfterMs = 7000;
-let retryTimer = 0;
-function retryLater() {
-  clearTimeout(retryTimer);
-  if (signedOut || !Judge.unsent(state).length) return;
-  retryTimer = setTimeout(() => {
-    if (document.visibilityState === "visible") send();
-  }, retryAfterMs);
-}
-
-async function sendItems(items) {
   let reply;
   try {
     reply = await api.sendBatch(signIn.token, items, contest?.dataVersion ?? "");
   } catch {
     await dispatch({ type: "send_failed", at: Date.now() });
-    return;
+    return false;
   }
   if (reply.status === 401) {
     signedOut = true;
     await dispatch({ type: "reply", results: {}, laptopTime: laptopTimeOf(reply), rtt: reply.rtt, phoneAt: reply.phoneAt });
-    return;
+    return false;
   }
   if (reply.status !== 200 || !reply.body?.results) {
     await dispatch({ type: "send_failed", at: Date.now() });
-    return;
+    return false;
   }
   const results = reply.body.results;
   signedOut = Object.values(results).some(r => r.status === "signed_out");
   await dispatch({ type: "reply", results, laptopTime: laptopTimeOf(reply), rtt: reply.rtt, phoneAt: reply.phoneAt });
   await keepContest(reply);
   const sentIds = new Set(items.map(i => i.id));
-  if (Judge.unsent(state).some(i => !sentIds.has(i.id))) send();
+  return Judge.unsent(state).some(i => !sentIds.has(i.id));
 }
 
 async function submitSignIn(name, pin) {

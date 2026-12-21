@@ -1,4 +1,4 @@
-Status: active; depends on: none
+Status: done; depends on: none; the timers come from server.Timings, tests set short ones: browser tests 62 s to about 25 s
 Labels:
 
 # 12: Browser tests without waiting
@@ -40,11 +40,34 @@ flaky test.
 A timer that only a test changes is a test seam, not a setting: it is not in `config.json` and the organizer never
 sees it.
 
+Decided 2026-12-21 with the organizer:
+- `server.Timings` in `server.Deps`, `server.DefaultTimings()` today's values, used by the app and `apptest`; tests
+  opt in to short values. Pages get them in milliseconds (`data-refresh-ms`, replacing `data-refresh-seconds`).
+- One organizer refresh timer for every 2 s refresh of the organizer's pages (header, round cards, rankings, judges
+  view, to-do list), not only the to-do list.
+- `TestQueuedItemsResendOnEachTrigger` keeps the default retry for its triggers (they answer at once, so it costs
+  nothing) and shortens only its last part, the page retrying on its own; trigger versus retry is tested in the
+  sending module with a fake clock.
+
 ## State
-Not started.
+Done.
 
 ## Open questions
 -
 
 ## Outcome
-(filled when done)
+- `server.Timings` in `server.Deps` (`server.go`), `server.DefaultTimings()` used by `main.go` and `apptest`. Pages get
+  them in milliseconds: `data-refresh-ms` (header, round cards, rankings, judges view, to-do list, big screen) and
+  the judge page's `data-retry-ms`, `data-confirm-ms` on its body. `failedSignInDelay`, the screen's refresh in
+  `screenAccess`, `todoRefreshMs`, `retryAfterMs` and the 3 s of `arm` are gone.
+- `web/static/judge/sender.js`: when the judge page sends (a trigger, the retry after a failure, quiet when empty,
+  hidden or signed out), the clock given; `app.js` keeps `sendOnce`. `TestJudgeSenderInTheBrowser` drives it with a
+  fake clock; the service worker caches it (9 files).
+- Tests: `newFastDeps` / `fastTimings` in `server_test.go`. `TestQueuedItemsResendOnEachTrigger` keeps the default
+  retry; its last part is `TestQueuedItemsResendOnTheirOwn`. The wrong-PIN test runs on a 400 ms delay.
+- Measured: browser tests 24.0 to 25.6 s on this machine (62 s before), all passing 3 runs in a row and twice in full
+  runs. The rest is real page work, 0.3 to 0.9 s per test. Left: the rounds view's clock ticks on a real second
+  (`TestRoundsViewStartsARoundOnlyAfterItsConfirmation`, 1.2 s).
+- Task 11's unexplained failure was likely `TestLogTabFilterAndDetailPanelWorkInTheBrowser` clicking while a filter's
+  page load replaced the element (seen once here); its clicks now use the retrying `click`. Other tests still call
+  `chromedp.Click` right after a navigation (`setuppages_browser_test.go`).

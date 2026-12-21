@@ -188,7 +188,7 @@ func TestJudgeJoinsFromTheQRCodeAndKeepsTheSignInWhenReopeningIt(t *testing.T) {
 }
 
 func TestJudgeWithoutTheQRCodeTypesThePin(t *testing.T) {
-	deps := newDeps(t)
+	deps := newFastDeps(t)
 	judgePageContest(t, deps)
 	p := newPhone(t, deps)
 
@@ -290,7 +290,7 @@ func TestPadMovesToTheOldestWaitingTapAfterConfirming(t *testing.T) {
 }
 
 func TestJudgeFixesAndDeletesOwnFinishesAndWaitingTaps(t *testing.T) {
-	deps := newDeps(t)
+	deps := newFastDeps(t)
 	judgePageContest(t, deps)
 	p := newPhone(t, deps)
 	p.signIn("Léa")
@@ -573,6 +573,118 @@ func TestJudgeReducerInTheBrowser(t *testing.T) {
 	}
 }
 
+func TestJudgeSenderInTheBrowser(t *testing.T) {
+	p := newPhone(t, newDeps(t))
+	p.do(chromedp.Navigate(p.base + "/judge/judge.css"))
+	failures := eval[[]string](p.browserPage, `(async () => {
+		const { makeSender } = await import("/judge/sender.js");
+		const failures = [];
+		const check = (what, got, want) => {
+			if (JSON.stringify(got) !== JSON.stringify(want)) failures.push(what + ": got " + JSON.stringify(got) + ", want " + JSON.stringify(want));
+		};
+		// A macrotask: every promise of the sender settles before it.
+		const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+		const fakeClock = () => {
+			let now = 0, nextId = 1;
+			const timers = new Map();
+			return {
+				setTimeout: (f, ms) => { timers.set(nextId, { at: now + ms, f }); return nextId++; },
+				clearTimeout: id => { timers.delete(id); },
+				pending: () => timers.size,
+				async advance(ms) {
+					const end = now + ms;
+					for (;;) {
+						const [id, due] = [...timers].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at)[0] ?? [];
+						if (!due) break;
+						timers.delete(id);
+						now = due.at;
+						due.f();
+						await settle();
+					}
+					now = end;
+				},
+			};
+		};
+		// A page whose sends answer in turn: "ok" sends everything, "fail" nothing, "more" sends and finds new items
+		// queued meanwhile, "signed_out" signs the judge out.
+		const page = ({ unsent = 1, answers = [] } = {}) => {
+			const p = { unsent, ready: true, signedOut: false, visible: true, sends: 0, clock: fakeClock() };
+			p.sender = makeSender({
+				retryMs: 1000, clock: p.clock,
+				ready: () => p.ready, hasUnsent: () => p.unsent > 0, signedOut: () => p.signedOut, visible: () => p.visible,
+				sendOnce: async () => {
+					p.sends++;
+					const answer = answers.shift() ?? "fail";
+					if (answer === "ok") p.unsent = 0;
+					if (answer === "signed_out") p.signedOut = true;
+					return answer === "more";
+				},
+			});
+			return p;
+		};
+
+		let p = page({ unsent: 0 });
+		await p.sender.send();
+		await p.clock.advance(5000);
+		check("an empty outbox is never sent, nor retried", [p.sends, p.clock.pending()], [0, 0]);
+
+		p = page();
+		p.ready = false;
+		await p.sender.send();
+		check("nothing is sent while not ready", p.sends, 0);
+
+		p = page({ answers: ["ok"] });
+		await p.sender.send();
+		check("a trigger sends at once; all sent, no retry", [p.sends, p.clock.pending()], [1, 0]);
+
+		p = page({ answers: ["more", "ok"] });
+		await p.sender.send();
+		check("items queued during a send go at once after it", [p.sends, p.clock.pending()], [2, 0]);
+
+		p = page({ answers: ["fail", "ok"] });
+		await p.sender.send();
+		await p.clock.advance(999);
+		check("no retry before the delay", p.sends, 1);
+		await p.clock.advance(1);
+		check("a failed send is retried after the delay, then stops once all is sent", [p.sends, p.clock.pending()], [2, 0]);
+
+		p = page();
+		await p.sender.send();
+		await p.clock.advance(3000);
+		check("the retries go on while the sends fail", [p.sends, p.clock.pending()], [4, 1]);
+
+		p = page({ answers: ["fail", "fail", "ok"] });
+		await p.sender.send();
+		await p.clock.advance(500);
+		await p.sender.send();
+		check("a trigger before the retry sends at once", p.sends, 2);
+		await p.clock.advance(999);
+		check("and the wait for the retry starts again from it", p.sends, 2);
+		await p.clock.advance(1);
+		check("the retry after the trigger", p.sends, 3);
+
+		p = page({ answers: ["fail", "ok"] });
+		await p.sender.send();
+		p.visible = false;
+		await p.clock.advance(5000);
+		check("a hidden page does not retry", [p.sends, p.clock.pending()], [1, 0]);
+		p.visible = true;
+		await p.sender.send();
+		check("the page shown again sends at once", p.sends, 2);
+
+		p = page({ answers: ["signed_out"] });
+		await p.sender.send();
+		await p.clock.advance(5000);
+		check("a signed-out judge is not retried", [p.sends, p.clock.pending()], [1, 0]);
+		await p.sender.send();
+		check("a trigger still sends while signed out", p.sends, 2);
+		return failures;
+	})()`)
+	for _, f := range failures {
+		t.Error(f)
+	}
+}
+
 func TestEveryRouterServesTheJudgePageUnderJudge(t *testing.T) {
 	deps := newDeps(t)
 	for name, router := range map[string]http.Handler{
@@ -582,7 +694,7 @@ func TestEveryRouterServesTheJudgePageUnderJudge(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			assertPage(t, get(t, router, "/judge/"), http.StatusOK, `id="judge-texts"`, `"judge.finish_button":"TERMINÉ"`, `"judge.finish_button":"FINISH"`)
-			for _, file := range []string{"app.js", "judge.js", "store.js", "api.js", "i18n.js", "view.js", "sw.js"} {
+			for _, file := range []string{"app.js", "judge.js", "store.js", "api.js", "i18n.js", "view.js", "sender.js", "sw.js"} {
 				res := get(t, router, "/judge/"+file)
 				if res.Code != http.StatusOK || !strings.Contains(res.Header().Get("Content-Type"), "javascript") {
 					t.Errorf("/judge/%s: %d %s", file, res.Code, res.Header().Get("Content-Type"))

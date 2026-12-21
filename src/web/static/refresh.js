@@ -1,8 +1,8 @@
 // Live views: every element with data-refresh-url gets the HTML fragment at that URL swapped in every
-// data-refresh-seconds, then fires a "refreshed" event. While the user has a <details> open or a field focused in
+// data-refresh-ms, then fires a "refreshed" event. While the user has a <details> open or a field focused in
 // the element, it is left as is. A failed fetch keeps the old content and tries again later.
 for (const element of document.querySelectorAll("[data-refresh-url]")) {
-  const delayMs = Number(element.dataset.refreshSeconds) * 1000;
+  const delayMs = Number(element.dataset.refreshMs);
   const refresh = async () => {
     // Replacing the content would drop what the user is typing or has opened.
     if (element.querySelector("details[open], :focus")) {

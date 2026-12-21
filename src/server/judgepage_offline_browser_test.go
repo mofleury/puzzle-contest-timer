@@ -71,7 +71,7 @@ func (p phone) setOffline(offline bool) {
 func (p phone) waitOfflineReady() {
 	p.t.Helper()
 	p.waitFor(`navigator.serviceWorker.controller !== null`)
-	p.waitFor(`caches.open("judge-v1").then(cache => cache.keys()).then(keys => keys.length === 8)`)
+	p.waitFor(`caches.open("judge-v1").then(cache => cache.keys()).then(keys => keys.length === 9)`)
 }
 
 // assertCacheHoldsOnlyTheApp fails when the service worker kept a response that did not come from the app.
@@ -267,7 +267,7 @@ func TestJudgePageThroughAFakeNgrokNeverCachesItsPages(t *testing.T) {
 }
 
 func TestNothingIsSentWhileTheOutboxIsEmpty(t *testing.T) {
-	deps := newDeps(t)
+	deps := newFastDeps(t)
 	judgePageContest(t, deps)
 	edge := apptest.NewFakeNgrok(t, apptest.Serve(t, server.NewTunnelRouter(deps), deps))
 	p := newPhoneAt(t, edge.URL)
@@ -287,7 +287,7 @@ func TestNothingIsSentWhileTheOutboxIsEmpty(t *testing.T) {
 
 	contestGets = edge.Requests("/api/judge/contest")
 	p.run(`dispatchEvent(new Event("online")); document.dispatchEvent(new Event("visibilitychange"))`)
-	p.do(chromedp.Sleep(12 * time.Second))
+	p.do(chromedp.Sleep(3 * deps.Timings.JudgeRetry))
 	if n := edge.Requests("/api/judge/batch"); n != 0 {
 		t.Errorf("%d batches sent with nothing to send", n)
 	}
@@ -323,15 +323,28 @@ func TestQueuedItemsResendOnEachTrigger(t *testing.T) {
 		p.waitFor(noUnreachableLine)
 		assertEachLoggedOnce(t, deps, i+1)
 	}
+}
+
+func TestQueuedItemsResendOnTheirOwn(t *testing.T) {
+	deps := newFastDeps(t)
+	judgePageContest(t, deps)
+	edge := apptest.NewFakeNgrok(t, apptest.Serve(t, server.NewTunnelRouter(deps), deps))
+	p := newPhoneAt(t, edge.URL)
+	p.do(chromedp.Navigate(edge.URL + "/judge/#pin=" + judgePin))
+	p.click("#ngrok-visit")
+	p.waitFor(`document.querySelector("#signin-name") !== null`)
+	p.do(chromedp.SendKeys(chromedp.CSS("#signin-name"), "Léa"))
+	p.click(`.signin button[type=submit]`)
+	p.waitFor(`document.querySelector(".tabs") !== null`)
 
 	edge.SetAppStopped(true)
 	p.recordFinish("2")
 	p.waitFor(unreachableLine)
 	p.waitFor(notSent(1))
 	edge.SetAppStopped(false)
-	p.waitWithin(10*time.Second, allSent)
+	p.waitFor(allSent)
 	p.waitFor(noUnreachableLine)
-	assertEachLoggedOnce(t, deps, 4)
+	assertEachLoggedOnce(t, deps, 1)
 }
 
 func TestClockGapShowsInTheIssuesFooter(t *testing.T) {

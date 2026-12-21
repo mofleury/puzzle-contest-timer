@@ -75,9 +75,10 @@ type headerData struct {
 	Contest, ContestFull string
 	Views, Langs         []struct{}
 	Status               statusData
+	RefreshMS            int64
 }
 type statusData struct {
-	ToDo, ClocksOff, RefreshEvery                        int
+	ToDo, ClocksOff                                      int
 	Tunnel, TunnelText, ClockJudge, ClockURL, RefreshURL string
 }
 

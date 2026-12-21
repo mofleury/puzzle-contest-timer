@@ -19,7 +19,7 @@
   <nav class="app-views" aria-label="{{t "header.views"}}">
     {{range .Views}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{t (print "nav." .Key)}}</a>{{end}}
   </nav>
-  <div id="app-status" class="app-status" aria-label="{{t "header.status"}}" data-refresh-url="{{.Status.RefreshURL}}" data-refresh-seconds="{{.Status.RefreshEvery}}">{{template "header_status" .Status}}</div>
+  <div id="app-status" class="app-status" aria-label="{{t "header.status"}}" data-refresh-url="{{.Status.RefreshURL}}" data-refresh-ms="{{.RefreshMS}}">{{template "header_status" .Status}}</div>
   <div class="app-langs">
     {{range .Langs}}<a href="{{.URL}}" hreflang="{{.Lang}}" lang="{{.Lang}}" title="{{t (print "lang." .Lang)}}"{{if .Current}} aria-current="true"{{end}}>{{t (print "header.lang." .Lang)}}</a>{{end}}
   </div>

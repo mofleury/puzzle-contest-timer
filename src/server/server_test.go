@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
 	"github.com/mofleury/puzzle-contest-timer/internal/apptest"
@@ -19,6 +20,26 @@ import (
 )
 
 func newDeps(t *testing.T) server.Deps { return apptest.NewDeps(t) }
+
+// newFastDeps is newDeps with fastTimings.
+func newFastDeps(t *testing.T) server.Deps {
+	deps := newDeps(t)
+	deps.Timings = fastTimings()
+	return deps
+}
+
+// fastTimings are timers short enough for a test to wait them out. A "tap again to confirm" stays armed long enough
+// for a test to read the armed button and tap it again.
+func fastTimings() server.Timings {
+	return server.Timings{
+		OrganizerRefresh:   200 * time.Millisecond,
+		ScreenRefresh:      200 * time.Millisecond,
+		ScreenRefreshKeyed: 200 * time.Millisecond,
+		JudgeRetry:         200 * time.Millisecond,
+		JudgeConfirm:       600 * time.Millisecond,
+		FailedSignIn:       100 * time.Millisecond,
+	}
+}
 
 func record(t *testing.T, deps server.Deps, payloads ...contest.Payload) {
 	t.Helper()

@@ -18,7 +18,6 @@ import (
 // shared refresh script fetches again.
 
 const (
-	judgesRefreshSeconds = 2
 	// screenShowingFor is how long after its last fetch a big screen still counts as showing: longer than the
 	// tunnel's 10 s refresh.
 	screenShowingFor = 30 * time.Second

@@ -12,7 +12,8 @@ import (
 const judgePageLang = "fr"
 
 type judgePageData struct {
-	Texts map[string]map[string]string
+	Texts              map[string]map[string]string
+	RetryMS, ConfirmMS int64
 }
 
 func (h handlers) addJudgePage(mux *http.ServeMux) {
@@ -21,7 +22,11 @@ func (h handlers) addJudgePage(mux *http.ServeMux) {
 }
 
 func (h handlers) judgePage(w http.ResponseWriter, r *http.Request) {
-	data := judgePageData{Texts: map[string]map[string]string{}}
+	data := judgePageData{
+		Texts:     map[string]map[string]string{},
+		RetryMS:   h.Timings.JudgeRetry.Milliseconds(),
+		ConfirmMS: h.Timings.JudgeConfirm.Milliseconds(),
+	}
 	for _, lang := range web.Langs {
 		texts, err := h.Web.Texts(lang, "judge.")
 		if err != nil {

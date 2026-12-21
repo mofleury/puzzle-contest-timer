@@ -10,10 +10,10 @@
   <h1>{{t "nav.judges"}}</h1>
   {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
 
-  <div id="judges-tiles" class="judges-tiles" data-refresh-url="/judges/part/tiles?lang={{lang}}" data-refresh-seconds="2">{{template "judges_tiles" .Tiles}}</div>
+  <div id="judges-tiles" class="judges-tiles" data-refresh-url="/judges/part/tiles?lang={{lang}}" data-refresh-ms="{{$.Header.RefreshMS}}">{{template "judges_tiles" .Tiles}}</div>
 
   {{if .HasContest}}
-  <section class="panel judges-panel" id="judges" data-refresh-url="/judges/part/table?lang={{lang}}" data-refresh-seconds="2">{{template "judges_table" .Judges}}</section>
+  <section class="panel judges-panel" id="judges" data-refresh-url="/judges/part/table?lang={{lang}}" data-refresh-ms="{{$.Header.RefreshMS}}">{{template "judges_table" .Judges}}</section>
 
   <dialog id="pin-dialog" class="confirm-dialog">
     <h2>{{t "judges.new_pin_title"}}</h2>
@@ -33,7 +33,7 @@
         <h2>{{t "judges.display_title"}}</h2>
         <p class="display-name">{{t "judges.display_name"}}</p>
         <p class="display-pin">{{t "judges.display_pin" "pin" .Pin}}</p>
-        <p id="judges-joined" class="muted" data-refresh-url="/judges/part/joined?lang={{lang}}" data-refresh-seconds="2">{{template "judges_joined" .Joined}}</p>
+        <p id="judges-joined" class="muted" data-refresh-url="/judges/part/joined?lang={{lang}}" data-refresh-ms="{{$.Header.RefreshMS}}">{{template "judges_joined" .Joined}}</p>
       </div>
     </div>
   </dialog>

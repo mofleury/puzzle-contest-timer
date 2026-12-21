@@ -18,8 +18,6 @@ import (
 
 const apiTimeLayout = "2006-01-02T15:04:05.000Z07:00"
 
-const failedSignInDelay = time.Second
-
 // failedSignIns serves failed sign-ins one at a time, across every router, so the delay also slows parallel guesses.
 var failedSignIns sync.Mutex
 
@@ -131,7 +129,7 @@ func (h handlers) signIn(w http.ResponseWriter, r *http.Request) {
 
 func (h handlers) refuseSignIn(w http.ResponseWriter, code string) {
 	failedSignIns.Lock()
-	time.Sleep(failedSignInDelay)
+	time.Sleep(h.Timings.FailedSignIn)
 	failedSignIns.Unlock()
 	h.writeError(w, http.StatusForbidden, code)
 }

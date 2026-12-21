@@ -8,7 +8,7 @@
 {{define "body_class"}}screen{{end}}
 
 {{define "content"}}
-<main id="screen-ranking" data-refresh-url="{{.RefreshURL}}" data-refresh-seconds="{{.RefreshSeconds}}">
+<main id="screen-ranking" data-refresh-url="{{.RefreshURL}}" data-refresh-ms="{{.RefreshMS}}">
 {{template "ranking" .Ranking}}
 </main>
 {{end}}

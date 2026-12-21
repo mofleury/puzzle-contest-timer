@@ -2,7 +2,6 @@ package server_test
 
 import (
 	"testing"
-	"time"
 
 	"github.com/chromedp/chromedp"
 
@@ -14,6 +13,7 @@ const otherContestNotice = `document.querySelector(".issues")?.innerText.include
 
 func TestAnOutboxOfAnotherContestIsDeletedAtSignInAndNeverSent(t *testing.T) {
 	depsA := apptest.NewDepsIn(t, t.TempDir())
+	depsA.Timings = fastTimings()
 	judgePageContest(t, depsA)
 	laptop := apptest.StartServer(t, server.NewLocalNetworkRouter(depsA), depsA.Log)
 	p := newPhoneAt(t, laptop.URL)
@@ -25,6 +25,7 @@ func TestAnOutboxOfAnotherContestIsDeletedAtSignInAndNeverSent(t *testing.T) {
 	p.waitFor(unreachableLine)
 
 	depsB := apptest.NewDepsIn(t, t.TempDir())
+	depsB.Timings = fastTimings()
 	judgePageContest(t, depsB)
 	if depsA.Store.State().ContestID == depsB.Store.State().ContestID {
 		t.Fatal("the two contests share an ID")
@@ -39,7 +40,7 @@ func TestAnOutboxOfAnotherContestIsDeletedAtSignInAndNeverSent(t *testing.T) {
 
 	p.waitFor(otherContestNotice)
 	p.waitFor(`document.querySelector(".top .pill.warn") === null`)
-	p.do(chromedp.Sleep(2 * time.Second))
+	p.do(chromedp.Sleep(3 * depsA.Timings.JudgeRetry))
 	if sent := judgeMessagesLogged(depsB); len(sent) != 0 {
 		t.Errorf("the other contest's messages reached this contest's log: %v", sent)
 	}

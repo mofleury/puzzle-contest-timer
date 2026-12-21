@@ -25,6 +25,33 @@ type Deps struct {
 	Tunnel    TunnelSetup
 	// Screens is shared by every router: each notes when a big screen fetched the ranking through it.
 	Screens *ScreenSightings
+	Timings Timings
+}
+
+// Timings are the app's timers. Only tests change them, to run without waiting: they are not settings.
+type Timings struct {
+	// OrganizerRefresh is how often the organizer's pages fetch their changing parts again.
+	OrganizerRefresh time.Duration
+	// ScreenRefresh is how often the big screen fetches the ranking on the laptop and the local network;
+	// ScreenRefreshKeyed through the tunnel, where every request counts.
+	ScreenRefresh, ScreenRefreshKeyed time.Duration
+	// JudgeRetry is how long the judge page waits before sending again what a failed send left unsent.
+	JudgeRetry time.Duration
+	// JudgeConfirm is how long a "tap again to confirm" button of the judge page stays armed.
+	JudgeConfirm time.Duration
+	// FailedSignIn is the wait before answering a wrong PIN.
+	FailedSignIn time.Duration
+}
+
+func DefaultTimings() Timings {
+	return Timings{
+		OrganizerRefresh:   2 * time.Second,
+		ScreenRefresh:      2 * time.Second,
+		ScreenRefreshKeyed: 10 * time.Second,
+		JudgeRetry:         7 * time.Second,
+		JudgeConfirm:       3 * time.Second,
+		FailedSignIn:       time.Second,
+	}
 }
 
 type handlers struct {

@@ -41,7 +41,7 @@ func TestBigScreenIsOpenOnTheLaptopAndTheLocalNetworkWithA2sRefresh(t *testing.T
 		"local network": server.NewLocalNetworkRouter(deps),
 	} {
 		t.Run(name, func(t *testing.T) {
-			assertPage(t, get(t, router, "/screen/"), http.StatusOK, `data-refresh-seconds="2"`, `data-refresh-url="/screen/ranking?lang=en"`, "/static/refresh.js", "Solo", "Anna")
+			assertPage(t, get(t, router, "/screen/"), http.StatusOK, `data-refresh-ms="2000"`, `data-refresh-url="/screen/ranking?lang=en"`, "/static/refresh.js", "Solo", "Anna")
 			assertPage(t, get(t, router, "/screen/ranking"), http.StatusOK, "Solo", "Anna")
 		})
 	}
@@ -64,7 +64,7 @@ func TestTunnelBigScreenNeedsTheScreenKey(t *testing.T) {
 
 	query := url.Values{"key": {screenKey}, "lang": {"en"}}.Encode()
 	assertPage(t, get(t, router, "/screen/?key="+screenKey), http.StatusOK,
-		`data-refresh-seconds="10"`, `data-refresh-url="/screen/ranking?`+strings.ReplaceAll(query, "&", "&amp;")+`"`, "Anna")
+		`data-refresh-ms="10000"`, `data-refresh-url="/screen/ranking?`+strings.ReplaceAll(query, "&", "&amp;")+`"`, "Anna")
 	assertPage(t, get(t, router, "/screen/ranking?key="+screenKey), http.StatusOK, "Anna")
 }
 
