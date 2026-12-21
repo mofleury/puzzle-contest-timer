@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: done; depends on: none; over cards freeze at the limit, warn with what is left, else read calm
 Labels:
 
 # 23: Round over card
@@ -27,10 +27,18 @@ while the round has open actions: a team without a final status (a finish or a c
 - Follow `UX_GUIDELINES.md` for the warning's look.
 
 ## State
-Not started.
+Done.
 
 ## Open questions
--
+- None. A flagged team counts under the flags only, never twice; any open flag keeps the warning.
 
 ## Outcome
-(filled when done)
+- `src/server/rounds.go`: `roundsOpen` gives each round's `openActions` (open flags, teams with no result and no open
+	flag); the card's `ToDo`, `FlagsLeft`, `TeamsLeft` and the header's count all come from it. `Elapsed` is capped at the
+	time limit.
+- `rounds.html`: an over card has no `data-clock`; with open actions it gets `over-open` (amber border) and a line like
+	"1 team to count · 2 flags to decide", otherwise `over-done` (grey border) and "Over · started at {time}".
+- `rounds.js`: `tickClocks` caps at `data-limit-ms`, so a running card freezes at the limit before the next refresh.
+- Unknown-number flags belong to no round and show on no card.
+- Tests: `rounds_test.go` (frozen clock, both over states, an undecided flag keeping the warning), and a browser test in
+	`organizer_browser_test.go` (clock stops at the limit, warning then calm).

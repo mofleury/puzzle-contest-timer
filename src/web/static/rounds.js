@@ -16,7 +16,7 @@ const timeOfDay = (date) => date.toTimeString().slice(0, 8);
 
 function tickClocks() {
   for (const card of document.querySelectorAll("[data-start-ms]")) {
-    const elapsedMs = Date.now() - Number(card.dataset.startMs);
+    const elapsedMs = Math.min(Date.now() - Number(card.dataset.startMs), Number(card.dataset.limitMs));
     const clock = card.querySelector("[data-clock]");
     if (clock) clock.textContent = clockText(elapsedMs);
     const stage = card.querySelector("[data-stage-template]");

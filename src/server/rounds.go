@@ -40,6 +40,8 @@ type roundCard struct {
 	Elapsed      string
 	Remaining    string
 	ToDo         int
+	FlagsLeft    int
+	TeamsLeft    int
 }
 
 func (h handlers) addRounds(mux *http.ServeMux) {
@@ -91,7 +93,7 @@ func (h handlers) rankingPart(w http.ResponseWriter, r *http.Request) {
 }
 
 func newRoundCards(state contest.State, now time.Time) []roundCard {
-	lines := roundsToDo(state, now)
+	open := roundsOpen(state, now)
 	teams := map[string]int{}
 	for _, team := range state.Teams {
 		teams[team.RoundID]++
@@ -101,10 +103,10 @@ func newRoundCards(state contest.State, now time.Time) []roundCard {
 		card := roundCard{
 			ID: round.ID, Name: round.Name, Stage: roundStage(round, now), Teams: teams[round.ID],
 			LimitMinutes: int(round.TimeLimit / time.Minute), LimitMS: round.TimeLimit.Milliseconds(),
-			ToDo: lines[round.ID],
+			ToDo: open[round.ID].lines(), FlagsLeft: open[round.ID].flags, TeamsLeft: open[round.ID].teams,
 		}
 		if round.Started() {
-			elapsed := now.Sub(round.Start())
+			elapsed := min(now.Sub(round.Start()), round.TimeLimit)
 			card.StartTime = laptopClock(round.Start())
 			card.StartMS = round.Start().UnixMilli()
 			card.Elapsed = clockText(max(elapsed, 0))
@@ -145,20 +147,36 @@ func teamsWithNoResult(state contest.State, round contest.Round, flags []contest
 	return missing
 }
 
-// roundsToDo counts the to-do lines of each round, by round ID, noRoundKey for the unknown numbers: one per flag, and
-// one for its teams with no result, however many they are.
-func roundsToDo(state contest.State, now time.Time) map[string]int {
+// openActions are what is left to do in a round: its open flags, and its teams with no result and no open flag.
+type openActions struct {
+	flags int
+	teams int
+}
+
+// lines counts the to-do lines: one per flag, and one for the teams with no result, however many they are.
+func (o openActions) lines() int {
+	if o.teams > 0 {
+		return o.flags + 1
+	}
+	return o.flags
+}
+
+// roundsOpen gives each round's open actions, by round ID, noRoundKey for the unknown numbers.
+func roundsOpen(state contest.State, now time.Time) map[string]openActions {
 	flags := contest.Flags(state)
-	lines := map[string]int{}
+	open := map[string]openActions{}
 	for _, f := range flags {
-		lines[roundKey(f.RoundID)]++
+		key := roundKey(f.RoundID)
+		actions := open[key]
+		actions.flags++
+		open[key] = actions
 	}
 	for _, round := range state.Rounds {
-		if len(teamsWithNoResult(state, round, flags, now)) > 0 {
-			lines[round.ID]++
-		}
+		actions := open[round.ID]
+		actions.teams = len(teamsWithNoResult(state, round, flags, now))
+		open[round.ID] = actions
 	}
-	return lines
+	return open
 }
 
 func roundKey(roundID string) string {
@@ -171,8 +189,8 @@ func roundKey(roundID string) string {
 // openToDo is the count the header shows: every line of the rounds view's to-do list.
 func openToDo(state contest.State, now time.Time) int {
 	total := 0
-	for _, n := range roundsToDo(state, now) {
-		total += n
+	for _, actions := range roundsOpen(state, now) {
+		total += actions.lines()
 	}
 	return total
 }

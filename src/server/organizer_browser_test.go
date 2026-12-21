@@ -288,3 +288,30 @@ func TestCorrectingTheStartFromAFinishBeforeItOpensTheStartCorrection(t *testing
 	l.waitFor(`getComputedStyle(document.getElementById("ranking-r1")).display !== "none"`)
 	l.waitFor(`document.getElementById("start-correction-r1").open`)
 }
+
+func TestARoundsClockStopsAtItsLimitAndItsCardCalmsDownOnceEveryTeamHasAResult(t *testing.T) {
+	deps := newFastDeps(t)
+	setupContest(t, deps)
+	addTeam(t, deps, 1, "r1", "Anna")
+	record(t, deps,
+		contest.RoundStarted{RoundID: "r1"},
+		contest.RoundStartCorrected{RoundID: "r1", StartedAt: time.Now().Add(-90*time.Minute + 2*time.Second)},
+	)
+	l := openRoundsView(t, deps, "/?lang=fr")
+	card := `document.querySelector('.round-card[data-round="r1"]')`
+
+	l.waitFor(card + `.querySelector(".round-clock").textContent === "1:30:00"`)
+	l.waitFor(card + `.classList.contains("over-open")`)
+	if text := eval[string](l.browserPage, card+`.querySelector(".round-stage").textContent`); text != "1 équipe à compter" {
+		t.Errorf("the warning says %q", text)
+	}
+	if clock := eval[string](l.browserPage, card+`.querySelector(".round-clock").textContent`); clock != "1:30:00" {
+		t.Errorf("the clock went on to %s", clock)
+	}
+
+	record(t, deps, contest.CountRecorded{ID: "c1", Number: 1, Pieces: 300, Mode: contest.CountPlaced, Judge: "j1", CountedAt: time.Now()})
+	l.waitFor(card + `.classList.contains("over-done")`)
+	if text := eval[string](l.browserPage, card+`.querySelector(".round-stage").textContent`); !strings.HasPrefix(text, "Terminée · démarrée à ") {
+		t.Errorf("the calm line says %q", text)
+	}
+}

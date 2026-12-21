@@ -870,7 +870,7 @@ body.organizer main.rounds-view {
   border-top-color: #16a34a;
 }
 
-.round-card.stage-over {
+.round-card.over-open {
   border-top-color: #d97706;
 }
 

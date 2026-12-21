@@ -63,7 +63,7 @@
 
 {{define "round_cards"}}
 {{range .}}
-<article class="round-card stage-{{.Stage}}" data-round="{{.ID}}"{{if ne .Stage "waiting"}} data-start-ms="{{.StartMS}}" data-limit-ms="{{.LimitMS}}"{{end}}>
+<article class="round-card stage-{{.Stage}}{{if eq .Stage "over"}}{{if .ToDo}} over-open{{else}} over-done{{end}}{{end}}" data-round="{{.ID}}"{{if ne .Stage "waiting"}} data-start-ms="{{.StartMS}}" data-limit-ms="{{.LimitMS}}"{{end}}>
   <h3 title="{{.Name}}">{{.Name}}</h3>
   {{if eq .Stage "waiting"}}
   <p class="round-clock">—</p>
@@ -71,9 +71,12 @@
   {{else if eq .Stage "running"}}
   <p class="round-clock" data-clock>{{.Elapsed}}</p>
   <p class="round-stage" data-stage-template="{{t "rounds.stage_running" "remaining" "%R" "time" .StartTime}}">{{t "rounds.stage_running" "remaining" .Remaining "time" .StartTime}}</p>
+  {{else if .ToDo}}
+  <p class="round-clock">{{.Elapsed}}</p>
+  <p class="round-stage stage-over-text" role="status">{{if .TeamsLeft}}{{if eq .TeamsLeft 1}}{{t "rounds.teams_left_one"}}{{else}}{{t "rounds.teams_left" "count" .TeamsLeft}}{{end}}{{end}}{{if and .TeamsLeft .FlagsLeft}} · {{end}}{{if .FlagsLeft}}{{if eq .FlagsLeft 1}}{{t "rounds.flags_left_one"}}{{else}}{{t "rounds.flags_left" "count" .FlagsLeft}}{{end}}{{end}}</p>
   {{else}}
-  <p class="round-clock" data-clock>{{.Elapsed}}</p>
-  <p class="round-stage stage-over-text">{{t "rounds.stage_over" "time" .StartTime}}</p>
+  <p class="round-clock">{{.Elapsed}}</p>
+  <p class="round-stage">{{t "rounds.stage_over" "time" .StartTime}}</p>
   {{end}}
   <div class="round-card-row">
     <span class="card-todo{{if .ToDo}} card-todo-open{{end}}">{{t "rounds.to_do" "count" .ToDo}}</span>

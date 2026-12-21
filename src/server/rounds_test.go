@@ -156,7 +156,7 @@ func TestToDoOrderAndCountsWithTeamsStillToCountAsOneLine(t *testing.T) {
 	assertPage(t, get(t, router, "/rounds/todo"), http.StatusOK, "Solo: 1 team still to count", "All (5)", "No round (1)", "Solo (3)", "Duo (1)",
 		`href="/log?number=77&amp;back=/"`)
 	assertPage(t, get(t, router, "/header/status"), http.StatusOK, "To do: 5")
-	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, "3 to do", "1 to do", "Time limit reached · started at 09:00:00", "left · started at")
+	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, "3 to do", "1 to do", "1 team to count · 2 flags to decide", "left · started at")
 }
 
 func TestTeamsStillToCountWaitForTheTimeLimit(t *testing.T) {
@@ -170,4 +170,33 @@ func TestTeamsStillToCountWaitForTheTimeLimit(t *testing.T) {
 		t.Error("teams are to count before the time limit")
 	}
 	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, "left · started at", "Not started · 0 teams · 120 min", "0 to do")
+}
+
+func TestAnOverRoundCardStopsAtItsLimitAndWarnsUntilEveryTeamHasAResultAndEveryFlagIsDecided(t *testing.T) {
+	deps := newDeps(t)
+	start := liveContest(t, deps)
+	router := server.NewLocalhostRouter(deps)
+	cards := func() string { return get(t, router, "/rounds/cards").Body.String() }
+	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, `class="round-card stage-over over-open"`, "1:30:00", "3 teams to count")
+	if strings.Contains(cards(), "data-clock") {
+		t.Error("an over round's clock still ticks")
+	}
+
+	record(t, deps,
+		contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(30 * time.Minute), Judge: "j1"},
+		contest.FinishRecorded{FinishID: "f1b", Number: 1, TapTime: start.Add(40 * time.Minute), Judge: "j2"},
+		contest.CountRecorded{ID: "c2", Number: 2, Pieces: 300, Mode: contest.CountPlaced, Judge: "j1", CountedAt: time.Now()},
+	)
+	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, "1 team to count · 1 flag to decide")
+
+	record(t, deps, contest.CountRecorded{ID: "c3", Number: 3, Pieces: 200, Mode: contest.CountPlaced, Judge: "j1", CountedAt: time.Now()})
+	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, `class="round-card stage-over over-open"`, ">1 flag to decide<")
+
+	if code, answer := fetch(t, router, "/items/f1b/discard", url.Values{}); code != http.StatusOK {
+		t.Fatalf("discard answered %d %+v", code, answer)
+	}
+	assertPage(t, get(t, router, "/rounds/cards?lang=fr"), http.StatusOK, `class="round-card stage-over over-done"`, "1:30:00", "Terminée · démarrée à 09:00:00")
+	if body := cards(); strings.Contains(body, "stage-over-text") || strings.Contains(body, "to count") {
+		t.Errorf("a round with nothing left still warns:\n%s", pageInfo(t, body))
+	}
 }
