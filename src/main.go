@@ -1,7 +1,7 @@
 // The organizer's app: reads the contest from the data folder and the settings from config.json, both next to the
 // executable, serves the localhost and local network routers on the local port, and the tunnel router through the
 // tunnel when the config wants one and names it. Without a config, or with a failing tunnel, the app runs on the
-// laptop alone.
+// laptop alone. Once listening, it opens the admin page in the default browser.
 package main
 
 import (
@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/mofleury/puzzle-contest-timer/browser"
 	"github.com/mofleury/puzzle-contest-timer/config"
 	"github.com/mofleury/puzzle-contest-timer/contests"
 	"github.com/mofleury/puzzle-contest-timer/server"
@@ -28,15 +29,16 @@ const tunnelTestTimeout = 15 * time.Second
 
 func main() {
 	dev := flag.Bool("dev", false, "serve templates, static files and translations from ./web on disk, reloaded on every request")
+	noBrowser := flag.Bool("no-browser", false, "do not open the admin page in the default browser at start")
 	flag.Parse()
 	log := slog.Default()
-	if err := run(*dev, log); err != nil {
+	if err := run(*dev, !*noBrowser, log); err != nil {
 		log.Error("the app stopped", "err", err)
 		os.Exit(1)
 	}
 }
 
-func run(dev bool, log *slog.Logger) error {
+func run(dev, opensBrowser bool, log *slog.Logger) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -87,6 +89,12 @@ func run(dev bool, log *slog.Logger) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	log.Info("admin page", "url", "http://127.0.0.1:"+localPort+"/")
+	adminURL := "http://127.0.0.1:" + localPort + "/"
+	log.Info("admin page", "url", adminURL)
+	if opensBrowser {
+		if err := browser.Open(adminURL); err != nil {
+			log.Warn("cannot open the browser: open the admin page by hand", "url", adminURL, "err", err)
+		}
+	}
 	return server.Serve(ctx, listener, server.LocalPort(server.NewLocalhostRouter(deps), server.NewLocalNetworkRouter(deps)), log)
 }
