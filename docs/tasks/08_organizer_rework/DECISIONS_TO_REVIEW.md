@@ -120,3 +120,13 @@ Taken by the subagent within the decided approach, accepted by the orchestrator:
 	or participant field shows the message but keeps the refused text until the page is reloaded.
 - **Addresses**: `/setup`, `/setup/teams?team=N` (`team=new&number=N` for a new team), `/setup/participants?p=ID`,
 	`/setup/import`, `/setup/badges`.
+
+## 08_organizer_rework/04_setup_tooling/03_badges
+
+- **The badges live in the Badges tab**: it shows them all as a preview and prints them with "Imprimer les badges
+	(N)" (print styles show only the badges); `/badges` redirects to `/setup/badges`. No round filter (not asked for;
+	"print all" would print a subset). Hint "Deux badges par page A4.".
+- **"Imprimer ce badge"** in the team panel's button row, beside Delete, plain style; prints the saved team alone
+	(not unsaved edits); absent for a new team.
+- **A badge**: the number large, then the team name if it has one, else its participants' names, then the round
+	small; today's print layout (two per A4 page) kept.
