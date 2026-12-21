@@ -8,7 +8,8 @@ goes.
 
 **Review (organizer, 2026-12-21):** skimmed, all accepted. Discussed: the CSV import as the complete list (export,
 edit, import again; deletes in batch when needed): kept. A participant renamed in a file is deleted and created:
-fine, the end result is an update (see the open point on participants left in no team). A taken name refused: kept,
+the import is to delete participants it leaves in no team, so the end result is an update (task
+`13_csv_format_review`). A taken name refused: kept,
 the message says how to resolve it. The tunnel slot red all day without a tunnel: task `14_contest_without_tunnel`.
 
 ## 08_organizer_rework/05_in_round_redesign/01_shared_frame

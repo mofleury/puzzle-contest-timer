@@ -16,7 +16,9 @@ refusals read cleanly.
     after the others are fixed: every refusal shows at once;
   - a team moved into a started round is refused by the store with the generic message, not by the preview with its
     line.
-- `./test.sh` passes, with a test for each rough edge.
+- An import deletes the participants it leaves in no team, listed in the preview as participants removed, so a name
+  corrected in the file replaces the old one (organizer, 2026-12-21; the import kept them until now).
+- `./test.sh` passes, with a test for each rough edge and for the participants removed.
 
 ## Approach
 Start from the organizer's look at the format: the changes it brings may touch the same code. The import is
