@@ -137,7 +137,6 @@ func TestEverySetupKeepsItsOwnRules(t *testing.T) {
 		change func(*contest.Setup)
 	}{
 		{"contest_name", func(s *contest.Setup) { s.Contest.Name = "" }},
-		{"contest_date", func(s *contest.Setup) { s.Contest.Date = "20 Dec" }},
 		{"round_name", func(s *contest.Setup) { s.Rounds[1].Name = " " }},
 		{"round_name_used", func(s *contest.Setup) { s.Rounds[1].Name = "solo" }},
 		{"round_pieces", func(s *contest.Setup) { s.Rounds[1].PieceTotal = 0 }},

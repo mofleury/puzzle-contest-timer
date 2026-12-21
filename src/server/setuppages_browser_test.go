@@ -116,12 +116,6 @@ func TestBrowserShowsWhatAStartedRoundLocksAndSavesFieldsAsTheyAreLeft(t *testin
 		t.Errorf("round %q", got)
 	}
 
-	p.do(chromedp.SetValue("#contest-date", ""), chromedp.SendKeys("#contest-date", "21.12.2026"), chromedp.Focus("#contest-name"))
-	p.waitFor(`document.getElementById("contest-date-long").textContent.includes("Monday 21 December 2026")`)
-	if active := eval[string](p, `document.activeElement.id`); active != "contest-name" {
-		t.Errorf("focus on %q after the save", active)
-	}
-
 	p.do(chromedp.SetValue("#round-r2-name", ""), chromedp.SendKeys("#round-r2-name", "Solo final"), chromedp.Focus("#round-r2-pieces"))
 	p.waitFor(`document.getElementById("setup-message").textContent.includes("A round with this name already exists.")`)
 	if got := deps.Contests.Current().Setup().Rounds[1].Name; got != "Duo" {

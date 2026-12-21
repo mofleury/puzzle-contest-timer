@@ -3,7 +3,6 @@ package server_test
 import (
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -55,34 +54,21 @@ func TestSetupHasASubTabPerThing(t *testing.T) {
 	assertPage(t, get(t, router, "/setup/participants"), http.StatusOK, "Pick a participant to correct their name")
 }
 
-func TestContestDateIsTypedDayFirstAndSpelledOut(t *testing.T) {
+func TestCreatingAContestNeedsOnlyAName(t *testing.T) {
 	deps := newDeps(t)
 	router := server.NewLocalhostRouter(deps)
-	assertPage(t, get(t, router, "/setup?lang=fr"), http.StatusOK, `placeholder="jj.mm.aaaa"`, "Créer le concours")
+	assertPage(t, get(t, router, "/setup?lang=fr"), http.StatusOK, "Créer le concours")
 
-	assertRefused(t, router, post(t, router, "/setup/contest", url.Values{"name": {"Puzzle day"}, "date": {"2026-12-20"}}), "Enter the date day first, for example 20.12.2026.")
-	assertRefused(t, router, post(t, router, "/setup/contest", url.Values{"name": {"Puzzle day"}, "date": {"31.02.2027"}}), "Enter the date day first")
-	assertRefused(t, router, post(t, router, "/setup/contest", url.Values{"name": {"Puzzle day"}, "date": {"12/20/2026"}}), "Enter the date day first")
-	assertRefused(t, router, post(t, router, "/setup/contest", url.Values{"name": {" "}, "date": {"20.12.2026"}}), "Enter a contest name.")
+	assertRefused(t, router, post(t, router, "/setup/contest", url.Values{"name": {" "}}), "Enter a contest name.")
 	if deps.Contests.Current().State().Contest.Name != "" {
 		t.Fatal("a refused contest was created")
 	}
 
-	assertRedirect(t, post(t, router, "/setup/contest", url.Values{"name": {"Puzzle day"}, "date": {"20.12.2026"}}), "/setup?undo=1")
-	if got := deps.Contests.Current().State().Contest; got.Date != "2026-12-20" || deps.Contests.Current().State().JudgePin == "" {
-		t.Fatalf("contest %+v", got)
+	assertRedirect(t, post(t, router, "/setup/contest", url.Values{"name": {" Puzzle day "}}), "/setup?undo=1")
+	if got := deps.Contests.Current().State(); got.Contest.Name != "Puzzle day" || got.JudgePin == "" {
+		t.Fatalf("contest %+v", got.Contest)
 	}
-	assertPage(t, get(t, router, "/setup?undo=1"), http.StatusOK, `value="20.12.2026"`, "Sunday 20 December 2026", "Contest created.")
-	assertPage(t, get(t, router, "/setup?lang=fr"), http.StatusOK, "dimanche 20 décembre 2026")
-
-	for i, typed := range []string{"7/3/2027", "07-03-2027"} {
-		undo := strconv.Itoa(i + 2)
-		assertRedirect(t, post(t, router, "/setup/contest", url.Values{"name": {"Puzzle day"}, "date": {typed}, "back": {"/setup"}}), "/setup?undo="+undo)
-		if got := deps.Contests.Current().State().Contest.Date; got != "2027-03-07" {
-			t.Errorf("%s: date %s", typed, got)
-		}
-		assertRedirect(t, post(t, router, "/setup/undo", url.Values{"id": {undo}}), "/setup?undone=1")
-	}
+	assertPage(t, get(t, router, "/setup?undo=1"), http.StatusOK, `value="Puzzle day"`, "Contest created.")
 }
 
 func TestRoundFieldsSaveAndLockOnceTheRoundStarted(t *testing.T) {
@@ -256,7 +242,7 @@ func TestSetupTabsAskForAContestAndARoundFirst(t *testing.T) {
 func setContestOnly(t *testing.T, deps server.Deps) {
 	t.Helper()
 	_, err := deps.Contests.Current().ChangeSetup(func(setup contest.Setup) (contest.Setup, error) {
-		setup.Contest = contest.Contest{Name: "Puzzle day", Date: "2026-12-20"}
+		setup.Contest = contest.Contest{Name: "Puzzle day"}
 		return setup, nil
 	})
 	if err != nil {
@@ -273,7 +259,7 @@ func TestAnUndoNeverCrossesToAnotherContest(t *testing.T) {
 	deps := newDeps(t)
 	deps.Contests = all
 	router := server.NewLocalhostRouter(deps)
-	assertRedirect(t, post(t, router, "/setup/contest", url.Values{"name": {"Puzzle day"}, "date": {"20.12.2026"}}), "/setup?undo=1")
+	assertRedirect(t, post(t, router, "/setup/contest", url.Values{"name": {"Puzzle day"}}), "/setup?undo=1")
 	other, err := all.Create("Other")
 	if err != nil {
 		t.Fatal(err)
@@ -282,7 +268,7 @@ func TestAnUndoNeverCrossesToAnotherContest(t *testing.T) {
 		t.Fatal(err)
 	}
 	sameAsSaved := func(s contest.Setup) (contest.Setup, error) {
-		s.Contest = contest.Contest{Name: "Puzzle day", Date: "2026-12-20"}
+		s.Contest = contest.Contest{Name: "Puzzle day"}
 		return s, nil
 	}
 	if _, err := all.Current().ChangeSetup(sameAsSaved); err != nil {
@@ -304,7 +290,7 @@ func TestSetupPagesShowTheContestOpenNow(t *testing.T) {
 	deps := newDeps(t)
 	deps.Contests = all
 	router := server.NewLocalhostRouter(deps)
-	assertRedirect(t, post(t, router, "/setup/contest", url.Values{"name": {"Rehearsal"}, "date": {"20.12.2026"}}), "/setup?undo=1")
+	assertRedirect(t, post(t, router, "/setup/contest", url.Values{"name": {"Rehearsal"}}), "/setup?undo=1")
 	other, err := all.Create("")
 	if err != nil {
 		t.Fatal(err)

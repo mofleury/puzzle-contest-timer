@@ -147,13 +147,10 @@ func (s Setup) WithTeam(number int, roundID string, memberNames ...string) Setup
 // organizer's, so it is a plain error.
 func (s Setup) check() error {
 	if s.Contest.Name == "" {
-		if s.Contest.Date != "" || len(s.Rounds) > 0 || len(s.Participants) > 0 || len(s.Teams) > 0 {
+		if len(s.Rounds) > 0 || len(s.Participants) > 0 || len(s.Teams) > 0 {
 			return refuse("contest_name")
 		}
 		return nil
-	}
-	if _, err := time.Parse(time.DateOnly, s.Contest.Date); err != nil {
-		return refuse("contest_date")
 	}
 	for i, round := range s.Rounds {
 		switch {

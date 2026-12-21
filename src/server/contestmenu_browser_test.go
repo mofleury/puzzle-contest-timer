@@ -44,7 +44,6 @@ func TestBrowserCreatesAContestAndLandsOnItsSetup(t *testing.T) {
 	openContestMenu(p, base)
 
 	p.typeInto(".contest-new-form [name=name]", "Practice day")
-	p.typeInto(".contest-new-form [name=date]", "28.02.2027")
 	p.click(".contest-new-form button[type=submit]")
 
 	p.waitFor(`location.pathname === "/setup" && document.querySelector(".contest-button-name").innerText === "Practice day"`)

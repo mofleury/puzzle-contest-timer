@@ -10,7 +10,7 @@ const sameName = (a, b) => a.trim().replace(/\s+/g, " ").toLowerCase() === b.tri
 const json = (id) => JSON.parse(document.getElementById(id)?.textContent || "null") || [];
 
 // A field is saved in the background, so the focus stays where the organizer moved it; the parts of the page the save
-// changes (message, toast, spelled-out date, list) are taken from the page the server answers with.
+// changes (message, toast, list) are taken from the page the server answers with.
 async function save(form) {
   const response = await fetch(form.action, {
     method: "POST",

@@ -28,7 +28,6 @@ type State struct {
 
 type Contest struct {
 	Name string `json:"name"`
-	Date string `json:"date"`
 }
 
 type Round struct {

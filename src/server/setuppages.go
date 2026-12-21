@@ -4,12 +4,10 @@ import (
 	"bytes"
 	"net/http"
 	"net/url"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
 )
@@ -223,7 +221,7 @@ type setupToast struct {
 }
 
 type contestFields struct {
-	Name, Date, DateLong string
+	Name string
 }
 
 type setupRound struct {
@@ -334,7 +332,7 @@ func (h handlers) renderSetupWith(w http.ResponseWriter, r *http.Request, store 
 		Tab:        tab,
 		Back:       back.String(),
 		HasContest: setup.Contest.Name != "",
-		Contest:    contestFields{Name: setup.Contest.Name, Date: dayFirst(setup.Contest.Date), DateLong: h.longDate(lang, setup.Contest.Date)},
+		Contest:    contestFields{Name: setup.Contest.Name},
 	}
 	for _, t := range setupTabs {
 		var label string
@@ -612,68 +610,25 @@ func (h handlers) refusalText(lang string, err error) string {
 	return h.tr(lang, "error."+refusal.Code, args...)
 }
 
-var dayFirstDate = regexp.MustCompile(`^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$`)
-
-// parseDayFirst reads a date typed day first (20.12.2026, also with / or -) as the setup stores it, 2026-12-20.
-func parseDayFirst(text string) (string, bool) {
-	parts := dayFirstDate.FindStringSubmatch(strings.TrimSpace(text))
-	if parts == nil {
-		return "", false
-	}
-	day, _ := strconv.Atoi(parts[1])
-	month, _ := strconv.Atoi(parts[2])
-	year, _ := strconv.Atoi(parts[3])
-	date := time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC)
-	if date.Day() != day || int(date.Month()) != month {
-		return "", false
-	}
-	return date.Format(time.DateOnly), true
-}
-
-func dayFirst(stored string) string {
-	date, err := time.Parse(time.DateOnly, stored)
-	if err != nil {
-		return stored
-	}
-	return date.Format("02.01.2006")
-}
-
-// longDate spells a stored date out in the page's language, so a day and month swapped by mistake show.
-func (h handlers) longDate(lang, stored string) string {
-	date, err := time.Parse(time.DateOnly, stored)
-	if err != nil {
-		return ""
-	}
-	return h.tr(lang, "setup.date_long",
-		"weekday", h.tr(lang, "setup.weekday."+strconv.Itoa(int(date.Weekday()))),
-		"day", date.Day(),
-		"month", h.tr(lang, "setup.month."+strconv.Itoa(int(date.Month()))),
-		"year", date.Year())
-}
-
 func (h handlers) saveContest(w http.ResponseWriter, r *http.Request) {
 	id, err := h.doSaveContest(r)
 	h.answerSetup(w, r, setupBack(r.FormValue("back")), id, err)
 }
 
 func (h handlers) doSaveContest(r *http.Request) (int, error) {
-	return h.saveContestOn(h.Contests.Current(), r.FormValue("name"), r.FormValue("date"))
+	return h.saveContestOn(h.Contests.Current(), r.FormValue("name"))
 }
 
-func checkContestFields(nameText, dateText string) (name, date string, err error) {
-	name = strings.TrimSpace(nameText)
+func checkContestName(nameText string) (string, error) {
+	name := strings.TrimSpace(nameText)
 	if name == "" {
-		return "", "", refuse("contest_name")
+		return "", refuse("contest_name")
 	}
-	date, ok := parseDayFirst(dateText)
-	if !ok {
-		return "", "", refuse("contest_date")
-	}
-	return name, date, nil
+	return name, nil
 }
 
-func (h handlers) saveContestOn(store *contest.Store, nameText, dateText string) (int, error) {
-	name, date, err := checkContestFields(nameText, dateText)
+func (h handlers) saveContestOn(store *contest.Store, nameText string) (int, error) {
+	name, err := checkContestName(nameText)
 	if err != nil {
 		return 0, err
 	}
@@ -698,7 +653,7 @@ func (h handlers) saveContestOn(store *contest.Store, nameText, dateText string)
 		if setup.Contest.Name == "" {
 			key = "contest_created"
 		}
-		setup.Contest = contest.Contest{Name: name, Date: date}
+		setup.Contest = contest.Contest{Name: name}
 		return setup, notice(key), nil
 	})
 }

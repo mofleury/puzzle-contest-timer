@@ -13,7 +13,7 @@ func TestTheContestIDIsMadeAtTheFirstSaveAndNeverChanges(t *testing.T) {
 	if id := store.State().ContestID; id != "" {
 		t.Fatalf("contest ID %q before any setup", id)
 	}
-	setSetup(t, store, contest.Setup{Contest: contest.Contest{Name: "Day", Date: "2026-12-20"}})
+	setSetup(t, store, contest.Setup{Contest: contest.Contest{Name: "Day"}})
 	id := store.State().ContestID
 	if len(id) < 16 {
 		t.Fatalf("contest ID %q is not random enough", id)
@@ -30,7 +30,7 @@ func TestTheContestIDIsMadeAtTheFirstSaveAndNeverChanges(t *testing.T) {
 	}
 
 	other := openStore(t, t.TempDir(), func() time.Time { return t0 })
-	setSetup(t, other, contest.Setup{Contest: contest.Contest{Name: "Day", Date: "2026-12-20"}})
+	setSetup(t, other, contest.Setup{Contest: contest.Contest{Name: "Day"}})
 	if other.State().ContestID == id {
 		t.Error("two contests got the same ID")
 	}

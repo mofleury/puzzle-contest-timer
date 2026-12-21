@@ -41,8 +41,6 @@
   <form class="autosave row" method="post" action="/setup/contest">
     <input type="hidden" name="back" value="{{.Back}}">
     <label class="grow">{{t "admin.contest_name"}} <input id="contest-name" name="name" value="{{.Contest.Name}}" required></label>
-    <label>{{t "admin.contest_date"}} <input id="contest-date" name="date" value="{{.Contest.Date}}" placeholder="{{t "setup.date_placeholder"}}" inputmode="numeric" size="11" required></label>
-    <span id="contest-date-long" class="date-long" data-swap>{{.Contest.DateLong}}</span>
   </form>
 </section>
 
@@ -87,7 +85,6 @@
 <form class="row" method="post" action="/setup/contest">
   <input type="hidden" name="back" value="{{.Back}}">
   <label class="grow">{{t "admin.contest_name"}} <input name="name" required></label>
-  <label>{{t "admin.contest_date"}} <input name="date" placeholder="{{t "setup.date_placeholder"}}" inputmode="numeric" size="11" required></label>
   <button type="submit">{{t "admin.create_contest"}}</button>
 </form>
 {{end}}

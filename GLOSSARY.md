@@ -28,7 +28,7 @@ A person taking part in the contest, known by name; they can be in several teams
 _Avoid_: Person, player, competitor, entrant
 
 **Setup**:
-The contest's name and date, its rounds, participants and teams, as the organizer prepares and edits them.
+The contest's name, its rounds, participants and teams, as the organizer prepares and edits them.
 _Avoid_: Configuration, frame, registration
 
 **Number**:

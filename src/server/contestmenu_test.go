@@ -32,18 +32,18 @@ func otherContest(t *testing.T, deps server.Deps, name string) string {
 	return folder
 }
 
-func TestCreatingAContestOpensItOnSetupWithItsNameDateAndCodes(t *testing.T) {
+func TestCreatingAContestOpensItOnSetupWithItsNameAndCodes(t *testing.T) {
 	deps := newDeps(t)
 	router := server.NewLocalhostRouter(deps)
 	before := deps.Contests.CurrentFolder()
 
-	assertRedirect(t, post(t, router, "/contests/create", url.Values{"name": {" Practice "}, "date": {"28.02.2027"}}), "/setup?switched=1")
+	assertRedirect(t, post(t, router, "/contests/create", url.Values{"name": {" Practice "}}), "/setup?switched=1")
 
 	if deps.Contests.CurrentFolder() == before {
 		t.Fatal("the new contest is not open")
 	}
 	state := deps.Contests.Current().State()
-	if state.Contest.Name != "Practice" || state.Contest.Date != "2027-02-28" || state.JudgePin == "" || state.ScreenKey == "" || state.ContestID == "" {
+	if state.Contest.Name != "Practice" || state.JudgePin == "" || state.ScreenKey == "" || state.ContestID == "" {
 		t.Errorf("state of the new contest: %+v", state)
 	}
 	assertPage(t, get(t, router, "/setup?switched=1"), http.StatusOK,
@@ -53,20 +53,18 @@ func TestCreatingAContestOpensItOnSetupWithItsNameDateAndCodes(t *testing.T) {
 	}
 }
 
-func TestCreatingAContestRefusesAnEmptyNameAndABadDate(t *testing.T) {
+func TestCreatingAContestRefusesAnEmptyName(t *testing.T) {
 	deps := newDeps(t)
 	router := server.NewLocalhostRouter(deps)
 	before := folders(t, deps)
 
-	assertRedirect(t, post(t, router, "/contests/create", url.Values{"name": {"  "}, "date": {"28.02.2027"}, "back": {"/judges?lang=en"}}),
+	assertRedirect(t, post(t, router, "/contests/create", url.Values{"name": {"  "}, "back": {"/judges?lang=en"}}),
 		"/judges?contest_error=contest_name&lang=en")
-	assertRedirect(t, post(t, router, "/contests/create", url.Values{"name": {"Practice"}, "date": {"2027-02-28"}, "back": {"/log"}}),
-		"/log?contest_error=contest_date")
 
 	if got := folders(t, deps); strings.Join(got, ",") != strings.Join(before, ",") {
 		t.Errorf("folders %v, want %v", got, before)
 	}
-	assertPage(t, get(t, router, "/log?contest_error=contest_date"), http.StatusOK, "Enter the date day first")
+	assertPage(t, get(t, router, "/judges?contest_error=contest_name"), http.StatusOK, "Enter a name for the contest.")
 }
 
 func TestOpeningAContestSwitchesToIt(t *testing.T) {
@@ -110,7 +108,7 @@ func TestDeletingAContestAsksForItsNameAndRefusesTheOpenOne(t *testing.T) {
 func setName(t *testing.T, store *contest.Store, name string) {
 	t.Helper()
 	_, err := store.ChangeSetup(func(setup contest.Setup) (contest.Setup, error) {
-		setup.Contest = contest.Contest{Name: name, Date: "2026-03-15"}
+		setup.Contest = contest.Contest{Name: name}
 		return setup, nil
 	})
 	if err != nil {
@@ -128,11 +126,10 @@ func TestTheMenuListsTheContestsWithTheRunningBadgeOnlyWhereARoundRuns(t *testin
 	for _, entry := range entries {
 		switch entry.Folder {
 		case older:
-			setName(t, entry.Store, "Older contest")
+			setName(t, entry.Store, "Zebra cup")
 		case newer:
-			setName(t, entry.Store, "Newer contest")
+			setName(t, entry.Store, "apple cup")
 			_, err := entry.Store.ChangeSetup(func(setup contest.Setup) (contest.Setup, error) {
-				setup.Contest.Date = "2027-01-01"
 				setup.Rounds = []contest.RoundSetup{{ID: "r1", Name: "Solo", PieceTotal: 500, TimeLimitSeconds: 5400}}
 				return setup.WithTeam(1, "r1", "Anna"), nil
 			})
@@ -144,13 +141,13 @@ func TestTheMenuListsTheContestsWithTheRunningBadgeOnlyWhereARoundRuns(t *testin
 
 	menu := get(t, router, "/contests/menu?lang=en&back=/judges").Body.String()
 	assertPage(t, get(t, router, "/contests/menu?lang=en"), http.StatusOK,
-		"Puzzle day", "20.12.2026 · 2 rounds · 0 teams", "01.01.2027 · 1 round · 1 team", "15.03.2026 · 0 rounds · 0 teams",
+		"Puzzle day", "2 rounds · 0 teams", "1 round · 1 team", "0 rounds · 0 teams",
 		`action="/contests/`+newer+`/open"`, `action="/contests/`+older+`/delete"`, `action="/contests/create"`, `data-running="false"`)
 	if strings.Contains(menu, `action="/contests/`+deps.Contests.CurrentFolder()+`/open"`) || strings.Contains(menu, `action="/contests/`+deps.Contests.CurrentFolder()+`/delete"`) {
 		t.Error("the open contest has an open or delete form")
 	}
-	if strings.Index(menu, "Puzzle day") > strings.Index(menu, "Newer contest") || strings.Index(menu, "Newer contest") > strings.Index(menu, "Older contest") {
-		t.Error("rows are not the open contest, then the newest first")
+	if strings.Index(menu, "Puzzle day") > strings.Index(menu, "apple cup") || strings.Index(menu, "apple cup") > strings.Index(menu, "Zebra cup") {
+		t.Error("rows are not the open contest, then the others by name")
 	}
 	if strings.Contains(menu, "Round running") {
 		t.Error("a round runs in no contest yet")
@@ -174,7 +171,7 @@ func TestTheContestMenuRoutesAnswer404OnThePhoneRouters(t *testing.T) {
 			t.Errorf("%s router: menu answered %d", name, res.Code)
 		}
 		for _, path := range []string{"/contests/create", "/contests/" + other + "/open", "/contests/" + other + "/delete"} {
-			if res := post(t, router, path, url.Values{"name": {"x"}, "date": {"01.01.2027"}}); res.Code != http.StatusNotFound && res.Code != http.StatusMethodNotAllowed {
+			if res := post(t, router, path, url.Values{"name": {"x"}}); res.Code != http.StatusNotFound && res.Code != http.StatusMethodNotAllowed {
 				t.Errorf("%s router: POST %s answered %d", name, path, res.Code)
 			}
 		}

@@ -98,14 +98,14 @@ func TestRenderTranslatesThePage(t *testing.T) {
 
 func TestTranslateRefusesUnknownKeysAndPlaceholders(t *testing.T) {
 	w := newWeb(t, web.Embedded, false)
-	if got, err := w.Translate("en", "admin.contest", "name", "Puzzle day", "date", "2026-12-20"); err != nil || got != "Puzzle day, 2026-12-20" {
+	if got, err := w.Translate("en", "admin.started_at", "time", "09:00", "date", "20.12.2026"); err != nil || got != "Started at 09:00 on 20.12.2026." {
 		t.Errorf("got %q, %v", got, err)
 	}
 	for _, args := range [][]any{
 		{"nope.key"},
-		{"admin.contest", "name", "Puzzle day"},
-		{"admin.contest", "name", "Puzzle day", "date", "2026-12-20", "extra", 1},
-		{"admin.contest", "name"},
+		{"admin.started_at", "time", "09:00"},
+		{"admin.started_at", "time", "09:00", "date", "20.12.2026", "extra", 1},
+		{"admin.started_at", "time"},
 	} {
 		if _, err := w.Translate("en", args[0].(string), args[1:]...); err == nil {
 			t.Errorf("Translate%v succeeded", args)

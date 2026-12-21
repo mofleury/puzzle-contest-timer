@@ -19,7 +19,7 @@ func at(seconds int) time.Time { return t0.Add(time.Duration(seconds) * time.Sec
 // testSetup is the contest the tests run: round r1, Solo, with teams 1 and 2.
 func testSetup() contest.Setup {
 	setup := contest.Setup{
-		Contest: contest.Contest{Name: "Puzzle day", Date: "2026-12-20"},
+		Contest: contest.Contest{Name: "Puzzle day"},
 		Rounds:  []contest.RoundSetup{{ID: "r1", Name: "Solo", PieceTotal: 500, TimeLimitSeconds: 5400}},
 	}
 	return setup.WithTeam(1, "r1", "Anna").WithTeam(2, "r1", "Paul", "Zoé")
@@ -32,7 +32,7 @@ func startEvents() []contest.Event {
 
 func setupState() contest.State {
 	return contest.State{
-		Contest: contest.Contest{Name: "Puzzle day", Date: "2026-12-20"},
+		Contest: contest.Contest{Name: "Puzzle day"},
 		Rounds:  []contest.Round{{ID: "r1", Name: "Solo", PieceTotal: 500, TimeLimit: 90 * time.Minute, StartedAt: at(4)}},
 		Teams: []contest.Team{
 			{Number: 1, Name: "Anna", Members: []string{"Anna"}, RoundID: "r1"},

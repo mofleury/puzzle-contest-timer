@@ -22,7 +22,6 @@ const (
 
 var contestErrorKeys = map[string]string{
 	"contest_name":       "contests.error.name",
-	"contest_date":       "contests.error.date",
 	"contest_open":       "contests.error.open",
 	"contest_wrong_name": "contests.error.wrong_name",
 }
@@ -68,7 +67,6 @@ func (h handlers) contestMenu(w http.ResponseWriter, r *http.Request) {
 	openFolder := h.Contests.CurrentFolder()
 	now := time.Now()
 	view := contestMenuView{Back: localBack(r.URL.Query().Get("back")).String(), Texts: texts}
-	dates := map[string]string{}
 	for _, entry := range entries {
 		state := entry.Store.State()
 		row := contestRow{
@@ -79,7 +77,6 @@ func (h handlers) contestMenu(w http.ResponseWriter, r *http.Request) {
 			Running: slices.ContainsFunc(state.Rounds, func(round contest.Round) bool { return roundStage(round, now) == stageRunning }),
 		}
 		row.DeleteText = h.tr(lang, "contests.delete_text", "name", row.Name)
-		dates[entry.Folder] = state.Contest.Date
 		if row.Open {
 			view.Running, view.OpenName = row.Running, row.Name
 		}
@@ -93,7 +90,7 @@ func (h handlers) contestMenu(w http.ResponseWriter, r *http.Request) {
 			}
 			return 1
 		default:
-			return strings.Compare(dates[b.Folder], dates[a.Folder])
+			return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
 		}
 	})
 	h.renderPart(w, lang, "rounds", "contest_menu", view)
@@ -107,11 +104,7 @@ func (h handlers) contestName(lang string, state contest.State) string {
 }
 
 func (h handlers) contestMeta(lang string, state contest.State) string {
-	var parts []string
-	if state.Contest.Date != "" {
-		parts = append(parts, dayFirst(state.Contest.Date))
-	}
-	return strings.Join(append(parts, h.counted(lang, "contests.rounds", len(state.Rounds)), h.counted(lang, "contests.teams", len(state.Teams))), " · ")
+	return h.counted(lang, "contests.rounds", len(state.Rounds)) + " · " + h.counted(lang, "contests.teams", len(state.Teams))
 }
 
 func (h handlers) counted(lang, key string, count int) string {
@@ -194,8 +187,8 @@ func (h handlers) openContest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) createContest(w http.ResponseWriter, r *http.Request) {
-	nameText, dateText := r.FormValue("name"), r.FormValue("date")
-	if _, _, err := checkContestFields(nameText, dateText); err != nil {
+	nameText := r.FormValue("name")
+	if _, err := checkContestName(nameText); err != nil {
 		h.contestRefused(w, r, localBack(r.FormValue("back")), err.(formError).Code)
 		return
 	}
@@ -208,7 +201,7 @@ func (h handlers) createContest(w http.ResponseWriter, r *http.Request) {
 		h.contestFailed(w, "cannot open the new contest", err)
 		return
 	}
-	if _, err := h.saveContestOn(h.Contests.Current(), nameText, dateText); err != nil {
+	if _, err := h.saveContestOn(h.Contests.Current(), nameText); err != nil {
 		h.contestFailed(w, "cannot save the new contest", err)
 		return
 	}

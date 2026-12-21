@@ -15,7 +15,7 @@
 
 {{define "app_header"}}
 <header class="app-header no-print" data-contest-id="{{.ContestID}}">
-  <div class="app-contest"><button type="button" class="contest-button" aria-haspopup="true" aria-expanded="false" title="{{.ContestFull}}" data-menu-url="/contests/menu?lang={{lang}}" data-error-text="{{t "contests.menu_error"}}"><span class="contest-button-name">{{.Contest}}</span><span aria-hidden="true">▾</span></button></div>
+  <div class="app-contest"><button type="button" class="contest-button" aria-haspopup="true" aria-expanded="false" title="{{.Contest}}" data-menu-url="/contests/menu?lang={{lang}}" data-error-text="{{t "contests.menu_error"}}"><span class="contest-button-name">{{.Contest}}</span><span aria-hidden="true">▾</span></button></div>
   <nav class="app-views" aria-label="{{t "header.views"}}">
     {{range .Views}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{t (print "nav." .Key)}}</a>{{end}}
   </nav>
@@ -83,7 +83,6 @@
     <h3>{{t "contests.new"}}</h3>
     <input type="hidden" name="back" value="{{.Back}}">
     <label>{{t "admin.contest_name"}} <input name="name" autocomplete="off" required></label>
-    <label>{{t "admin.contest_date"}} <input name="date" placeholder="{{t "setup.date_placeholder"}}" inputmode="numeric" autocomplete="off" required></label>
     <button type="submit" class="primary">{{t "contests.create"}}</button>
   </form>
 </div>

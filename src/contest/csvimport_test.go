@@ -11,7 +11,7 @@ import (
 
 func importSetup() contest.Setup {
 	setup := contest.Setup{
-		Contest: contest.Contest{Name: "Day", Date: "2026-12-20"},
+		Contest: contest.Contest{Name: "Day"},
 		Rounds: []contest.RoundSetup{
 			{ID: "r1", Name: "Solo", PieceTotal: 500, TimeLimitSeconds: 5400},
 			{ID: "r2", Name: "Duo", PieceTotal: 1000, TimeLimitSeconds: 7200},

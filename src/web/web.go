@@ -78,7 +78,7 @@ func (w *Web) RenderPart(out io.Writer, lang, page, part string, data any) error
 }
 
 // Translate gives a key's text with its named placeholders filled from name, value pairs:
-// Translate("fr", "admin.contest", "name", "Puzzle day", "date", "2026-12-20").
+// Translate("fr", "contests.delete_text", "name", "Puzzle day").
 func (w *Web) Translate(lang, key string, args ...any) (string, error) {
 	a, err := w.assets()
 	if err != nil {

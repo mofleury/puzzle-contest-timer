@@ -27,7 +27,6 @@ func refuse(code string, args ...string) formError {
 var errorPlaceholders = map[string][]string{
 	"no_contest":                nil,
 	"contest_name":              nil,
-	"contest_date":              nil,
 	"round_name":                nil,
 	"round_name_used":           nil,
 	"round_pieces":              nil,

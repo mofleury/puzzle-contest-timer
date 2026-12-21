@@ -1284,11 +1284,6 @@ body.setup-page main {
   min-width: 0;
 }
 
-.date-long {
-  align-self: center;
-  color: #555;
-}
-
 a.button {
   display: inline-block;
   padding: 0 0.9rem;
