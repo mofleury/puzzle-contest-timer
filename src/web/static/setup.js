@@ -222,3 +222,14 @@ if (teamForm) {
     true,
   );
 }
+
+// Badges: the Badges tab prints every badge; the team panel prints its saved team's badge alone.
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-print], [data-print-badge]");
+  if (!button) return;
+  if (button.hasAttribute("data-print-badge")) {
+    document.body.classList.add("print-one");
+    window.addEventListener("afterprint", () => document.body.classList.remove("print-one"), { once: true });
+  }
+  window.print();
+});

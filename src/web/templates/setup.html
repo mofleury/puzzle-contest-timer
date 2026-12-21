@@ -7,8 +7,8 @@
 {{define "content"}}
 {{template "app_header" .Header}}
 <main>
-  <h1>{{t "setup.title"}}</h1>
-  <nav class="setup-tabs" aria-label="{{t "setup.tabs"}}">
+  <h1 class="no-print">{{t "setup.title"}}</h1>
+  <nav class="setup-tabs no-print" aria-label="{{t "setup.tabs"}}">
     {{range .Tabs}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
   </nav>
   <div id="setup-message" data-swap>{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}</div>
@@ -21,7 +21,7 @@
   {{else}}{{template "setup_badges" .}}
   {{end}}
 
-  <div id="setup-toast" class="setup-toast" data-swap aria-live="polite">
+  <div id="setup-toast" class="setup-toast no-print" data-swap aria-live="polite">
     {{with .Toast}}
     <p>{{.Text}}</p>
     {{if .UndoID}}<form method="post" action="/setup/undo">
@@ -198,6 +198,7 @@
   <p class="empty" id="member-no-match" hidden>{{t "setup.member_no_match"}}</p>
   <script type="application/json" id="member-choices">{{.Participants}}</script>
   <div class="row buttons">
+    {{if .Badge}}<button type="button" data-print-badge>{{t "badges.print_one"}}</button>{{end}}
     {{if not .New}}<button type="submit" form="team-delete" class="danger"{{if .Locked}} disabled{{end}}>{{t "setup.delete_team"}}</button>{{end}}
     <span class="spacer"></span>
     <a class="button" href="{{.DiscardURL}}" data-discard>{{t "setup.discard_team"}}</a>
@@ -209,6 +210,7 @@
   <input type="hidden" name="back" value="{{$back}}">
 </form>
 {{end}}
+{{with .Badge}}<div class="badges badge-single" aria-hidden="true">{{template "badge_card" .}}</div>{{end}}
 <dialog id="unsaved-dialog">
   <form method="dialog">
     <p id="unsaved-text"></p>
@@ -295,7 +297,23 @@
 
 {{define "setup_badges"}}
 <section class="panel">
-  <h2>{{t "badges.title"}}</h2>
-  <p class="page-actions"><a href="/badges">{{t "admin.badges_link"}}</a></p>
+  <div class="no-print">
+    <h2>{{t "badges.title"}}</h2>
+    {{if .Badges}}
+    <p class="page-actions"><button type="button" class="primary" data-print>{{t "badges.print" "count" (len .Badges)}}</button></p>
+    <p class="muted">{{t "badges.hint"}}</p>
+    {{else}}<p class="empty">{{t "badges.empty"}}</p>{{end}}
+  </div>
+  <div class="badges">
+    {{range .Badges}}{{template "badge_card" .}}{{end}}
+  </div>
+</section>
+{{end}}
+
+{{define "badge_card"}}
+<section class="badge">
+  <p class="badge-number">{{.Number}}</p>
+  {{if .Name}}<p class="badge-names">{{.Name}}</p>{{end}}
+  <p class="badge-round">{{.Round}}</p>
 </section>
 {{end}}

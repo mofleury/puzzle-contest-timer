@@ -44,7 +44,7 @@ func TestSetupHasASubTabPerThing(t *testing.T) {
 		"/setup/teams":        `<a href="/setup/teams" aria-current="page">Teams (1)</a>`,
 		"/setup/participants": `<a href="/setup/participants" aria-current="page">Participants (1)</a>`,
 		"/setup/import":       `action="/setup/teams/import"`,
-		"/setup/badges":       `<a href="/badges">Print the badges</a>`,
+		"/setup/badges":       `Print the badges (1)`,
 	} {
 		assertPage(t, get(t, router, path), http.StatusOK, append(tabs, want, `<a href="/setup" aria-current="page">Setup</a>`)...)
 	}
