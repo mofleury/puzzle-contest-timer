@@ -488,6 +488,20 @@ func (h handlers) logPage(w http.ResponseWriter, r *http.Request) {
 	}
 	slices.SortFunc(page.Form.Kinds, func(a, b option) int { return strings.Compare(a.Label, b.Label) })
 
+	// What each event changed, read in log order so a correction knows its item's value before it.
+	summaries := make([]string, len(events))
+	runs := map[string]*itemRun{}
+	for i, e := range events {
+		var run *itemRun
+		if id := facts[i].ItemID; id != "" {
+			if runs[id] == nil {
+				runs[id] = &itemRun{}
+			}
+			run = runs[id]
+		}
+		summaries[i] = h.change(lang, state, e.Payload, run)
+	}
+
 	order := make([]int, len(events))
 	for i := range order {
 		order[i] = len(events) - 1 - i
@@ -502,7 +516,7 @@ func (h handlers) logPage(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		row := logRow{
-			Time: laptopClock(e.At), Kind: h.eventKind(lang, state, e), Summary: h.change(lang, state, e.Payload, nil),
+			Time: laptopClock(e.At), Kind: h.eventKind(lang, state, e), Summary: summaries[i],
 			Marked: mark > 0 && slices.Contains(f.Numbers, mark), Selected: i == selected,
 			URL: q.withEvent(i).URL(),
 		}

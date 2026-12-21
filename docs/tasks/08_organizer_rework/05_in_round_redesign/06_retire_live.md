@@ -1,4 +1,4 @@
-Status: active; depends on: 08_organizer_rework/05_in_round_redesign/02_rounds_view, 08_organizer_rework/05_in_round_redesign/03_judges_and_devices, 08_organizer_rework/05_in_round_redesign/04_log_view, 08_organizer_rework/05_in_round_redesign/07_fix_walk_findings
+Status: done; depends on: 08_organizer_rework/05_in_round_redesign/02_rounds_view, 08_organizer_rework/05_in_round_redesign/03_judges_and_devices, 08_organizer_rework/05_in_round_redesign/04_log_view, 08_organizer_rework/05_in_round_redesign/07_fix_walk_findings; Live is gone (/live leads to /); L1 to L15 fixed but for L8's two parts, written down
 Labels:
 
 # 06: Retire Live
@@ -62,4 +62,12 @@ Seen on the way, not in the list: the log shows "Round started" with an empty se
 -
 
 ## Outcome
-(filled when done)
+- Live is gone: `organizer.html`, its handlers, the activity view, its keys and styles, the `/history/...` redirects;
+  `/live` answers 302 to `/`. The log's kind filter names an acceptance neutrally.
+- The walk's table is in **State**. What it found broken (the log's layout, L12 and L13; the French tunnel slot cut,
+  L3; the round start's empty sender) was fixed by `05_in_round_redesign/07_fix_walk_findings`. The orchestrator then
+  fixed the log list saying "number ? → 18" for a correction (the list now reads the item's value before it; test
+  `TestTheListSaysWhatACorrectionChangedFromAndTo`).
+- Judged by the orchestrator: L1 to L7 and L9 to L15 fixed. L8 partly, by decision: one note per decision panel, sent
+  with whichever button is pressed (one decision per panel); "Add this team" stays a link to the setup's new team
+  panel, since the team panel assigns existing participants (`DECISIONS_TO_REVIEW.md`).

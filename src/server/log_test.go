@@ -206,3 +206,12 @@ func TestKindFilterNamesAnAcceptanceNeutrally(t *testing.T) {
 		t.Errorf("the filter names an acceptance as a finish:\n%s", pageInfo(t, res.Body))
 	}
 }
+
+func TestTheListSaysWhatACorrectionChangedFromAndTo(t *testing.T) {
+	deps := newDeps(t)
+	historyContest(t, deps)
+	router := server.NewLocalhostRouter(deps)
+
+	assertPage(t, get(t, router, "/log?round=r1"), http.StatusOK,
+		"number 81 → 18", "number 18 → 2", "time 09:40:13 → 09:40:10")
+}

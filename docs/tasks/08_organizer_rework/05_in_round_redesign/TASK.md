@@ -1,4 +1,4 @@
-Status: todo; depends on: 08_organizer_rework/03_setup_storage, 08_organizer_rework/07_prototypes, 08_organizer_rework/08_prototypes_judges_and_log
+Status: done; depends on: 08_organizer_rework/03_setup_storage, 08_organizer_rework/07_prototypes, 08_organizer_rework/08_prototypes_judges_and_log; the contest-day views by job: rounds at /, judges and devices at /judges, the log at /log, one shared header; Live gone
 Labels:
 
 # 05: In-round redesign
@@ -32,4 +32,11 @@ activity) until 03 and 04.
 03 (judges and devices) done: `/judges` (L6, L15, S1, S4); Live keeps only the recent activity.
 
 ## Outcome
-(filled when done)
+- Views: the rounds view at `/` (`rounds.go`, `rounds.html`, `rounds.js`), judges and devices at `/judges`
+  (`judgespage.go`, `judges.html`, `judges.js`), the log at `/log` (`log.go`, `log.html`, `log.js`), each under the
+  header of `header.go` / `layout.html`. Each subtask's Outcome lists its strings and files.
+- Findings L1 to L15: all fixed but L8's two parts, not fixed by decision (06's Outcome): one note per decision panel,
+  and "Add this team" leaves for the setup's team panel.
+- New event kind `item_acceptance_withdrawn` (Undo of an acceptance) and a `route` on `judge_signed_in`
+  (`docs/design.md`, Events).
+- Decisions taken by the orchestrator without the organizer are in `08_organizer_rework/DECISIONS_TO_REVIEW.md`.
