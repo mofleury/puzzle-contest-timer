@@ -66,7 +66,7 @@
   "screen.limit_reached": "Temps limite atteint ({limit})",
   "screen.pieces": "{pieces} pièces",
   "screen.no_finish": "Pas encore d'arrivée.",
-  "screen.no_round": "Le classement s'affiche ici quand une manche commence.",
+  "screen.no_round": "Le classement en direct s'affichera ici dès le début du concours.",
   "screen.denied": "Ce lien vers le grand écran n'est pas valable. Demandez le lien à l'organisateur, sur la page d'administration.",
   "admin.judge_pin_none": "pas encore",
   "admin.no_judges": "Aucun juge connecté pour l'instant. Les juges se connectent sur leur téléphone avec leur propre nom et le PIN des juges.",

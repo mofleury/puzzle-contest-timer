@@ -39,6 +39,7 @@
     {{end}}
   </section>
   {{else}}
+  {{with $.ContestName}}<h1 class="screen-contest-name">{{.}}</h1>{{end}}
   <p class="screen-empty">{{t "screen.no_round"}}</p>
   {{end}}
 </div>

@@ -72,6 +72,7 @@ type screenView struct {
 
 type screenRanking struct {
 	LaptopNowMS int64
+	ContestName string
 	Rounds      []screenRound
 }
 
@@ -136,7 +137,7 @@ func (h handlers) screenRankingPart(w http.ResponseWriter, r *http.Request) {
 
 // newScreenRanking shows the started rounds only, and in each only the teams with a time or a count.
 func newScreenRanking(state contest.State, now time.Time) screenRanking {
-	ranking := screenRanking{LaptopNowMS: now.UnixMilli()}
+	ranking := screenRanking{LaptopNowMS: now.UnixMilli(), ContestName: state.Contest.Name}
 	for _, round := range state.Rounds {
 		if !round.Started() {
 			continue

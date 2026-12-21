@@ -95,7 +95,7 @@ func TestBigScreenShowsStartedRoundsRankedTeamsAndNoFlags(t *testing.T) {
 	deps := newDeps(t)
 	router := server.NewLocalhostRouter(deps)
 	setupContest(t, deps)
-	assertPage(t, get(t, router, "/screen/"), http.StatusOK, "The ranking appears here when a round starts.")
+	assertPage(t, get(t, router, "/screen/"), http.StatusOK, "Puzzle day", "The live ranking will appear here as soon as the contest starts.")
 
 	runningContest(t, deps)
 	res := get(t, router, "/screen/ranking")

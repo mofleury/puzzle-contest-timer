@@ -144,11 +144,12 @@ func TestRenderPartGivesOneTemplateWithoutTheLayout(t *testing.T) {
 	var out strings.Builder
 	if err := w.RenderPart(&out, "fr", "screen", "ranking", struct {
 		LaptopNowMS int64
+		ContestName string
 		Rounds      []struct{}
 	}{}); err != nil {
 		t.Fatal(err)
 	}
-	if page := out.String(); strings.Contains(page, "<html") || !strings.Contains(page, "Le classement s&#39;affiche ici") {
+	if page := out.String(); strings.Contains(page, "<html") || !strings.Contains(page, "Le classement en direct s&#39;affichera ici") {
 		t.Errorf("fragment:\n%s", page)
 	}
 }
