@@ -148,6 +148,9 @@ Taken by the subagent within the decided approach, accepted by the orchestrator:
 - **Flow**: upload → preview (added, changed with old and new, removed, participants created; or the refused lines)
 	→ Confirm, re-checked against the setup as it is then; nothing held on the server; Undo after the import.
 - **Wording** proposed by the subagent and accepted; listed in the task's Outcome.
+- Left by the subagent, to look at when trying it: the refused lines' table repeats the line number (the messages
+	start with "Line N:"); a started round's team removed is reported only once no line has an error; a team moved
+	into a started round is refused by the store with the generic message, not by the preview.
 
 ## 08_organizer_rework/05_in_round_redesign/03_judges_and_devices
 
