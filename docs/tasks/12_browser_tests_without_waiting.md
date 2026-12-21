@@ -1,4 +1,4 @@
-Status: todo; depends on: 11_browser_test_helpers
+Status: active; depends on: none
 Labels:
 
 # 12: Browser tests without waiting
@@ -29,6 +29,10 @@ test takes 0.2 to 0.6 s with Chrome's start. The slowest wait on timers: `TestNo
 12.5 s, `TestQueuedItemsResendOnEachTrigger` 8.3 s, `TestBigScreenClockTicksAndNeverJumpsOnARefresh` 5.8 s,
 `TestDecidingAFlagGreysItsLineWithUndoUntilTheNextReload` 4.6 s, `TestJudgeFixesAndDeletesOwnFinishesAndWaitingTaps`
 4.0 s, `TestAnOutboxOfAnotherContestIsDeletedAtSignInAndNeverSent` 2.8 s, three rounds-view tests 2.3 s each.
+
+The browser tests share one Chrome and drive pages through `src/server/browser_test_helpers_test.go` (`openPage`,
+`eval`, `waitFor`, ...); each test has a browser context of its own. After that change, one full run failed in the
+browser phase with its output lost, and 5 runs since passed: if a browser test turns flaky, suspect the shared Chrome.
 
 Tests stay sequential: parallel tests were ruled out by the organizer, since a race they bring is hard to tell from a
 flaky test.
