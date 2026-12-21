@@ -28,8 +28,11 @@ type tunnelStateView struct {
 	Up           bool
 	Off          bool
 	Reconnecting bool
-	Text         string
-	Reason       string
+	Unused       bool
+	// SetUp tells whether ngrok's settings are saved, so the tunnel can be used without the setup dialog.
+	SetUp  bool
+	Text   string
+	Reason string
 }
 
 func (h handlers) tunnelState(lang string) tunnelStateView {
@@ -38,6 +41,8 @@ func (h handlers) tunnelState(lang string) tunnelStateView {
 		Up:           state.Status == tunnel.Up,
 		Off:          state.Status == tunnel.Off,
 		Reconnecting: state.Status == tunnel.Reconnecting,
+		Unused:       state.Status == tunnel.Unused,
+		SetUp:        h.loadConfig().TunnelConfigured(),
 		Text:         h.translate(lang, "tunnel.status."+string(state.Status)),
 		Reason:       h.tunnelReason(lang, state.Reason),
 	}
@@ -45,7 +50,7 @@ func (h handlers) tunnelState(lang string) tunnelStateView {
 
 func (h handlers) tunnelReason(lang, reason string) string {
 	switch reason {
-	case tunnel.ReasonNotConfigured, tunnel.ReasonConnecting, tunnel.ReasonStopped:
+	case tunnel.ReasonConnecting, tunnel.ReasonStopped:
 		return h.translate(lang, "tunnel.reason."+reason)
 	}
 	return reason
@@ -67,9 +72,27 @@ func (h handlers) loadConfig() config.Config {
 	return cfg
 }
 
-// saveAndTestTunnel writes the config, opens its tunnel in place of the open one and waits until the tunnel is up,
-// off, or the test times out; the judges and devices view comes back with the tunnel dialog open on the outcome. The
-// authtoken is kept when its field is left empty, since the page never shows it.
+// useTunnel turns the tunnel on or off for the app, keeping ngrok's settings either way. Turning it on without them
+// saves the wish only: Save and test opens the tunnel once they are given.
+func (h handlers) useTunnel(w http.ResponseWriter, r *http.Request) {
+	cfg := h.loadConfig()
+	cfg.UseTunnel = r.FormValue("use") == "on"
+	if err := h.Tunnel.Config.Save(cfg); err != nil {
+		h.Log.Error("cannot save the config", "err", err)
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		return
+	}
+	if cfg.OpensTunnel() {
+		h.Tunnel.Runner.Start(h.Tunnel.Open(cfg))
+	} else {
+		h.Tunnel.Runner.Stop()
+	}
+	http.Redirect(w, r, "/judges#tunnel", http.StatusSeeOther)
+}
+
+// saveAndTestTunnel turns the tunnel on, writes the config, opens its tunnel in place of the open one and waits until
+// the tunnel is up, off, or the test times out; the judges and devices view comes back with the tunnel dialog open on
+// the outcome. The authtoken is kept when its field is left empty, since the page never shows it.
 func (h handlers) saveAndTestTunnel(w http.ResponseWriter, r *http.Request) {
 	lang := pickLang(w, r, "en")
 	cfg := h.loadConfig()
@@ -91,6 +114,7 @@ func (h handlers) saveAndTestTunnel(w http.ResponseWriter, r *http.Request) {
 		refused("tunnel_setup.error_address")
 		return
 	}
+	cfg.UseTunnel = true
 	if err := h.Tunnel.Config.Save(cfg); err != nil {
 		h.Log.Error("cannot save the config", "err", err)
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)

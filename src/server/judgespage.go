@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,9 +14,9 @@ import (
 )
 
 // Judges and devices (localhost only): the tunnel, the local network and the big screen as tiles, the judges with
-// the PIN, and the display turned toward judges. Every QR code has one code per route, internet first, then each
-// local address; the page shows one at a time. The tiles, the judges table and who has joined are fragments the
-// shared refresh script fetches again.
+// the PIN, and the display turned toward judges. Every QR code has one code per route, internet first while the
+// tunnel is used, then each local address; the page shows one at a time. The tiles, the judges table and who has
+// joined are fragments the shared refresh script fetches again.
 
 const (
 	// screenShowingFor is how long after its last fetch a big screen still counts as showing: longer than the
@@ -82,6 +83,7 @@ func (h handlers) addJudgesPage(mux *http.ServeMux) {
 	mux.HandleFunc("POST /judges/{id}/sign-out", h.signOutJudge)
 	mux.HandleFunc("GET /judges/tunnel", h.tunnelDialogPage)
 	mux.HandleFunc("POST /judges/tunnel", h.saveAndTestTunnel)
+	mux.HandleFunc("POST /judges/tunnel/use", h.useTunnel)
 }
 
 func (h handlers) judgesPage(w http.ResponseWriter, r *http.Request) {
@@ -192,7 +194,7 @@ func (h handlers) judgeCodes(lang string, r *http.Request, pin string) ([]routeC
 	for _, address := range localJudgeAddresses(r) {
 		local = append(local, address+fragment)
 	}
-	codes, err := h.routeCodes(lang, internet, local)
+	codes, err := h.routeCodes(lang, h.tunnelUsed(), internet, local)
 	if len(codes) > 0 {
 		pickFirstUp(codes)
 	}
@@ -210,27 +212,36 @@ func (h handlers) screenCodes(lang string, r *http.Request, key string) ([]route
 	for _, ip := range localNetworkIPs() {
 		local = append(local, "http://"+net.JoinHostPort(ip.String(), port)+"/screen/")
 	}
-	codes, err := h.routeCodes(lang, internet, local)
-	if len(codes) > 0 {
-		codes[0].KeyHelp = true
+	codes, err := h.routeCodes(lang, h.tunnelUsed(), internet, local)
+	for i := range codes {
+		codes[i].KeyHelp = codes[i].Net == contest.RouteInternet
 	}
-	if len(codes) > 1 && codes[1].Link != nil {
-		codes[1].Current = true
-	} else if len(codes) > 0 {
+	if i := slices.IndexFunc(codes, func(c routeCode) bool { return c.Net == contest.RouteLocal }); i >= 0 {
+		codes[i].Current = true
+	} else {
 		pickFirstUp(codes)
 	}
 	return codes, err
 }
 
-// routeCodes lists internet (disabled, with no code, while internet is "") then each local link.
-func (h handlers) routeCodes(lang, internet string, local []string) ([]routeCode, error) {
-	codes := []routeCode{{Key: contest.RouteInternet, Net: contest.RouteInternet, Label: h.tr(lang, "judges.route_button_internet_off")}}
-	if internet != "" {
-		link, err := newQRLink(internet)
-		if err != nil {
-			return nil, err
+func (h handlers) tunnelUsed() bool {
+	return h.Tunnel.Runner.State().Status != tunnel.Unused
+}
+
+// routeCodes lists internet when the tunnel is used (disabled, with no code, while internet is ""), then each local
+// link.
+func (h handlers) routeCodes(lang string, tunnelUsed bool, internet string, local []string) ([]routeCode, error) {
+	var codes []routeCode
+	if tunnelUsed {
+		code := routeCode{Key: contest.RouteInternet, Net: contest.RouteInternet, Label: h.tr(lang, "judges.route_button_internet_off")}
+		if internet != "" {
+			link, err := newQRLink(internet)
+			if err != nil {
+				return nil, err
+			}
+			code.Link, code.Label = &link, h.tr(lang, "judges.route_button_internet")
 		}
-		codes[0].Link, codes[0].Label = &link, h.tr(lang, "judges.route_button_internet")
+		codes = append(codes, code)
 	}
 	for i, address := range local {
 		link, err := newQRLink(address)

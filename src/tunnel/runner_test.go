@@ -45,9 +45,9 @@ func (f failingTunnel) State() tunnel.State                          { return tu
 func (f failingTunnel) URL() string                                  { return "https://name.ngrok-free.dev" }
 func (f failingTunnel) Close() error                                 { return nil }
 
-func TestRunnerWithoutATunnelIsOffAndNotConfigured(t *testing.T) {
+func TestRunnerWithoutATunnelIsUnused(t *testing.T) {
 	runner := newRunner(t)
-	if got := runner.State(); got != (tunnel.State{Status: tunnel.Off, Reason: tunnel.ReasonNotConfigured}) {
+	if got := runner.State(); got != (tunnel.State{Status: tunnel.Unused}) {
 		t.Errorf("state %+v", got)
 	}
 	if runner.URL() != "" {
@@ -106,7 +106,7 @@ func TestRunnerClosesThePreviousTunnelBeforeTheNext(t *testing.T) {
 	if _, err := http.Get(second.URL()); err == nil {
 		t.Error("the tunnel still serves after Stop")
 	}
-	if runner.State().Reason != tunnel.ReasonNotConfigured {
+	if runner.State().Status != tunnel.Unused {
 		t.Errorf("state %+v after Stop", runner.State())
 	}
 }

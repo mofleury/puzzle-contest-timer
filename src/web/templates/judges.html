@@ -79,11 +79,15 @@
 {{end}}
 
 {{define "judges_tiles"}}
-<section id="tunnel" class="panel tile {{if .Tunnel.Up}}tile-fine{{else if .Tunnel.Off}}tile-alert{{else}}tile-warn{{end}}">
+<section id="tunnel" class="panel tile {{if .Tunnel.Up}}tile-fine{{else if .Tunnel.Off}}tile-alert{{else if .Tunnel.Reconnecting}}tile-warn{{end}}">
   <h2>{{t "judges.tunnel_title"}}</h2>
   <p class="tile-state">{{.Tunnel.Text}}{{if .Tunnel.Reason}} ({{.Tunnel.Reason}}){{end}}</p>
-  <p>{{if .Tunnel.Up}}{{t "judges.tunnel_up_text" "address" .TunnelURL}}{{else if .Tunnel.Reconnecting}}{{t "judges.tunnel_reconnecting_text"}}{{else}}{{t "judges.tunnel_off_text"}}{{end}}</p>
-  <div class="tile-actions"><button type="button" data-open-dialog="tunnel-dialog">{{t "judges.tunnel_setup_button"}}</button></div>
+  <p>{{if .Tunnel.Up}}{{t "judges.tunnel_up_text" "address" .TunnelURL}}{{else if .Tunnel.Reconnecting}}{{t "judges.tunnel_reconnecting_text"}}{{else if .Tunnel.Unused}}{{t "judges.tunnel_unused_text"}}{{else}}{{t "judges.tunnel_off_text"}}{{end}}</p>
+  <div class="tile-actions">
+    {{if not .Tunnel.Unused}}<form method="post" action="/judges/tunnel/use"><input type="hidden" name="use" value="off"><button type="submit">{{t "judges.tunnel_stop_button"}}</button></form>
+    {{else if .Tunnel.SetUp}}<form method="post" action="/judges/tunnel/use"><input type="hidden" name="use" value="on"><button type="submit" class="primary">{{t "judges.tunnel_use_button"}}</button></form>{{end}}
+    <button type="button" data-open-dialog="tunnel-dialog">{{t "judges.tunnel_setup_button"}}</button>
+  </div>
 </section>
 <section id="local-network" class="panel tile {{if .LocalLinks}}tile-fine{{else}}tile-alert{{end}}">
   <h2>{{t "judges.local_title"}}</h2>

@@ -65,15 +65,17 @@ func TestLogListAndDetailTablesStayReadableAt1024And1600InFrench(t *testing.T) {
 	}
 }
 
-func TestTheStatusSlotsShowTheirWholeTextTheTunnelInItsThreeStatesAndBothLanguages(t *testing.T) {
+func TestTheStatusSlotsShowTheirWholeTextTheTunnelInEachStateAndBothLanguages(t *testing.T) {
 	texts := map[string]map[tunnel.Status]string{
-		"fr": {tunnel.Up: "Tunnel : actif", tunnel.Off: "Tunnel : inactif", tunnel.Reconnecting: "Tunnel : reconnexion"},
-		"en": {tunnel.Up: "Tunnel: up", tunnel.Off: "Tunnel: off", tunnel.Reconnecting: "Tunnel: reconnecting"},
+		"fr": {tunnel.Up: "Tunnel : actif", tunnel.Off: "Tunnel : inactif", tunnel.Reconnecting: "Tunnel : reconnexion", tunnel.Unused: "Sans tunnel"},
+		"en": {tunnel.Up: "Tunnel: up", tunnel.Off: "Tunnel: off", tunnel.Reconnecting: "Tunnel: reconnecting", tunnel.Unused: "No tunnel"},
 	}
-	for _, status := range []tunnel.Status{tunnel.Up, tunnel.Off, tunnel.Reconnecting} {
+	for _, status := range []tunnel.Status{tunnel.Up, tunnel.Off, tunnel.Reconnecting, tunnel.Unused} {
 		deps := newDeps(t)
 		liveContest(t, deps)
-		deps.Tunnel.Runner.Start(newFake(t, tunnel.State{Status: status}))
+		if status != tunnel.Unused {
+			deps.Tunnel.Runner.Start(newFake(t, tunnel.State{Status: status}))
+		}
 		base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
 		p := openPage(t, 1024, 800)
 		for _, width := range []int64{1024, 1600} {

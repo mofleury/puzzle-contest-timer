@@ -13,7 +13,7 @@ func TestLoadWithoutAFileGivesNoTunnelAndTheDefaultPort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != (config.Config{LocalPort: 8080}) || got.TunnelConfigured() {
+	if got != (config.Config{LocalPort: 8080}) || got.TunnelConfigured() || got.OpensTunnel() {
 		t.Errorf("got %+v", got)
 	}
 }
@@ -60,7 +60,7 @@ func TestSaveReplacesTheWholeFileAndLeavesNoTemporaryFile(t *testing.T) {
 
 func TestLoadUsesTheJSONKeysOfTheDesign(t *testing.T) {
 	dir := t.TempDir()
-	content := `{"authtoken": "tok", "address": "https://x.ngrok-free.dev", "local_port": 8181}`
+	content := `{"authtoken": "tok", "address": "https://x.ngrok-free.dev", "use_tunnel": true, "local_port": 8181}`
 	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -68,8 +68,23 @@ func TestLoadUsesTheJSONKeysOfTheDesign(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != (config.Config{Authtoken: "tok", Address: "https://x.ngrok-free.dev", LocalPort: 8181}) {
+	if got != (config.Config{Authtoken: "tok", Address: "https://x.ngrok-free.dev", UseTunnel: true, LocalPort: 8181}) {
 		t.Errorf("got %+v", got)
+	}
+}
+
+func TestTheTunnelOpensOnlyWhenWantedAndSetUp(t *testing.T) {
+	setUp := config.Config{Authtoken: "tok", Address: "https://x.ngrok-free.dev"}
+	wantedNotSetUp := config.Config{UseTunnel: true, Address: "https://x.ngrok-free.dev"}
+	wantedAndSetUp := setUp
+	wantedAndSetUp.UseTunnel = true
+	for _, tc := range []struct {
+		cfg  config.Config
+		want bool
+	}{{setUp, false}, {wantedNotSetUp, false}, {wantedAndSetUp, true}} {
+		if got := tc.cfg.OpensTunnel(); got != tc.want {
+			t.Errorf("%+v opens the tunnel: %v, want %v", tc.cfg, got, tc.want)
+		}
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
 	"github.com/mofleury/puzzle-contest-timer/server"
+	"github.com/mofleury/puzzle-contest-timer/tunnel"
 )
 
 func TestEveryOrganizerPageHasTheSameHeaderWithItsViewCurrent(t *testing.T) {
@@ -45,7 +46,7 @@ func TestHeaderStatusLeadsToWhereEachThingIsHandled(t *testing.T) {
 	start := liveContest(t, deps)
 	router := server.NewLocalhostRouter(deps)
 	assertPage(t, get(t, router, "/header/status"), http.StatusOK,
-		`href="/#todo" title="To do: 1"`, `href="/judges#tunnel" title="Tunnel: off"`, `status-alert`, `href="/judges#judges" title="Clocks in sync"`)
+		`href="/#todo" title="To do: 1"`, `href="/judges#tunnel" title="No tunnel"`, `status-alert`, `href="/judges#judges" title="Clocks in sync"`)
 	if got := get(t, router, "/header/status"); strings.Contains(got.Body.String(), "<html") {
 		t.Error("the fragment has a layout")
 	}
@@ -62,7 +63,29 @@ func TestHeaderStatusLeadsToWhereEachThingIsHandled(t *testing.T) {
 		contest.JudgeSignedIn{JudgeID: "j2", Name: "Jules", TokenHash: "h2"},
 		contest.FinishRecorded{FinishID: "f2", Number: 2, TapTime: start.Add(20 * time.Minute), ClockGapMS: 2000, Judge: "j2"},
 	)
-	assertPage(t, get(t, router, "/header/status?lang=fr"), http.StatusOK, `href="/judges#judges" title="2 horloges décalées"`, "À faire : 2", "Tunnel : inactif")
+	assertPage(t, get(t, router, "/header/status?lang=fr"), http.StatusOK, `href="/judges#judges" title="2 horloges décalées"`, "À faire : 2", "Sans tunnel")
+}
+
+func TestHeaderTunnelSlotIsGreyWithoutTheTunnelAndShowsItsStateWithIt(t *testing.T) {
+	deps := newDeps(t)
+	router := server.NewLocalhostRouter(deps)
+	unused := `<a class="status-slot status-tunnel status-calm" href="/judges#tunnel" title="No tunnel">No tunnel</a>`
+	assertPage(t, get(t, router, "/header/status"), http.StatusOK, unused)
+	assertPage(t, get(t, router, "/header/status?lang=fr"), http.StatusOK,
+		`<a class="status-slot status-tunnel status-calm" href="/judges#tunnel" title="Sans tunnel">Sans tunnel</a>`)
+	for _, tc := range []struct {
+		state tunnel.State
+		want  string
+	}{
+		{tunnel.State{Status: tunnel.Up}, `<a class="status-slot status-tunnel status-fine" href="/judges#tunnel" title="Tunnel: up">`},
+		{tunnel.State{Status: tunnel.Reconnecting}, `<a class="status-slot status-tunnel status-warn" href="/judges#tunnel" title="Tunnel: reconnecting">`},
+		{tunnel.State{Status: tunnel.Off}, `<a class="status-slot status-tunnel status-alert" href="/judges#tunnel" title="Tunnel: off">`},
+	} {
+		deps.Tunnel.Runner.Start(newFake(t, tc.state))
+		assertPage(t, get(t, router, "/header/status"), http.StatusOK, tc.want)
+	}
+	deps.Tunnel.Runner.Stop()
+	assertPage(t, get(t, router, "/header/status"), http.StatusOK, unused)
 }
 
 func between(text, from, to string) string {

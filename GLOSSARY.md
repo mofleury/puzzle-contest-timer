@@ -56,7 +56,8 @@ _Avoid_: Password, event PIN, access code
 ### Reaching the laptop
 
 **Tunnel**:
-The public HTTPS address through which judges' phones reach the laptop over the internet; the main route.
+The public HTTPS address through which judges' phones reach the laptop over the internet; the main route when the
+app uses it (a setting, off by default).
 _Avoid_: Public URL, ngrok link
 
 **Local network**:

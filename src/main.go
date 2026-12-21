@@ -1,6 +1,7 @@
 // The organizer's app: reads the contest from the data folder and the settings from config.json, both next to the
 // executable, serves the localhost and local network routers on the local port, and the tunnel router through the
-// tunnel when the config names one. Without a config, or with a failing tunnel, the app runs on the laptop alone.
+// tunnel when the config wants one and names it. Without a config, or with a failing tunnel, the app runs on the
+// laptop alone.
 package main
 
 import (
@@ -81,7 +82,7 @@ func run(dev bool, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	if cfg.TunnelConfigured() {
+	if cfg.OpensTunnel() {
 		runner.Start(deps.Tunnel.Open(cfg))
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)

@@ -13,13 +13,14 @@ const (
 	Up           Status = "up"
 	Reconnecting Status = "reconnecting"
 	Off          Status = "off"
+	// Unused is no tunnel at all: the app runs on the local network only.
+	Unused Status = "unused"
 )
 
 // The app's own reasons; pages translate them. Any other reason is the provider's message, shown as it is.
 const (
-	ReasonNotConfigured = "not_configured"
-	ReasonConnecting    = "connecting"
-	ReasonStopped       = "stopped"
+	ReasonConnecting = "connecting"
+	ReasonStopped    = "stopped"
 )
 
 type State struct {

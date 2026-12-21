@@ -9,6 +9,7 @@ import (
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
 	"github.com/mofleury/puzzle-contest-timer/server"
+	"github.com/mofleury/puzzle-contest-timer/tunnel"
 )
 
 const screenKey = "abcdefghijklmnopqrstuvwxyz"
@@ -121,6 +122,7 @@ func TestBigScreenClockShowsTheLimitReached(t *testing.T) {
 func TestJudgesViewGivesTheBigScreenLinksWithQRCodes(t *testing.T) {
 	deps := newDeps(t)
 	deps.TunnelURL = func() string { return "https://example.ngrok.app" }
+	deps.Tunnel.Runner.Start(newFake(t, tunnel.State{Status: tunnel.Up}))
 	runningContest(t, deps)
 	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/judges"), http.StatusOK,
 		"Big screen on another device", `href="/screen/"`,

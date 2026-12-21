@@ -82,13 +82,67 @@ func TestJudgesViewShowsTheTunnelStateAndItsJudgeQRCodeOnlyWhileUp(t *testing.T)
 	}
 }
 
-func TestJudgesViewSaysTheTunnelIsNotSetUpWithoutConfig(t *testing.T) {
+func TestWithoutConfigTheTunnelIsUnusedAndOnlyItsSetupIsOffered(t *testing.T) {
 	deps := newDeps(t)
 	judgeLiveContest(t, deps)
-	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/judges"), http.StatusOK,
-		`<p class="tile-state">off (not set up yet)</p>`, "Set up the tunnel…")
-	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/judges?lang=fr"), http.StatusOK,
-		`<p class="tile-state">inactif (pas encore configuré)</p>`, "Configurer le tunnel…")
+	res := get(t, server.NewLocalhostRouter(deps), "/judges/part/tiles")
+	assertPage(t, res, http.StatusOK, `<section id="tunnel" class="panel tile ">`, `<p class="tile-state">No tunnel</p>`,
+		"The app runs on the local network only.", "Set up the tunnel…")
+	if strings.Contains(res.Body.String(), "/judges/tunnel/use") {
+		t.Errorf("the tile offers to use a tunnel that is not set up:\n%s", pageInfo(t, res.Body))
+	}
+	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/judges/part/tiles?lang=fr"), http.StatusOK,
+		`<p class="tile-state">Sans tunnel</p>`, "L&#39;application fonctionne sur le réseau local uniquement.", "Configurer le tunnel…")
+}
+
+func TestTheTunnelTileTurnsTheTunnelOffAndBackOnKeepingNgroksSettings(t *testing.T) {
+	deps := newDeps(t)
+	setUp := config.Config{Authtoken: "token", Address: "https://name.ngrok-free.dev", UseTunnel: true, LocalPort: 8080}
+	if err := deps.Tunnel.Config.Save(setUp); err != nil {
+		t.Fatal(err)
+	}
+	opened := 0
+	deps.Tunnel.Open = func(cfg config.Config) tunnel.Tunnel {
+		opened++
+		return newFake(t, tunnel.State{Status: tunnel.Up})
+	}
+	deps.Tunnel.Runner.Start(deps.Tunnel.Open(setUp))
+	router := server.NewLocalhostRouter(deps)
+	assertPage(t, get(t, router, "/judges/part/tiles"), http.StatusOK, `<input type="hidden" name="use" value="off"><button type="submit">Run without the tunnel</button>`)
+
+	res := post(t, router, "/judges/tunnel/use", url.Values{"use": {"off"}})
+	if res.Code != http.StatusSeeOther || res.Header().Get("Location") != "/judges#tunnel" {
+		t.Fatalf("turning off answered %d to %q", res.Code, res.Header().Get("Location"))
+	}
+	if got := deps.Tunnel.Runner.State().Status; got != tunnel.Unused {
+		t.Errorf("tunnel %s after turning it off", got)
+	}
+	kept := setUp
+	kept.UseTunnel = false
+	if saved, _ := deps.Tunnel.Config.Load(); saved != kept {
+		t.Errorf("saved %+v, want %+v", saved, kept)
+	}
+	assertPage(t, get(t, router, "/judges/part/tiles"), http.StatusOK, `<input type="hidden" name="use" value="on"><button type="submit" class="primary">Use the tunnel</button>`)
+
+	post(t, router, "/judges/tunnel/use", url.Values{"use": {"on"}})
+	if got := deps.Tunnel.Runner.State().Status; got != tunnel.Up || opened != 2 {
+		t.Errorf("tunnel %s, opened %d times, after turning it back on", got, opened)
+	}
+	if saved, _ := deps.Tunnel.Config.Load(); saved != setUp {
+		t.Errorf("saved %+v, want %+v", saved, setUp)
+	}
+}
+
+func TestTurningTheTunnelOnWithoutNgrokSettingsOpensNothing(t *testing.T) {
+	deps := newDeps(t)
+	deps.Tunnel.Open = func(cfg config.Config) tunnel.Tunnel {
+		t.Error("a tunnel was opened without ngrok's settings")
+		return newFake(t, tunnel.State{Status: tunnel.Up})
+	}
+	post(t, server.NewLocalhostRouter(deps), "/judges/tunnel/use", url.Values{"use": {"on"}})
+	if got := deps.Tunnel.Runner.State().Status; got != tunnel.Unused {
+		t.Errorf("tunnel %s", got)
+	}
 }
 
 func TestJudgesViewLocalJudgeQRCodesCarryThePin(t *testing.T) {
@@ -165,7 +219,7 @@ func TestSaveAndTestWritesTheConfigAndShowsTheTunnelUp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if saved != (config.Config{Authtoken: "secret-token", Address: "https://name.ngrok-free.dev", LocalPort: 8080}) {
+	if saved != (config.Config{Authtoken: "secret-token", Address: "https://name.ngrok-free.dev", UseTunnel: true, LocalPort: 8080}) {
 		t.Errorf("saved %+v", saved)
 	}
 	if deps.TunnelURL() == "" {
@@ -227,7 +281,7 @@ func TestSaveAndTestKeepsTheSavedAuthtokenWhenLeftEmpty(t *testing.T) {
 		return newFake(t, tunnel.State{Status: tunnel.Up})
 	}
 	post(t, server.NewLocalhostRouter(deps), "/judges/tunnel", url.Values{"authtoken": {""}, "address": {"https://new.ngrok-free.dev"}})
-	want := config.Config{Authtoken: "old-token", Address: "https://new.ngrok-free.dev", LocalPort: 9000}
+	want := config.Config{Authtoken: "old-token", Address: "https://new.ngrok-free.dev", UseTunnel: true, LocalPort: 9000}
 	if opened != want {
 		t.Errorf("opened %+v, want %+v", opened, want)
 	}

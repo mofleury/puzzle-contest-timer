@@ -65,6 +65,8 @@ func TestSignOutAndNewPinAskFirstAndSayWhatHappensToThePhones(t *testing.T) {
 func TestJudgesDisplayShowsOneCodeAtATimeInternetFirst(t *testing.T) {
 	deps := newDeps(t)
 	judgeLiveContest(t, deps)
+	fake := newFake(t, tunnel.State{Status: tunnel.Reconnecting})
+	deps.Tunnel.Runner.Start(fake)
 	page := between(getOnPort(t, server.NewLocalhostRouter(deps), "/judges").Body.String(), `<dialog id="judges-display"`, `</dialog>`)
 	if strings.Index(page, `data-route="internet"`) > strings.Index(page, `data-route="local-0"`) {
 		t.Errorf("internet is not the first route:\n%s", page)
@@ -75,10 +77,25 @@ func TestJudgesDisplayShowsOneCodeAtATimeInternetFirst(t *testing.T) {
 		t.Errorf("%d codes shown at once, want 1:\n%s", got, page)
 	}
 
-	fake := newFake(t, tunnel.State{Status: tunnel.Up})
-	deps.Tunnel.Runner.Start(fake)
+	fake.SetState(tunnel.State{Status: tunnel.Up})
 	page = between(getOnPort(t, server.NewLocalhostRouter(deps), "/judges").Body.String(), `<dialog id="judges-display"`, `</dialog>`)
 	assertContains(t, page, `data-route="internet" aria-pressed="true">Internet</button>`, `<a href="`+fake.URL()+`/judge/#pin=123456">`)
+}
+
+func TestWithoutTheTunnelTheCodesOfferOnlyTheLocalNetwork(t *testing.T) {
+	deps := newDeps(t)
+	judgeLiveContest(t, deps)
+	record(t, deps, contest.ScreenKeyCreated{Key: screenKey})
+	body := getOnPort(t, server.NewLocalhostRouter(deps), "/judges").Body.String()
+	for _, dialog := range []string{`<dialog id="judges-display"`, `<dialog id="screen-dialog"`} {
+		page := between(body, dialog, `</dialog>`)
+		assertContains(t, page, `data-route="local-0" aria-pressed="true"`)
+		for _, internet := range []string{`data-route="internet"`, "Internet", screenKey, "Keep this link private"} {
+			if strings.Contains(page, internet) {
+				t.Errorf("%s offers the internet (%q) without the tunnel:\n%s", dialog, internet, page)
+			}
+		}
+	}
 }
 
 func TestBigScreenTileSaysWhetherAScreenIsShowing(t *testing.T) {

@@ -1,5 +1,5 @@
 // Package config is the only code that touches config.json, the app's settings next to the executable: the ngrok
-// authtoken, the tunnel's fixed address and the local port. Each save replaces the whole file at once.
+// authtoken, the tunnel's fixed address, whether the tunnel is used and the local port. Each save replaces the whole file at once.
 package config
 
 import (
@@ -18,13 +18,21 @@ const (
 type Config struct {
 	Authtoken string `json:"authtoken"`
 	// Address is the tunnel's fixed public address, such as https://name.ngrok-free.dev.
-	Address   string `json:"address"`
-	LocalPort int    `json:"local_port"`
+	Address string `json:"address"`
+	// UseTunnel is off by default: whether a tunnel is wanted depends on the venue, and turning it off keeps the
+	// ngrok settings for the next contest that wants it.
+	UseTunnel bool `json:"use_tunnel"`
+	LocalPort int  `json:"local_port"`
 }
 
 // TunnelConfigured tells whether the config names a tunnel to open.
 func (c Config) TunnelConfigured() bool {
 	return c.Authtoken != "" && c.Address != ""
+}
+
+// OpensTunnel tells whether the app opens the tunnel: it is wanted and set up.
+func (c Config) OpensTunnel() bool {
+	return c.UseTunnel && c.TunnelConfigured()
 }
 
 type File struct {

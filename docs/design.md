@@ -26,7 +26,7 @@ phones, a live ranking on a big screen, results exported as CSV.
   organizer's decision is an event of its own and the original stays. The ranking is provisional while flags are
   open, and the export is never blocked.
 - **An event log for the running contest, an editable setup apart from it** ([Setup and its edits](#setup-and-its-edits)).
-- **The tunnel, with the local network as backup** ([Tunnel](#tunnel)).
+- **The tunnel when the venue wants it, with the local network always on** ([Tunnel](#tunnel)).
 
 ## Contest model
 
@@ -91,7 +91,7 @@ with three variants (2026-12-20).
 
 - **The header's status is three slots of fixed size, always shown** (to do, tunnel, clocks), each leading to where
   it is handled: a status that appears or grows pushes the views around it, and a problem hidden behind "+N" leads
-  nowhere.
+  nowhere. Without the tunnel its slot is a grey "No tunnel": red would alarm all day for a tunnel nobody wants.
 
 - **Rounds is one to-do list for all rounds**: what matters during a round is stepping in when something needs the
   organizer; the ranking is not crucial and sits in a side panel. One list keeps two running rounds workable without
@@ -147,6 +147,10 @@ with three variants (2026-12-20).
 
 - Main route: ngrok's free plan through `ngrok-go`, inside the app, on the account's fixed dev domain. The fixed
   domain keeps one origin, and with it the judges' outboxes and sign-ins.
+- Whether the tunnel is used is a setting of the app in `config.json`, off by default, turned on and off from the
+  tunnel tile; Save and test turns it on, and turning it off keeps ngrok's settings. It belongs to the app, not to
+  each contest: a tunnel following the open contest would have to start and stop on every switch and Undo. Without
+  it, the QR codes offer only the local network.
 - Backup route: the local network, always on, with no mode to choose: the venue's Wi-Fi or the organizer's own router
   (no internet needed). Plain HTTP means no service worker: the outbox and resending work while the page stays open,
   but the page cannot reload while the laptop is unreachable.

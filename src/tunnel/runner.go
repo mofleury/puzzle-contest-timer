@@ -80,7 +80,7 @@ func (r *Runner) State() State {
 	defer r.mu.Unlock()
 	switch {
 	case r.current == nil:
-		return State{Status: Off, Reason: ReasonNotConfigured}
+		return State{Status: Unused}
 	case r.failure != nil:
 		state := r.current.State()
 		if state.Status != Off {
