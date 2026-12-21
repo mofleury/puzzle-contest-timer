@@ -1,4 +1,4 @@
-Status: active; depends on: none
+Status: done; depends on: none; spec settled in docs/design.md and handed off to 03_v1_build, which built it
 Labels: wayfinder:map
 
 # 01: First functional version
