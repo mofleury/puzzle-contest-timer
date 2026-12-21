@@ -137,34 +137,7 @@ func localPath(path string) string {
 }
 
 func (h handlers) addHistory(mux *http.ServeMux) {
-	mux.HandleFunc("GET /history/item/{id}", h.itemHistoryRedirect)
-	mux.HandleFunc("GET /history/team/{number}", h.teamHistoryRedirect)
 	mux.HandleFunc("GET /log", h.logPage)
-}
-
-func (h handlers) itemHistoryRedirect(w http.ResponseWriter, r *http.Request) {
-	state, events := h.Store.State(), h.Store.Events()
-	index := firstEventOf(events, r.PathValue("id"))
-	if index < 0 {
-		http.NotFound(w, r)
-		return
-	}
-	query := logQuery{Event: strconv.Itoa(index), Back: localPath(r.URL.Query().Get("back"))}
-	if round := factsOf(state, events[index]).RoundID; round != "" {
-		query.Round = round
-	} else {
-		query.Round = noRoundTab
-	}
-	http.Redirect(w, r, query.URL(), http.StatusFound)
-}
-
-func (h handlers) teamHistoryRedirect(w http.ResponseWriter, r *http.Request) {
-	number, err := strconv.Atoi(r.PathValue("number"))
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	http.Redirect(w, r, h.numberURL(h.Store.State(), number, localPath(r.URL.Query().Get("back"))), http.StatusFound)
 }
 
 // numberURL is the link that opens the tab of the round of a team with that number, its events marked.
@@ -281,6 +254,14 @@ func (h handlers) entryView(lang string, state contest.State, e contest.Event, s
 }
 
 func (h handlers) kindName(lang, kind string) string { return h.tr(lang, "log.kind."+kind) }
+
+// filterKindName is a kind as the filter lists it: an acceptance covers finishes and counts alike.
+func (h handlers) filterKindName(lang, kind string) string {
+	if kind == (contest.ItemAccepted{}).Kind() {
+		return h.tr(lang, "log.filter.item_accepted")
+	}
+	return h.kindName(lang, kind)
+}
 
 func noteOf(p contest.Payload) string {
 	switch p := p.(type) {
@@ -502,7 +483,7 @@ func (h handlers) logPage(w http.ResponseWriter, r *http.Request) {
 	for _, e := range events {
 		if kind := e.Payload.Kind(); !slices.Contains(kinds, kind) {
 			kinds = append(kinds, kind)
-			page.Form.Kinds = append(page.Form.Kinds, option{kind, h.kindName(lang, kind)})
+			page.Form.Kinds = append(page.Form.Kinds, option{kind, h.filterKindName(lang, kind)})
 		}
 	}
 	slices.SortFunc(page.Form.Kinds, func(a, b option) int { return strings.Compare(a.Label, b.Label) })

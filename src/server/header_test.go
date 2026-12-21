@@ -19,7 +19,6 @@ func TestEveryOrganizerPageHasTheSameHeaderWithItsViewCurrent(t *testing.T) {
 		{"/", `<a href="/" aria-current="page">Rounds</a>`},
 		{"/judges", `<a href="/judges" aria-current="page">Judges and devices</a>`},
 		{"/judges/tunnel", `<a href="/judges" aria-current="page">Judges and devices</a>`},
-		{"/live", `<a href="/log" aria-current="page">Log</a>`},
 		{"/log", `<a href="/log" aria-current="page">Log</a>`},
 		{"/setup", `<a href="/setup" aria-current="page">Setup</a>`},
 		{"/setup/badges", `<a href="/setup" aria-current="page">Setup</a>`},

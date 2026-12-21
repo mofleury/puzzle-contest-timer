@@ -5,18 +5,14 @@ import (
 	"encoding/csv"
 	"fmt"
 	"net/http"
-	"slices"
 	"strings"
-	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
 )
 
-// The views of Live's parts and the round export, built from the state and the events (for arrival times).
+// The round export, built from the state and the events (for arrival times).
 
 const (
-	activityLimit   = 50
-	lateArrival     = 30 * time.Second
 	clockGapLimitMS = 1000
 )
 
@@ -28,99 +24,6 @@ func tapTimeIfChanged(state contest.State, round contest.Round, finishID string)
 	}
 	tapped := contest.Finish{TapTime: finish.TapTime}
 	return clockText(contest.Elapsed(round, tapped))
-}
-
-type activityView struct {
-	Rows []activityRow
-}
-
-type activityRow struct {
-	Kind        string
-	ID          string
-	Number      int
-	Names       string
-	Judge       string
-	Time        string
-	Arrived     string
-	Late        bool
-	LateMinutes int
-	LateSeconds int
-	Pieces      int
-	Mode        string
-	FlagCode    string
-	Discarded   bool
-	Cancelled   bool
-	HistoryURL  string
-}
-
-const (
-	kindFinish = "finish"
-	kindCount  = "count"
-	kindCancel = "cancel"
-)
-
-func (h handlers) newActivityView(lang string, state contest.State, events []contest.Event) activityView {
-	names := teamNames(state)
-	flags := contest.FlagByItem(state)
-	ordered := slices.Clone(events)
-	slices.Reverse(ordered)
-	slices.SortStableFunc(ordered, func(a, b contest.Event) int { return b.At.Compare(a.At) })
-
-	var view activityView
-	for _, e := range ordered {
-		row, ok := h.activityRow(lang, state, e)
-		if !ok {
-			continue
-		}
-		row.Names = names[row.Number]
-		row.FlagCode = flags[row.ID].Code
-		row.HistoryURL = historyItemURL(row.ID)
-		view.Rows = append(view.Rows, row)
-		if len(view.Rows) == activityLimit {
-			break
-		}
-	}
-	return view
-}
-
-func (h handlers) activityRow(lang string, state contest.State, e contest.Event) (activityRow, bool) {
-	var row activityRow
-	var phoneTime time.Time
-	switch p := e.Payload.(type) {
-	case contest.FinishRecorded:
-		row = activityRow{Kind: kindFinish, ID: p.FinishID, Number: p.Number, Judge: p.Judge}
-		phoneTime = p.TapTime
-	case contest.FinishAdded:
-		row = activityRow{Kind: kindFinish, ID: p.FinishID, Number: p.Number, Judge: contest.Organizer, Time: laptopClock(p.Time)}
-	case contest.CountRecorded:
-		row = activityRow{Kind: kindCount, ID: p.ID, Number: p.Number, Judge: p.Judge, Pieces: p.Pieces, Mode: p.Mode}
-		phoneTime = p.CountedAt
-	case contest.CountAdded:
-		row = activityRow{Kind: kindCount, ID: p.ID, Number: p.Number, Judge: contest.Organizer, Pieces: p.Pieces, Mode: p.Mode, Time: laptopClock(e.At)}
-	case contest.FinishCancelled:
-		row = activityRow{Kind: kindCancel, ID: p.FinishID, Judge: p.Judge}
-		row.Number = state.Finishes[p.FinishID].Number
-	default:
-		return activityRow{}, false
-	}
-	row.Arrived = laptopClock(e.At)
-	if !phoneTime.IsZero() {
-		row.Time = laptopClock(phoneTime)
-		if delay := e.At.Sub(phoneTime); delay > lateArrival {
-			row.Late, row.LateMinutes, row.LateSeconds = true, int(delay/time.Minute), int(delay/time.Second)
-		}
-	}
-	if row.Kind == kindFinish {
-		if d, ok := state.Decisions[row.ID]; ok && d.Number.Made {
-			row.Number = d.Number.Value
-		}
-		_, row.Cancelled = state.Cancels[row.ID]
-	}
-	if row.Kind != kindCancel {
-		row.Discarded = state.Decisions[row.ID].Discarded.Value
-	}
-	row.Judge = h.judgeName(lang, state, row.Judge)
-	return row, true
 }
 
 // exportRound is the round's ranking as a CSV file Excel opens in a French locale: UTF-8 with a BOM, semicolons.

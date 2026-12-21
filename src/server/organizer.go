@@ -13,51 +13,17 @@ import (
 	"github.com/mofleury/puzzle-contest-timer/contest"
 )
 
-// Live, until the log replaces it: the recent activity, a fragment the shared refresh script fetches again. The
-// decisions and additions by hand answer the rounds view's fetches in JSON, and a plain form post with a redirect.
-
-const liveRefreshSeconds = 2
-
-type livePage struct {
-	Header     headerView
-	HasContest bool
-	Error      string
-	Activity   activityView
-}
+// The decisions and additions by hand answer the rounds view's fetches in JSON, and a plain form post with a redirect.
 
 func (h handlers) addOrganizer(mux *http.ServeMux) {
 	h.addRounds(mux)
-	mux.HandleFunc("GET /live", h.livePage)
-	mux.HandleFunc("GET /live/{part}", h.livePart)
+	mux.HandleFunc("GET /live", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/", http.StatusFound) })
 	mux.HandleFunc("POST /items/{id}/{action}", h.decideItem)
 	mux.HandleFunc("POST /add/finish", h.addFinish)
 	mux.HandleFunc("POST /add/count", h.addCount)
 	mux.HandleFunc("GET /export/{file}", h.exportRound)
 	h.addHistory(mux)
 	h.addHeader(mux)
-}
-
-func (h handlers) livePage(w http.ResponseWriter, r *http.Request) {
-	lang := pickLang(w, r, "en")
-	state := h.Store.State()
-	page := livePage{
-		Header:     h.header(lang, r, viewLog),
-		HasContest: state.Contest.Name != "",
-		Error:      h.errorMessage(lang, r),
-		Activity:   h.newActivityView(lang, state, h.Store.Events()),
-	}
-	h.render(w, lang, "organizer", page)
-}
-
-func (h handlers) livePart(w http.ResponseWriter, r *http.Request) {
-	lang := pickLang(w, r, "en")
-	state := h.Store.State()
-	switch r.PathValue("part") {
-	case "activity":
-		h.renderPart(w, lang, "organizer", "activity", h.newActivityView(lang, state, h.Store.Events()))
-	default:
-		http.NotFound(w, r)
-	}
 }
 
 // decided is the answer to a decision fetched by the rounds view: what was decided, and the request that undoes it.
@@ -279,7 +245,3 @@ func teamNames(state contest.State) map[int]string {
 	}
 	return names
 }
-
-func historyItemURL(id string) string { return "/history/item/" + url.PathEscape(id) }
-
-func historyTeamURL(number int) string { return "/history/team/" + strconv.Itoa(number) }

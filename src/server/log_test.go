@@ -174,35 +174,35 @@ func TestBackLinksOnlyToALocalPath(t *testing.T) {
 	}
 }
 
-func TestOldHistoryAddressesRedirectToTheLog(t *testing.T) {
+func TestLiveRedirectsToTheRoundsView(t *testing.T) {
 	deps := newDeps(t)
 	historyContest(t, deps)
-	router := server.NewLocalhostRouter(deps)
-	f1 := eventIndex(t, deps, func(p contest.Payload) bool { r, ok := p.(contest.FinishRecorded); return ok && r.FinishID == "f1" })
-
-	for path, want := range map[string]string{
-		"/history/item/f1":       "/log?event=" + strconv.Itoa(f1) + "&round=r1",
-		"/history/team/2":        "/log?number=2&round=r1",
-		"/history/team/81":       "/log?number=81&round=none",
-		"/history/team/2?back=/": "/log?back=%2F&number=2&round=r1",
-	} {
-		res := get(t, router, path)
-		if res.Code != http.StatusFound || res.Header().Get("Location") != want {
-			t.Errorf("%s: %d to %q, want 302 to %q", path, res.Code, res.Header().Get("Location"), want)
-		}
+	res := get(t, server.NewLocalhostRouter(deps), "/live")
+	if res.Code != http.StatusFound || res.Header().Get("Location") != "/" {
+		t.Errorf("/live: %d to %q, want 302 to /", res.Code, res.Header().Get("Location"))
 	}
-	assertPage(t, get(t, router, "/history/item/nothing"), http.StatusNotFound)
-	assertPage(t, get(t, router, "/history/team/abc"), http.StatusNotFound)
+	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/history/item/f1"), http.StatusNotFound)
 }
 
 func TestLogIsOnTheLocalhostRouterOnly(t *testing.T) {
 	deps := newDeps(t)
 	historyContest(t, deps)
 	for _, router := range []http.Handler{server.NewLocalNetworkRouter(deps), server.NewTunnelRouter(deps)} {
-		for _, path := range []string{"/history/item/f1", "/history/team/1", "/log"} {
+		for _, path := range []string{"/live", "/history/team/1", "/log"} {
 			if res := get(t, router, path); res.Code != http.StatusNotFound {
 				t.Errorf("%s answered %d", path, res.Code)
 			}
 		}
+	}
+}
+
+func TestKindFilterNamesAnAcceptanceNeutrally(t *testing.T) {
+	deps := newDeps(t)
+	historyContest(t, deps)
+	record(t, deps, contest.ItemAccepted{ItemID: "c1"})
+	res := get(t, server.NewLocalhostRouter(deps), "/log?lang=en")
+	assertPage(t, res, http.StatusOK, `value="item_accepted"`, ">Accepted<")
+	if strings.Contains(between(res.Body.String(), `name="kind"`, `</select>`), "Finish accepted") {
+		t.Errorf("the filter names an acceptance as a finish:\n%s", pageInfo(t, res.Body))
 	}
 }

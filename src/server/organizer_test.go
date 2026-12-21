@@ -192,7 +192,7 @@ func TestAddByHandLogsAFinishAndACountWithServerMadeIDs(t *testing.T) {
 	if !ok || count.ID == "" || count.Number != 3 || count.Pieces != 150 || count.Mode != contest.CountRemaining || count.Note != "counted by me" {
 		t.Errorf("logged %#v", lastEvent(deps).Payload)
 	}
-	assertPage(t, get(t, router, "/live"), http.StatusOK, "organizer", "Finish, number 2", "Count, number 3: 150 pieces remaining")
+	assertPage(t, get(t, router, "/log"), http.StatusOK, "Finish added by hand", "Count added by hand")
 }
 
 func TestOrganizerFormMistakesAreShownTranslatedNotAsErrors(t *testing.T) {
@@ -246,7 +246,6 @@ func TestToDoListsFlagsWithTheirReasonJudgeAndTime(t *testing.T) {
 	if strings.Contains(get(t, router, "/rounds/todo").Body.String(), "Finish, number 1") {
 		t.Error("the accepted flag is still to do")
 	}
-	assertPage(t, get(t, router, "/live/nothing"), http.StatusNotFound)
 	assertPage(t, get(t, router, "/rounds/ranking/r9"), http.StatusNotFound)
 }
 
@@ -279,50 +278,14 @@ func TestRankingFlagMarkLeadsToItsToDoLine(t *testing.T) {
 	assertPage(t, get(t, router, "/"), http.StatusOK, `id="todo-f1"`, `id="ranking-r1"`)
 }
 
-func TestActivityMarksItemsThatArrivedMoreThan30SecondsLate(t *testing.T) {
-	deps := newDeps(t)
-	liveContest(t, deps)
-	now := time.Now()
-	record(t, deps,
-		contest.JudgeSignedIn{JudgeID: "j1", Name: "Judith", TokenHash: "h1"},
-		contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: now.Add(-12*time.Minute - 5*time.Second), Judge: "j1"},
-		contest.FinishRecorded{FinishID: "f2", Number: 2, TapTime: now.Add(-10 * time.Second), Judge: "j1"},
-		contest.CountRecorded{ID: "c1", Number: 3, Pieces: 80, Mode: contest.CountPlaced, Judge: "j1", CountedAt: now.Add(-45 * time.Second)},
-		contest.FinishCancelled{ID: "x1", FinishID: "f2", Judge: "j1"},
-	)
-	router := server.NewLocalhostRouter(deps)
-	res := get(t, router, "/live/activity")
-	assertPage(t, res, http.StatusOK, "arrived late (&#43;12 min)", "arrived late (&#43;45 s)", "Finish cancelled by the judge, number 2", "Judith",
-		"Cancelled by the judge", "Count, number 3: 80 pieces placed", "Zoé", "arrived "+lastEvent(deps).At.Format(time.TimeOnly))
-	if n := strings.Count(res.Body.String(), "arrived late"); n != 2 {
-		t.Errorf("%d late markers, want 2:\n%s", n, pageInfo(t, res.Body))
-	}
-	body := res.Body.String()
-	if strings.Index(body, "Finish cancelled") > strings.Index(body, "Count, number 3") || strings.Index(body, "Count, number 3") > strings.Index(body, "Finish, number 1") {
-		t.Errorf("the feed is not newest first:\n%s", pageInfo(t, body))
-	}
-}
-
-func TestActivityKeepsTheLatest50AndOffersRestoreOnDiscardedItems(t *testing.T) {
+func TestRestoreGoesBackToTheLocalPathOfTheForm(t *testing.T) {
 	deps := newDeps(t)
 	start := liveContest(t, deps)
-	for i := range 55 {
-		record(t, deps, contest.CountRecorded{ID: "c" + string(rune('A'+i%26)) + string(rune('a'+i/26)), Number: 1, Pieces: i, Mode: contest.CountPlaced, Judge: "j1", CountedAt: start})
-	}
 	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 2, TapTime: start.Add(time.Minute), Judge: "j1"}, contest.FinishDiscarded{FinishID: "f1"})
 	router := server.NewLocalhostRouter(deps)
-	res := get(t, router, "/live/activity")
-	if n := strings.Count(res.Body.String(), `<li class="activity`); n != 50 {
-		t.Errorf("%d rows, want 50", n)
-	}
-	assertPage(t, res, http.StatusOK, "Discarded", `action="/items/f1/restore"`)
-
-	assertRedirect(t, post(t, router, "/items/f1/restore", url.Values{"back": {"/live"}}), "/live")
+	assertRedirect(t, post(t, router, "/items/f1/restore", url.Values{"back": {"/log"}}), "/log")
 	if _, ok := lastEvent(deps).Payload.(contest.FinishRestored); !ok {
 		t.Errorf("logged %#v", lastEvent(deps).Payload)
-	}
-	if strings.Contains(get(t, router, "/live/activity").Body.String(), `/items/f1/restore`) {
-		t.Error("a restored item still offers Restore")
 	}
 }
 
@@ -397,7 +360,7 @@ func TestOrganizerRoutesAreOnTheLocalhostRouterOnly(t *testing.T) {
 	deps := newDeps(t)
 	liveContest(t, deps)
 	for _, router := range []http.Handler{server.NewLocalNetworkRouter(deps), server.NewTunnelRouter(deps)} {
-		for _, path := range []string{"/live", "/live/activity", "/judges", "/judges/part/table", "/judges/tunnel", "/rounds/todo", "/rounds/cards", "/rounds/ranking/r1", "/export/r1.csv", "/setup"} {
+		for _, path := range []string{"/live", "/judges", "/judges/part/table", "/judges/tunnel", "/rounds/todo", "/rounds/cards", "/rounds/ranking/r1", "/export/r1.csv", "/setup"} {
 			if res := get(t, router, path); res.Code != http.StatusNotFound {
 				t.Errorf("GET %s answered %d", path, res.Code)
 			}
