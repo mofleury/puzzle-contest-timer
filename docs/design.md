@@ -105,7 +105,8 @@ The contest's state is its setup plus everything its events say. Everything that
 immutable event; nothing is edited in place. Every data change goes through one entry point that logs the event, then
 updates the state. The setup is not events ([Setup and its edits](#setup-and-its-edits)).
 
-- Organizer actions: round started, `round_start_corrected`, judge signed in (sign-in ID, token), judge signed out,
+- Organizer actions: round started, `round_start_corrected`, judge signed in (sign-in ID, token, and the route it came by:
+  `internet` or `local`, absent in older logs), judge signed out,
   judge PIN renewed, screen key created.
 - Judge messages, logged as received: finish, cancel, count.
 - Organizer decisions: `finish_discarded`, `count_discarded`, `finish_restored`, `count_restored`,
@@ -164,7 +165,7 @@ A count next to a late finish that is not accepted is the normal case and is not
 - **Shared header** on every organizer page, one row of fixed height: the contest's name (cut with "…", the name and
   date in full on hover), the four views (Rounds, Judges and devices, Log, Setup), the status and the language (FR,
   EN). The status is three fixed-size slots, each always a link: the open to-do count ("À faire : 3", to the to-do
-  list), the tunnel's state (red when off, amber while reconnecting, to the tunnel setup) and the judges' clocks
+  list), the tunnel's state (red when off, amber while reconnecting, to its tile) and the judges' clocks
   ("Horloge décalée : Léa" to that judge's row, "2 horloges décalées" to the judges). Actions (open the big screen,
   print badges) are in the pages, never in the header.
 - **Rounds** (the page at `/`): a card per round above one to-do list for all rounds.
@@ -187,11 +188,26 @@ A count next to a late finish that is not accepted is the normal case and is not
   - The ranking opens in a side panel from its card, with the CSV export and the start correction (folded); a flag
     mark on a row leads to its to-do line; a team's number leads to its events in the log.
   - Time fields are text, 24 h (`hh:mm:ss`, `hh:mm` accepted), never the browser's time widget.
-- **Judges and devices** (for now the page at `/live`, which also holds the recent activity): the tunnel's state,
-  the big screen's link, the judges and their QR codes.
-- **Recent activity**: each finish and count with its time and its arrival time; items arriving more than 30 s after
-  they happened are marked "arrived late (+12 min)".
-- **Judges**: name, sign-in time, last message time, latest clock gap (red beyond 1 s), number of items, sign out.
+- **Judges and devices** (`/judges`): three tiles, each with its state and main action, above the judges.
+  - Tunnel (`#tunnel`): up, reconnecting or off with the reason, what that means for the phones, and "Set up the
+    tunnel…", which opens the tunnel setup in a dialog (`/judges/tunnel` is the view with it open).
+  - Local network: active with the judge page's local addresses to test on a phone, or no network.
+  - Big screen: showing (with its route and how long ago a screen last fetched the ranking, within 30 s; kept in
+    memory) or not showing; "Open on this laptop", and "On another device…", a dialog with one QR code at a time.
+  - Judges (`#judges`, a judge's row `#judge-<id>`): the count signed in, the judge PIN with "New PIN…", and a
+    table: name with route and sign-in time, last message as a time ago ("12 s ago"), latest clock gap (red beyond
+    1 s, with what to do on the phone), number of finishes and counts, "Sign out…". New PIN and sign-out each open a
+    confirmation saying what happens to the phones. No "silent judge" status: phones send only when they have
+    something to send.
+  - "Sign judges in" opens a display filling the window, to turn toward the judges: one QR code (the judge page with
+    the PIN filled in), the route chosen above it, the PIN as a fallback, and who has joined.
+  - Every QR code has one code per route, always in this order: internet, then each local address; one is shown at
+    a time, chosen by a button per route. A route that is not up is shown, disabled. The judges' display opens on
+    internet (the first local address while the tunnel is down), the big screen's on the local network. Internet is
+    dark blue, the local network dark green, for the codes and their buttons.
+  - The tiles, the table and who has joined refresh every 2 s.
+- **Recent activity** (`/live`, until the log replaces it): each finish and count with its time and its arrival
+  time; items arriving more than 30 s after they happened are marked "arrived late (+12 min)".
 - **Log** (`/log`): a tab per round plus "No round" (sign-ins, numbers no team has). An event's tab is its round, or
   that of its item's current number. Each tab lists its events newest first, one line each: laptop time, sender, kind,
   number, detail. Filters (number, sender, kind) apply as they are changed (`web/static/log.js` submits the form). Tapping
@@ -296,11 +312,11 @@ listener.
 
 Judge sign-in:
 - The judge types their own name and the contest's **judge PIN**. There is no list of judges and no PIN per judge.
-- The PIN is 6 random digits per contest, shown on the admin page. **New PIN** replaces it for new sign-ins and signs
+- The PIN is 6 random digits per contest, shown on the judges and devices view. **New PIN** replaces it for new sign-ins and signs
   no one out.
 - The judges' QR codes (tunnel and local network) carry the PIN in the URL fragment (`/judge/#pin=…`), so the judge
-  types only their name. The page removes the fragment once signed in. These QR codes appear only on the admin page,
-  never on the big screen.
+  types only their name. The page removes the fragment once signed in. These QR codes appear only on the judges and
+  devices view, never on the big screen.
 - Each sign-in gets a random token and an ID, recorded as an event. Messages carry the token; the laptop records the
   sign-in ID as the judge, so two judges with the same name stay apart.
 - A token is valid for the whole contest, with no expiry. The organizer can sign out one judge: that phone's messages
@@ -312,8 +328,8 @@ Judge sign-in:
 Big screen on another device:
 - The **screen key** is random per contest and separate from the judge PIN (`/screen/?key=…`). A missing or wrong key
   is refused.
-- The admin page's "Big screen on another device" shows the local address and the keyed tunnel link, as text and QR
-  codes. Through the tunnel, the device clicks through ngrok's warning page once; this route is the last resort.
+- The judges and devices view's "On another device…" shows the local addresses and the keyed tunnel link, as text
+  and QR codes. Through the tunnel, the device clicks through ngrok's warning page once; this route is the last resort.
 
 ## Tunnel
 
@@ -325,20 +341,20 @@ Big screen on another device:
   unreachable.
 - The tunnel sits behind a small interface (state **up** / **reconnecting** / **off** with a reason, and a listener),
   with the ngrok implementation and a fake for tests. Another tunnel (Tailscale Funnel) could replace ngrok behind it.
-- The tunnel state on the admin page follows the endpoint, not only the agent's connection: for example "endpoint is
-  already online" when a second copy of the app runs. The judges' tunnel QR code shows only while the tunnel is up.
-  A **Local network** button shows the local QR code, one per local address.
+- The tunnel state on the judges and devices view follows the endpoint, not only the agent's connection: for example
+  "endpoint is already online" when a second copy of the app runs. The judges' tunnel QR code shows only while the
+  tunnel is up; a route button per local address shows that address's code.
 - `ngrok-go` reconnects on its own, and a restart gets the fixed domain back in under a second: restarting the app is
   the escape hatch, with no restart button.
-- **Setup page**: links to ngrok's sign-up, authtoken and domain pages with a line of guidance each; fields for the
-  authtoken and the fixed address. **Save and test** writes the config, starts the tunnel with its own timeout and
-  shows up or the agent's error (a wrong authtoken makes the agent retry forever). **Test local network** shows the
-  local address to open on a phone. The page tells the organizer to allow the app on private networks when the Windows
-  firewall asks.
+- **Setup dialog** (from the tunnel tile): links to ngrok's sign-up, authtoken and domain pages with a line of
+  guidance each; fields for the authtoken and the fixed address. **Save and test** writes the config, starts the
+  tunnel with its own timeout and shows up or the agent's error (a wrong authtoken makes the agent retry forever). The
+  local network tile lists the local addresses to open on a phone. The dialog tells the organizer to allow the app on
+  private networks when the Windows firewall asks.
 - **Config**: `config.json` next to the executable, beside the data folder: authtoken, fixed address, local port
   (8080 by default, fixed so the local QR code stays the same). No environment variables.
-- Without config, or if the tunnel fails, the app still runs on the laptop; the admin page says why and links to the
-  setup page.
+- Without config, or if the tunnel fails, the app still runs on the laptop; the tunnel tile says why and opens the
+  setup dialog.
 - Limits that matter on the free plan: 1 GB out a month and 100 connections a minute. Phones never poll.
 
 Switching to the local network mid-contest (on the judge card):
@@ -357,7 +373,8 @@ logged once.
 - **Laptop pages** (admin, setup, badges, big screen): server-built HTML, plain forms (post, then redirect); badges are
   a print stylesheet. The setup pages add one script on top (`setup.js`): fields saved in the background as they are
   left, lists filtered as typed, the team panel's participant suggestions, and the Save / Discard / Keep editing
-  question before leaving a team with unsaved changes.
+  question before leaving a team with unsaved changes. Judges and devices adds `judges.js`: buttons opening their
+  dialog, and the route buttons showing one QR code at a time.
 - **Live views** (big screen, the organizer's feed, flags and judges): one shared ~20-line script fetches an HTML
   fragment every 2 s (10 s for the keyed big screen through the tunnel) and swaps it in. The big screen's clock ticks
   in the browser from the round's start and the laptop's time, so it never jumps on refresh.
@@ -390,8 +407,8 @@ fails, and no automated test uses ngrok.
   flag with its provisional rule; every decision and "latest wins"; ranking ties; CSV export. Most cases live here.
 - **HTTP tests** (`httptest` on each router): the batch endpoint (same body re-acknowledged, different body a
   conflict, revoked token "signed out"); sign-in (1 s answer to a failure, New PIN); admin routes answer 404 on the
-  phone-facing routers; the tunnel big screen refuses a missing or wrong key; the fake tunnel drives the admin page's
-  tunnel state and QR code.
+  phone-facing routers; the tunnel big screen refuses a missing or wrong key; the fake tunnel drives the judges and
+  devices view's tunnel state and QR code.
 - **Simulated judges** (a Go test): 5-10 judges as HTTP clients with lost replies, resends, duplicates, cancels, counts
   and a server restart in the middle. Every acknowledged item is logged exactly once, and the ranking and flags are
   the ones the inputs imply.

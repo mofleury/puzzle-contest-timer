@@ -29,6 +29,7 @@ each view, with the words of `08_organizer_rework/10_judge_page_and_to_do_wordin
 01 (shared frame) done: every organizer page has the shared header (L3, L4 fixed). The views 02 to 04 can now go.
 02 (rounds view) done: `/` is the rounds view (L1, L2, L5, L7, L8, L9, L11); Live trimmed to `/live` (judges,
 activity) until 03 and 04.
+03 (judges and devices) done: `/judges` (L6, L15, S1, S4); Live keeps only the recent activity.
 
 ## Outcome
 (filled when done)

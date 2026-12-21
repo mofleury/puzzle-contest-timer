@@ -238,7 +238,7 @@ func assertRecentLaptopTime(t *testing.T, text string) {
 	}
 }
 
-func TestCreatingTheContestMakesASixDigitPinShownOnTheAdminPage(t *testing.T) {
+func TestCreatingTheContestMakesASixDigitPinShownOnTheJudgesView(t *testing.T) {
 	deps := newDeps(t)
 	router := server.NewLocalhostRouter(deps)
 	assertRedirect(t, post(t, router, "/setup/contest", url.Values{"name": {"Puzzle day"}, "date": {"20.12.2026"}}), "/setup?undo=1")
@@ -246,8 +246,10 @@ func TestCreatingTheContestMakesASixDigitPinShownOnTheAdminPage(t *testing.T) {
 	if !regexp.MustCompile(`^\d{6}$`).MatchString(pin) {
 		t.Fatalf("PIN %q is not 6 digits", pin)
 	}
-	assertPage(t, get(t, router, "/setup"), http.StatusOK, pin, "New PIN")
-	assertPage(t, get(t, router, "/live"), http.StatusOK, "No judge signed in yet.")
+	assertPage(t, get(t, router, "/judges"), http.StatusOK, pin, "New PIN…", "No judge signed in yet.")
+	if strings.Contains(get(t, router, "/setup").Body.String(), pin) {
+		t.Error("the setup still shows the judge PIN")
+	}
 }
 
 func TestNewPinReplacesThePinForNewSignInsOnly(t *testing.T) {
@@ -256,12 +258,12 @@ func TestNewPinReplacesThePinForNewSignInsOnly(t *testing.T) {
 	router := server.NewLocalhostRouter(deps)
 	before := signedIn(t, router, "Léa")
 
-	assertRedirect(t, post(t, router, "/judges/pin", nil), "/setup")
+	assertRedirect(t, post(t, router, "/judges/pin", nil), "/judges")
 	pin := deps.Store.State().JudgePin
 	if pin == testPin || !regexp.MustCompile(`^\d{6}$`).MatchString(pin) {
 		t.Fatalf("new PIN %q", pin)
 	}
-	assertPage(t, get(t, router, "/setup"), http.StatusOK, pin)
+	assertPage(t, get(t, router, "/judges"), http.StatusOK, pin)
 
 	decode[contestReply](t, sendJSON(t, router, http.MethodGet, "/api/judge/contest", before.Token, nil), http.StatusOK)
 	if got := decode[errorReply](t, signIn(t, router, "Paul", testPin), http.StatusForbidden); got.Error != "wrong_pin" {
@@ -334,10 +336,10 @@ func TestAdminSignsOutAJudgeWhoseItemsThenGetSignedOut(t *testing.T) {
 	lea := signedIn(t, phone, "Judith")
 	paul := signedIn(t, phone, "Paul")
 	signInTime := deps.Store.State().Judges[lea.JudgeID].SignedInAt.Local().Format(time.TimeOnly)
-	assertPage(t, get(t, admin, "/live"), http.StatusOK, "Judith", "Paul", signInTime, "/judges/"+lea.JudgeID+"/sign-out")
+	assertPage(t, get(t, admin, "/judges"), http.StatusOK, "Judith", "Paul", "signed in at "+signInTime, "over the internet", "/judges/"+lea.JudgeID+"/sign-out")
 
-	assertRedirect(t, post(t, admin, "/judges/"+lea.JudgeID+"/sign-out", nil), "/live")
-	page := get(t, admin, "/live")
+	assertRedirect(t, post(t, admin, "/judges/"+lea.JudgeID+"/sign-out", nil), "/judges")
+	page := get(t, admin, "/judges/part/table")
 	if strings.Contains(page.Body.String(), "Judith") {
 		t.Error("signed-out judge still listed")
 	}
@@ -465,7 +467,7 @@ func TestResentItemsOfAJudgeSignedInAgainAreAcknowledged(t *testing.T) {
 	lea := signedIn(t, router, "Léa")
 	f1 := finishItem("f1", 1, startOf(deps, "r1").Add(30*time.Minute))
 	batched(t, router, lea.Token, f1)
-	assertRedirect(t, post(t, server.NewLocalhostRouter(deps), "/judges/"+lea.JudgeID+"/sign-out", nil), "/live")
+	assertRedirect(t, post(t, server.NewLocalhostRouter(deps), "/judges/"+lea.JudgeID+"/sign-out", nil), "/judges")
 	again := signedIn(t, router, "Léa")
 	assertStatuses(t, batched(t, router, again.Token, f1), map[string]string{"f1": "sent"})
 }

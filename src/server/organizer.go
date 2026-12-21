@@ -13,9 +13,8 @@ import (
 	"github.com/mofleury/puzzle-contest-timer/contest"
 )
 
-// Live, until the judges and devices and log views replace it: the judges, the tunnel and the recent activity, each
-// part a fragment the shared refresh script fetches again. The decisions and additions by hand answer the rounds
-// view's fetches in JSON, and a plain form post with a redirect.
+// Live, until the log replaces it: the recent activity, a fragment the shared refresh script fetches again. The
+// decisions and additions by hand answer the rounds view's fetches in JSON, and a plain form post with a redirect.
 
 const liveRefreshSeconds = 2
 
@@ -24,9 +23,6 @@ type livePage struct {
 	HasContest bool
 	Error      string
 	Activity   activityView
-	Judges     judgesView
-	JudgeLinks judgeLinks
-	Tunnel     tunnelStateView
 }
 
 func (h handlers) addOrganizer(mux *http.ServeMux) {
@@ -45,23 +41,11 @@ func (h handlers) livePage(w http.ResponseWriter, r *http.Request) {
 	lang := pickLang(w, r, "en")
 	state := h.Store.State()
 	page := livePage{
-		Header:     h.header(lang, r, viewJudges),
+		Header:     h.header(lang, r, viewLog),
 		HasContest: state.Contest.Name != "",
 		Error:      h.errorMessage(lang, r),
-		Tunnel:     h.tunnelState(lang),
+		Activity:   h.newActivityView(lang, state, h.Store.Events()),
 	}
-	if page.HasContest {
-		links, err := h.judgeLinks(r, state.JudgePin)
-		if err != nil {
-			h.Log.Error("cannot make the judges' links", "err", err)
-			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-			return
-		}
-		page.JudgeLinks = links
-	}
-	events := h.Store.Events()
-	page.Activity = h.newActivityView(lang, state, events)
-	page.Judges = h.newJudgesView(state, events)
 	h.render(w, lang, "organizer", page)
 }
 
@@ -71,8 +55,6 @@ func (h handlers) livePart(w http.ResponseWriter, r *http.Request) {
 	switch r.PathValue("part") {
 	case "activity":
 		h.renderPart(w, lang, "organizer", "activity", h.newActivityView(lang, state, h.Store.Events()))
-	case "judges":
-		h.renderPart(w, lang, "organizer", "judges", h.newJudgesView(state, h.Store.Events()))
 	default:
 		http.NotFound(w, r)
 	}

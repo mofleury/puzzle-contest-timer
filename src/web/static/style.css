@@ -342,6 +342,294 @@ body.organizer main {
   padding: 0 0.5rem;
 }
 
+/* Judges and devices: the same buttons as the rounds view; internet in dark blue and the local network in dark
+   green, codes and buttons alike, dark enough to scan, so the organizer tells the networks apart at a glance. */
+body.judges-view main {
+  max-width: 80rem;
+}
+
+.judges-view button,
+.judges-view a.button {
+  display: inline-block;
+  min-height: 2.75rem;
+  line-height: normal;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid #888;
+  border-radius: 6px;
+  background: #fff;
+  color: #111;
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+  white-space: normal;
+}
+
+.judges-view button.primary,
+.judges-view a.button.primary {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #fff;
+}
+
+.judges-view button.danger {
+  border-color: #b91c1c;
+  color: #b91c1c;
+}
+
+.judges-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  border-top: 6px solid #9ca3af;
+  overflow-wrap: anywhere;
+}
+
+.tile h2,
+.tile p {
+  margin: 0;
+}
+
+.tile-fine {
+  border-top-color: #15803d;
+}
+
+.tile-warn {
+  border-top-color: #d97706;
+}
+
+.tile-alert {
+  border-top-color: #b91c1c;
+}
+
+.tile-state {
+  font-weight: 600;
+}
+
+.tile-actions {
+  margin-top: auto;
+  padding-top: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tile .addresses {
+  font-size: 0.85rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.tile .addresses a {
+  min-height: 0;
+  line-height: 1.6;
+}
+
+:target.tile,
+:target > td {
+  outline: 3px solid #f59e0b;
+  outline-offset: 2px;
+}
+
+.judges-pin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.pin {
+  font-family: ui-monospace, monospace;
+  font-size: 1.4rem;
+  letter-spacing: 0.15em;
+}
+
+.judges-table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.judges-table th,
+.judges-table td {
+  border-bottom: 1px solid #eee;
+  vertical-align: middle;
+}
+
+.judges-table th:nth-child(2) {
+  width: 9rem;
+}
+
+.judges-table th:nth-child(3) {
+  width: 10rem;
+}
+
+.judges-table th:nth-child(4) {
+  width: 7rem;
+}
+
+.judges-table th:nth-child(5) {
+  width: 10rem;
+}
+
+.judge-name .muted,
+.clock-hint {
+  display: block;
+}
+
+.judge-actions {
+  text-align: right;
+}
+
+.judges-view dialog {
+  border: 1px solid #888;
+  border-radius: 10px;
+  text-align: left;
+}
+
+.confirm-dialog {
+  max-width: 32rem;
+}
+
+.route-dialog {
+  width: min(42rem, 94vw);
+}
+
+.tunnel-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+.tunnel-form input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.tunnel-form button {
+  align-self: flex-start;
+}
+
+.tunnel-form p {
+  margin: 0;
+}
+
+.route-choice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.judges-view .route-internet {
+  --net: #1e3a8a;
+}
+
+.judges-view .route-local {
+  --net: #14532d;
+}
+
+.judges-view .route-button {
+  border-color: var(--net);
+  color: var(--net);
+}
+
+.judges-view .route-button[aria-pressed="true"] {
+  background: var(--net);
+  color: #fff;
+}
+
+.route-codes {
+  display: flex;
+  justify-content: center;
+}
+
+.route-code {
+  margin: 0;
+  text-align: center;
+  color: var(--net);
+}
+
+.route-code .qr {
+  display: block;
+  width: 16rem;
+  height: 16rem;
+  margin: 0 auto;
+}
+
+.route-code .qr path {
+  fill: var(--net);
+}
+
+.route-code figcaption {
+  display: flex;
+  flex-direction: column;
+  max-width: 24rem;
+  overflow-wrap: anywhere;
+}
+
+.route-code figcaption a {
+  line-height: 1.6;
+  min-height: 0;
+}
+
+.judges-display {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  margin: 0;
+  box-sizing: border-box;
+  padding: 1.5rem 2rem;
+  border: none;
+  border-radius: 0;
+}
+
+.display-close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+}
+
+.display-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1rem;
+}
+
+.judges-display .route-code .qr {
+  width: min(24rem, 60vh);
+  height: min(24rem, 60vh);
+}
+
+.display-text h2 {
+  font-size: 2.4rem;
+  margin: 0 0 1rem;
+}
+
+.display-name {
+  font-size: 1.6rem;
+}
+
+.display-pin {
+  font-size: 1.3rem;
+}
+
+.judges-display #judges-joined {
+  font-size: 1.1rem;
+}
+
 .tap-time {
   color: #555;
   font-size: 0.9em;

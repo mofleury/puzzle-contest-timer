@@ -121,7 +121,7 @@ func (h handlers) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token, judgeID := rand.Text(), rand.Text()
-	if _, err := h.Store.Record(contest.JudgeSignedIn{JudgeID: judgeID, Name: name, TokenHash: tokenHash(token)}); err != nil {
+	if _, err := h.Store.Record(contest.JudgeSignedIn{JudgeID: judgeID, Name: name, TokenHash: tokenHash(token), Route: h.route}); err != nil {
 		h.Log.Error("cannot record the sign-in", "err", err)
 		h.writeError(w, http.StatusInternalServerError, "server_error")
 		return

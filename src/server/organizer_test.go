@@ -339,9 +339,9 @@ func TestJudgesPanelShowsTheClockGapInRedBeyondOneSecond(t *testing.T) {
 		contest.CountRecorded{ID: "c1", Number: 3, Pieces: 5, Mode: contest.CountPlaced, Judge: "j2", CountedAt: start},
 	)
 	router := server.NewLocalhostRouter(deps)
-	res := get(t, router, "/live/judges")
+	res := get(t, router, "/judges/part/table")
 	body := res.Body.String()
-	assertPage(t, res, http.StatusOK, "Judith", "Paul", "Silent", `action="/judges/j1/sign-out"`, "Last message", "Clock gap", "-1.5 s", "&#43;0.9 s")
+	assertPage(t, res, http.StatusOK, "Judith", "Paul", "Silent", `action="/judges/j1/sign-out"`, "Last message", "Clock gap", "-1.5 s", "&#43;0.9 s", "Nothing yet", "set the phone&#39;s time to automatic")
 	if n := strings.Count(body, "clock-gap-bad"); n != 1 || !strings.Contains(body, `<span class="clock-gap clock-gap-bad">-1.5 s</span>`) {
 		t.Errorf("%d red gaps, want only -1.5 s:\n%s", n, pageInfo(t, body))
 	}
@@ -397,12 +397,12 @@ func TestOrganizerRoutesAreOnTheLocalhostRouterOnly(t *testing.T) {
 	deps := newDeps(t)
 	liveContest(t, deps)
 	for _, router := range []http.Handler{server.NewLocalNetworkRouter(deps), server.NewTunnelRouter(deps)} {
-		for _, path := range []string{"/live", "/live/activity", "/rounds/todo", "/rounds/cards", "/rounds/ranking/r1", "/export/r1.csv", "/setup"} {
+		for _, path := range []string{"/live", "/live/activity", "/judges", "/judges/part/table", "/judges/tunnel", "/rounds/todo", "/rounds/cards", "/rounds/ranking/r1", "/export/r1.csv", "/setup"} {
 			if res := get(t, router, path); res.Code != http.StatusNotFound {
 				t.Errorf("GET %s answered %d", path, res.Code)
 			}
 		}
-		for _, path := range []string{"/items/f1/discard", "/add/finish", "/add/count", "/rounds/r1/start"} {
+		for _, path := range []string{"/items/f1/discard", "/add/finish", "/add/count", "/rounds/r1/start", "/judges/pin", "/judges/tunnel", "/judges/j1/sign-out"} {
 			if res := post(t, router, path, url.Values{}); res.Code != http.StatusNotFound && res.Code != http.StatusMethodNotAllowed {
 				t.Errorf("POST %s answered %d", path, res.Code)
 			}

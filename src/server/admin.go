@@ -139,11 +139,6 @@ func (h handlers) redirectAfter(w http.ResponseWriter, r *http.Request, err erro
 	h.redirectTo(w, r, "/", err)
 }
 
-// redirectSetup answers a form post of the setup page.
-func (h handlers) redirectSetup(w http.ResponseWriter, r *http.Request, err error) {
-	h.redirectTo(w, r, "/setup", err)
-}
-
 func (h handlers) redirectTo(w http.ResponseWriter, r *http.Request, base string, err error) {
 	target := base
 	if err != nil {

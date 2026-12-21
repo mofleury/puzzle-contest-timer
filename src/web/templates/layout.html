@@ -31,7 +31,7 @@
 {{- $todo := t "header.todo" "count" .ToDo -}}
 <a class="status-slot status-todo {{if .ToDo}}status-alert{{else}}status-calm{{end}}" href="/#todo" title="{{$todo}}">{{$todo}}</a>
 {{- $tunnel := print (t "admin.tunnel") " " .TunnelText -}}
-<a class="status-slot status-tunnel {{if eq .Tunnel "up"}}status-fine{{else if eq .Tunnel "off"}}status-alert{{else}}status-warn{{end}}" href="/tunnel-setup" title="{{$tunnel}}">{{$tunnel}}</a>
+<a class="status-slot status-tunnel {{if eq .Tunnel "up"}}status-fine{{else if eq .Tunnel "off"}}status-alert{{else}}status-warn{{end}}" href="/judges#tunnel" title="{{$tunnel}}">{{$tunnel}}</a>
 {{- $clock := t "header.clocks_ok" -}}
 {{- if eq .ClocksOff 1}}{{$clock = t "header.clock_off" "name" .ClockJudge}}{{else if .ClocksOff}}{{$clock = t "header.clocks_off" "count" .ClocksOff}}{{end -}}
 <a class="status-slot status-clock {{if .ClocksOff}}status-alert{{else}}status-fine{{end}}" href="{{.ClockURL}}" title="{{$clock}}">{{$clock}}</a>

@@ -51,7 +51,7 @@ type headerStatus struct {
 
 var headerViews = []headerLink{
 	{Key: viewRounds, URL: "/"},
-	{Key: viewJudges, URL: "/live#judges"},
+	{Key: viewJudges, URL: "/judges"},
 	{Key: viewLog, URL: "/log"},
 	{Key: viewSetup, URL: "/setup"},
 }
@@ -85,12 +85,12 @@ func (h handlers) headerStatus(lang string, state contest.State) headerStatus {
 		ToDo:         openToDo(state, time.Now()),
 		Tunnel:       string(h.Tunnel.Runner.State().Status),
 		RefreshURL:   "/header/status?lang=" + lang,
-		ClockURL:     "/live#judges",
+		ClockURL:     "/judges#judges",
 		RefreshEvery: liveRefreshSeconds,
 	}
 	status.TunnelText = h.tr(lang, "tunnel.status."+status.Tunnel)
 	var off []judgeRow
-	for _, row := range h.newJudgesView(state, h.Store.Events()).Rows {
+	for _, row := range h.newJudgesView(lang, state, h.Store.Events(), time.Now()).Rows {
 		if row.ClockGapBad {
 			off = append(off, row)
 		}
@@ -98,7 +98,7 @@ func (h handlers) headerStatus(lang string, state contest.State) headerStatus {
 	status.ClocksOff = len(off)
 	if len(off) == 1 {
 		status.ClockJudge = off[0].Name
-		status.ClockURL = "/live#" + judgeRowID(off[0].ID)
+		status.ClockURL = "/judges#" + judgeRowID(off[0].ID)
 	}
 	return status
 }

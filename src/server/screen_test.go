@@ -118,21 +118,21 @@ func TestBigScreenClockShowsTheLimitReached(t *testing.T) {
 	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/screen/ranking", "Accept-Language", "fr"), http.StatusOK, "Temps limite atteint (1:30:00)")
 }
 
-func TestAdminPageGivesTheBigScreenLinksWithQRCodes(t *testing.T) {
+func TestJudgesViewGivesTheBigScreenLinksWithQRCodes(t *testing.T) {
 	deps := newDeps(t)
 	deps.TunnelURL = func() string { return "https://example.ngrok.app" }
 	runningContest(t, deps)
-	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/setup"), http.StatusOK,
+	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/judges"), http.StatusOK,
 		"Big screen on another device", `href="/screen/"`,
 		`<a href="https://example.ngrok.app/screen/?key=`+screenKey+`">`, `<svg class="qr"`)
 }
 
-func TestAdminPageHasNoTunnelLinkWhileNoTunnelIsKnown(t *testing.T) {
+func TestJudgesViewHasNoTunnelScreenLinkWhileNoTunnelIsKnown(t *testing.T) {
 	deps := newDeps(t)
 	runningContest(t, deps)
-	res := get(t, server.NewLocalhostRouter(deps), "/setup", "Accept-Language", "fr")
+	res := get(t, server.NewLocalhostRouter(deps), "/judges", "Accept-Language", "fr")
 	assertPage(t, res, http.StatusOK, "Grand écran sur un autre appareil")
 	if strings.Contains(res.Body.String(), screenKey) {
-		t.Errorf("admin page shows the screen key without a tunnel:\n%s", pageInfo(t, res.Body))
+		t.Errorf("the judges view shows the screen key without a tunnel:\n%s", pageInfo(t, res.Body))
 	}
 }

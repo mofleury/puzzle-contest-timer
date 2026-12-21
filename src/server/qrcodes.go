@@ -5,18 +5,13 @@ import (
 	"html/template"
 	"net"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 
 	"rsc.io/qr"
 )
 
-// screenLinks is the admin page's "Big screen on another device".
-type screenLinks struct {
-	Local  []qrLink
-	Tunnel *qrLink
-}
+// QR codes of links, and the laptop's local addresses they point to.
 
 type qrLink struct {
 	URL string
@@ -26,26 +21,6 @@ type qrLink struct {
 func newQRLink(link string) (qrLink, error) {
 	svg, err := qrSVG(link)
 	return qrLink{URL: link, QR: svg}, err
-}
-
-func (h handlers) screenLinks(r *http.Request, key string) (screenLinks, error) {
-	var links screenLinks
-	port := localPortOf(r)
-	for _, ip := range localNetworkIPs() {
-		link, err := newQRLink("http://" + net.JoinHostPort(ip.String(), port) + "/screen/")
-		if err != nil {
-			return links, err
-		}
-		links.Local = append(links.Local, link)
-	}
-	if tunnelURL := h.TunnelURL(); tunnelURL != "" && key != "" {
-		link, err := newQRLink(strings.TrimSuffix(tunnelURL, "/") + "/screen/?" + url.Values{"key": {key}}.Encode())
-		if err != nil {
-			return links, err
-		}
-		links.Tunnel = &link
-	}
-	return links, nil
 }
 
 // localPortOf is the port the request came in on: the local network listener shares it.

@@ -190,8 +190,6 @@ type setupView struct {
 	HasContest   bool
 	Contest      contestFields
 	Rounds       []setupRound
-	JudgePin     string
-	Screen       screenLinks
 	Teams        teamsTab
 	Participants participantsTab
 	Badges       []badgeCard
@@ -336,7 +334,6 @@ func (h handlers) renderSetupWith(w http.ResponseWriter, r *http.Request, tab st
 		Back:       back.String(),
 		HasContest: setup.Contest.Name != "",
 		Contest:    contestFields{Name: setup.Contest.Name, Date: dayFirst(setup.Contest.Date), DateLong: h.longDate(lang, setup.Contest.Date)},
-		JudgePin:   state.JudgePin,
 	}
 	for _, t := range setupTabs {
 		var label string
@@ -378,16 +375,6 @@ func (h handlers) renderSetupWith(w http.ResponseWriter, r *http.Request, tab st
 		view.Toast = &setupToast{Text: h.tr(lang, "setup.undone")}
 	}
 	switch tab {
-	case tabContest:
-		if view.HasContest {
-			links, err := h.screenLinks(r, state.ScreenKey)
-			if err != nil {
-				h.Log.Error("cannot make the big screen links", "err", err)
-				http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-				return
-			}
-			view.Screen = links
-		}
 	case tabTeams:
 		view.Teams = newTeamsTab(setup, view.Rounds, query, draft)
 		if draft != nil && view.Teams.Panel != nil {

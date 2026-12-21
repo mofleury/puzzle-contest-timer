@@ -9,7 +9,7 @@ import (
 	"github.com/mofleury/puzzle-contest-timer/contest"
 )
 
-// The judge PIN and sign-out actions; the signed-in judges are listed on the live page.
+// The judge PIN and sign-out actions of the judges and devices view.
 
 func newJudgePin() string {
 	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
@@ -20,7 +20,7 @@ func newJudgePin() string {
 }
 
 func (h handlers) newPin(w http.ResponseWriter, r *http.Request) {
-	h.redirectSetup(w, r, h.doNewPin())
+	h.redirectTo(w, r, "/judges", h.doNewPin())
 }
 
 func (h handlers) doNewPin() error {
@@ -37,7 +37,7 @@ func (h handlers) doNewPin() error {
 }
 
 func (h handlers) signOutJudge(w http.ResponseWriter, r *http.Request) {
-	h.redirectTo(w, r, "/live", h.doSignOutJudge(r.PathValue("id")))
+	h.redirectTo(w, r, "/judges", h.doSignOutJudge(r.PathValue("id")))
 }
 
 func (h handlers) doSignOutJudge(id string) error {

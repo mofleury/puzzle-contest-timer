@@ -13,6 +13,7 @@ func TestSignInEventsSurviveTheLog(t *testing.T) {
 	for _, p := range []contest.Payload{
 		contest.JudgePinSet{Pin: "012345"},
 		contest.JudgeSignedIn{JudgeID: "j1", Name: "Léa", TokenHash: "abc"},
+		contest.JudgeSignedIn{JudgeID: "j2", Name: "Paul", TokenHash: "def", Route: contest.RouteInternet},
 		contest.JudgeSignedOut{JudgeID: "j1"},
 	} {
 		e := contest.Event{At: at(1), Payload: p}
@@ -57,6 +58,19 @@ func TestSignedOutJudgeLeavesTheSignedInList(t *testing.T) {
 	}
 	if _, ok := contest.JudgeByTokenHash(state, "h3"); ok {
 		t.Error("unknown token found")
+	}
+}
+
+func TestAJudgeKeepsTheRouteOfTheirSignInAndAnOldSignInHasNone(t *testing.T) {
+	state := contest.Build(contest.Setup{}, []contest.Event{
+		ev(1, contest.JudgeSignedIn{JudgeID: "j1", Name: "Léa", TokenHash: "h1", Route: contest.RouteInternet}),
+		ev(2, contest.JudgeSignedIn{JudgeID: "j2", Name: "Paul", TokenHash: "h2", Route: contest.RouteLocal}),
+		ev(3, contest.JudgeSignedIn{JudgeID: "j3", Name: "Anna", TokenHash: "h3"}),
+	})
+	for id, want := range map[string]string{"j1": contest.RouteInternet, "j2": contest.RouteLocal, "j3": ""} {
+		if got := state.Judges[id].Route; got != want {
+			t.Errorf("%s: route %q, want %q", id, got, want)
+		}
 	}
 }
 

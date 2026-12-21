@@ -23,12 +23,16 @@ type Deps struct {
 	// TunnelURL gives the tunnel's public address, or "" while none is known.
 	TunnelURL func() string
 	Tunnel    TunnelSetup
+	// Screens is shared by every router: each notes when a big screen fetched the ranking through it.
+	Screens *ScreenSightings
 }
 
 type handlers struct {
 	Deps
 	screen screenAccess
 	undo   *setupUndo
+	// route is the route this router's phones come by (contest.RouteInternet, contest.RouteLocal), "" on localhost.
+	route string
 }
 
 func NewLocalhostRouter(deps Deps) http.Handler {
@@ -37,27 +41,24 @@ func NewLocalhostRouter(deps Deps) http.Handler {
 	h.addShared(mux)
 	h.addOrganizer(mux)
 	h.addSetupPages(mux)
+	h.addJudgesPage(mux)
 	mux.HandleFunc("GET /badges", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/setup/badges", http.StatusFound)
 	})
 	mux.HandleFunc("POST /rounds/{id}/start", h.startRound)
 	mux.HandleFunc("POST /rounds/{id}/start-correction", h.correctStart)
-	mux.HandleFunc("POST /judges/pin", h.newPin)
-	mux.HandleFunc("POST /judges/{id}/sign-out", h.signOutJudge)
-	mux.HandleFunc("GET /tunnel-setup", h.tunnelSetupPage)
-	mux.HandleFunc("POST /tunnel-setup", h.saveAndTestTunnel)
 	return withAppHeader(mux)
 }
 
 func NewLocalNetworkRouter(deps Deps) http.Handler {
-	h := handlers{Deps: deps, screen: openScreen}
+	h := handlers{Deps: deps, screen: openScreen, route: contest.RouteLocal}
 	mux := http.NewServeMux()
 	h.addShared(mux)
 	return withAppHeader(mux)
 }
 
 func NewTunnelRouter(deps Deps) http.Handler {
-	h := handlers{Deps: deps, screen: keyedScreen}
+	h := handlers{Deps: deps, screen: keyedScreen, route: contest.RouteInternet}
 	mux := http.NewServeMux()
 	h.addShared(mux)
 	return withAppHeader(mux)
