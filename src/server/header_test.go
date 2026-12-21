@@ -25,7 +25,7 @@ func TestEveryOrganizerPageHasTheSameHeaderWithItsViewCurrent(t *testing.T) {
 	} {
 		t.Run(page.path, func(t *testing.T) {
 			res := get(t, router, page.path)
-			assertPage(t, res, http.StatusOK, `<header class="app-header`, page.current, `title="Puzzle day, 2026-12-20">Puzzle day</div>`,
+			assertPage(t, res, http.StatusOK, `<header class="app-header`, page.current, `title="Puzzle day, 2026-12-20"`, `<span class="contest-button-name">Puzzle day</span>`,
 				`href="/"`, `href="/judges"`, `href="/log"`, `href="/setup"`, `id="app-status"`, `hreflang="fr"`)
 			header := between(res.Body.String(), `<header class="app-header`, `</header>`)
 			for _, action := range []string{`/screen/`, `/badges`, "Set up the tunnel"} {

@@ -19,12 +19,19 @@ const (
 )
 
 type headerView struct {
+	ContestID   string
 	Contest     string
 	ContestFull string
+	Notice      *headerNotice
 	Views       []headerLink
 	Langs       []headerLang
 	Status      headerStatus
 	RefreshMS   int64
+}
+
+type headerNotice struct {
+	Text  string
+	Error bool
 }
 
 type headerLink struct {
@@ -40,6 +47,7 @@ type headerLang struct {
 }
 
 type headerStatus struct {
+	ContestID  string
 	ToDo       int
 	Tunnel     string
 	TunnelText string
@@ -62,12 +70,13 @@ func (h handlers) addHeader(mux *http.ServeMux) {
 
 func (h handlers) header(lang string, r *http.Request, store *contest.Store, current string) headerView {
 	state := store.State()
-	view := headerView{Contest: h.tr(lang, "admin.title"), Status: h.headerStatus(lang, store, state), RefreshMS: h.Timings.OrganizerRefresh.Milliseconds()}
+	view := headerView{ContestID: state.ContestID, Contest: h.tr(lang, "admin.title"), Status: h.headerStatus(lang, store, state), RefreshMS: h.Timings.OrganizerRefresh.Milliseconds()}
 	view.ContestFull = view.Contest
 	if state.Contest.Name != "" {
 		view.Contest = state.Contest.Name
 		view.ContestFull = h.tr(lang, "admin.contest", "name", state.Contest.Name, "date", state.Contest.Date)
 	}
+	view.Notice = h.contestNotice(lang, r, state)
 	for _, link := range headerViews {
 		link.Current = link.Key == current
 		view.Views = append(view.Views, link)
@@ -82,6 +91,7 @@ func (h handlers) header(lang string, r *http.Request, store *contest.Store, cur
 
 func (h handlers) headerStatus(lang string, store *contest.Store, state contest.State) headerStatus {
 	status := headerStatus{
+		ContestID:  state.ContestID,
 		ToDo:       openToDo(state, time.Now()),
 		Tunnel:     string(h.Tunnel.Runner.State().Status),
 		RefreshURL: "/header/status?lang=" + lang,

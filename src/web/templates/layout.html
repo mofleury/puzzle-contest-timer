@@ -14,8 +14,8 @@
 {{end}}
 
 {{define "app_header"}}
-<header class="app-header no-print">
-  <div class="app-contest" title="{{.ContestFull}}">{{.Contest}}</div>
+<header class="app-header no-print" data-contest-id="{{.ContestID}}">
+  <div class="app-contest"><button type="button" class="contest-button" aria-haspopup="true" aria-expanded="false" title="{{.ContestFull}}" data-menu-url="/contests/menu?lang={{lang}}" data-error-text="{{t "contests.menu_error"}}"><span class="contest-button-name">{{.Contest}}</span><span aria-hidden="true">▾</span></button></div>
   <nav class="app-views" aria-label="{{t "header.views"}}">
     {{range .Views}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{t (print "nav." .Key)}}</a>{{end}}
   </nav>
@@ -24,10 +24,16 @@
     {{range .Langs}}<a href="{{.URL}}" hreflang="{{.Lang}}" lang="{{.Lang}}" title="{{t (print "lang." .Lang)}}"{{if .Current}} aria-current="true"{{end}}>{{t (print "header.lang." .Lang)}}</a>{{end}}
   </div>
 </header>
+{{with .Notice}}<div class="contest-notice{{if .Error}} contest-notice-error{{end}} no-print" role="{{if .Error}}alert{{else}}status{{end}}"><p>{{.Text}}</p><button type="button" class="contest-notice-ok">{{t "contests.ok"}}</button></div>{{end}}
+<div class="contest-stale" role="alertdialog" aria-modal="true" aria-labelledby="contest-stale-text" hidden>
+  <div class="contest-stale-box"><p id="contest-stale-text">{{t "contests.stale"}}</p><button type="button" class="contest-stale-reload primary">{{t "contests.stale_reload"}}</button></div>
+</div>
 <script type="module" src="/static/refresh.js"></script>
+<script type="module" src="/static/contestmenu.js"></script>
 {{end}}
 
 {{define "header_status"}}
+<span hidden data-open-contest="{{.ContestID}}"></span>
 {{- $todo := t "header.todo" "count" .ToDo -}}
 <a class="status-slot status-todo {{if .ToDo}}status-alert{{else}}status-calm{{end}}" href="/#todo" title="{{$todo}}">{{$todo}}</a>
 {{- $tunnel := print (t "admin.tunnel") " " .TunnelText -}}
@@ -36,3 +42,48 @@
 {{- if eq .ClocksOff 1}}{{$clock = t "header.clock_off" "name" .ClockJudge}}{{else if .ClocksOff}}{{$clock = t "header.clocks_off" "count" .ClocksOff}}{{end -}}
 <a class="status-slot status-clock {{if .ClocksOff}}status-alert{{else}}status-fine{{end}}" href="{{.ClockURL}}" title="{{$clock}}">{{$clock}}</a>
 {{- end}}
+
+{{define "contest_menu"}}
+<div class="contest-menu-body" data-running="{{.Running}}" data-open-name="{{.OpenName}}">
+  <script type="application/json" class="contest-texts">{{.Texts}}</script>
+  <h2 class="contest-menu-title">{{t "contests.title"}}</h2>
+  <ul class="contest-list">
+    {{range .Rows}}
+    <li class="contest-row{{if .Open}} contest-row-open{{end}}">
+      {{if .Open}}
+      <div class="contest-pick contest-pick-open" aria-current="true">
+        <span class="contest-mark" title="{{t "contests.open_mark"}}">✓</span>
+        <span class="contest-text"><span class="contest-name">{{.Name}}</span><span class="contest-meta">{{.Meta}}</span></span>
+        {{if .Running}}<span class="contest-badge">{{t "contests.running"}}</span>{{end}}
+      </div>
+      {{else}}
+      <form method="post" action="/contests/{{.Folder}}/open" class="contest-open-form" data-target-name="{{.Name}}">
+        <button type="submit" class="contest-pick">
+          <span class="contest-mark"></span>
+          <span class="contest-text"><span class="contest-name">{{.Name}}</span><span class="contest-meta">{{.Meta}}</span></span>
+          {{if .Running}}<span class="contest-badge">{{t "contests.running"}}</span>{{end}}
+        </button>
+      </form>
+      <button type="button" class="contest-delete-ask danger" aria-expanded="false">{{t "contests.delete"}}</button>
+      <form method="post" action="/contests/{{.Folder}}/delete" class="contest-delete-form" data-name="{{.Name}}" hidden>
+        <input type="hidden" name="back" value="{{$.Back}}">
+        <p>{{.DeleteText}}</p>
+        <input name="name" autocomplete="off" aria-label="{{t "contests.delete_field"}}" placeholder="{{t "contests.delete_field"}}">
+        <div class="contest-delete-buttons">
+          <button type="button" class="contest-delete-cancel">{{t "contests.cancel"}}</button>
+          <button type="submit" class="contest-delete-go danger" disabled>{{t "contests.delete_confirm"}}</button>
+        </div>
+      </form>
+      {{end}}
+    </li>
+    {{end}}
+  </ul>
+  <form method="post" action="/contests/create" class="contest-new-form" data-target-name="">
+    <h3>{{t "contests.new"}}</h3>
+    <input type="hidden" name="back" value="{{.Back}}">
+    <label>{{t "admin.contest_name"}} <input name="name" autocomplete="off" required></label>
+    <label>{{t "admin.contest_date"}} <input name="date" placeholder="{{t "setup.date_placeholder"}}" inputmode="numeric" autocomplete="off" required></label>
+    <button type="submit" class="primary">{{t "contests.create"}}</button>
+  </form>
+</div>
+{{end}}

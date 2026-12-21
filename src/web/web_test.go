@@ -72,14 +72,18 @@ type setupData struct {
 	HasContest bool
 }
 type headerData struct {
-	Contest, ContestFull string
-	Views, Langs         []struct{}
-	Status               statusData
-	RefreshMS            int64
+	ContestID, Contest, ContestFull string
+	Notice                          *struct {
+		Text  string
+		Error bool
+	}
+	Views, Langs []struct{}
+	Status       statusData
+	RefreshMS    int64
 }
 type statusData struct {
-	ToDo, ClocksOff                                      int
-	Tunnel, TunnelText, ClockJudge, ClockURL, RefreshURL string
+	ToDo, ClocksOff                                                 int
+	ContestID, Tunnel, TunnelText, ClockJudge, ClockURL, RefreshURL string
 }
 
 func TestRenderTranslatesThePage(t *testing.T) {

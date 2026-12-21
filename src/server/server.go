@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/contests"
 	"github.com/mofleury/puzzle-contest-timer/tunnel"
 	"github.com/mofleury/puzzle-contest-timer/web"
 )
@@ -69,6 +70,7 @@ func NewLocalhostRouter(deps Deps) http.Handler {
 	h.addOrganizer(mux)
 	h.addSetupPages(mux)
 	h.addJudgesPage(mux)
+	h.addContestMenu(mux)
 	mux.HandleFunc("GET /badges", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/setup/badges", http.StatusFound)
 	})
@@ -173,4 +175,9 @@ func (h handlers) write(w http.ResponseWriter, status int, page string, render f
 
 type Contests interface {
 	Current() *contest.Store
+	CurrentFolder() string
+	List() ([]contests.Entry, error)
+	Create(name string) (string, error)
+	Switch(folder string) error
+	Delete(folder string) error
 }

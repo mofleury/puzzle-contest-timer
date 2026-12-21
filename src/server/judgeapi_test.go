@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/contests"
 	"github.com/mofleury/puzzle-contest-timer/eventlog"
 	"github.com/mofleury/puzzle-contest-timer/internal/testlog"
 	"github.com/mofleury/puzzle-contest-timer/server"
@@ -714,3 +715,15 @@ func TestEveryResponseCarriesTheAppHeader(t *testing.T) {
 type fixedContest struct{ store *contest.Store }
 
 func (f fixedContest) Current() *contest.Store { return f.store }
+
+func (f fixedContest) CurrentFolder() string { return "fixed" }
+
+func (f fixedContest) List() ([]contests.Entry, error) {
+	return []contests.Entry{{Folder: "fixed", Store: f.store}}, nil
+}
+
+func (f fixedContest) Create(string) (string, error) { return "", errors.New("fixed contest") }
+
+func (f fixedContest) Switch(string) error { return errors.New("fixed contest") }
+
+func (f fixedContest) Delete(string) error { return errors.New("fixed contest") }

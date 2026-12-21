@@ -657,14 +657,25 @@ func (h handlers) saveContest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) doSaveContest(r *http.Request) (int, error) {
-	store := h.Contests.Current()
-	name := strings.TrimSpace(r.FormValue("name"))
+	return h.saveContestOn(h.Contests.Current(), r.FormValue("name"), r.FormValue("date"))
+}
+
+func checkContestFields(nameText, dateText string) (name, date string, err error) {
+	name = strings.TrimSpace(nameText)
 	if name == "" {
-		return 0, refuse("contest_name")
+		return "", "", refuse("contest_name")
 	}
-	date, ok := parseDayFirst(r.FormValue("date"))
+	date, ok := parseDayFirst(dateText)
 	if !ok {
-		return 0, refuse("contest_date")
+		return "", "", refuse("contest_date")
+	}
+	return name, date, nil
+}
+
+func (h handlers) saveContestOn(store *contest.Store, nameText, dateText string) (int, error) {
+	name, date, err := checkContestFields(nameText, dateText)
+	if err != nil {
+		return 0, err
 	}
 	if store.State().Contest.Name == "" {
 		// Logged before the setup is saved, so a contest never exists without them; a retry after a crash keeps them.
