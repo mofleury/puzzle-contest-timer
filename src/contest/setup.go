@@ -113,7 +113,7 @@ func (s Setup) NewRoundID() string {
 	return newID("r", len(s.Rounds), func(id string) bool { _, used := s.round(id); return used })
 }
 
-func (s Setup) newParticipantID() string {
+func (s Setup) NewParticipantID() string {
 	return newID("p", len(s.Participants), func(id string) bool {
 		return slices.ContainsFunc(s.Participants, func(p Participant) bool { return p.ID == id })
 	})
@@ -134,7 +134,7 @@ func (s Setup) WithTeam(number int, roundID string, memberNames ...string) Setup
 	for _, name := range memberNames {
 		participant, found := next.participantByName(name)
 		if !found {
-			participant = Participant{ID: next.newParticipantID(), Name: strings.TrimSpace(name)}
+			participant = Participant{ID: next.NewParticipantID(), Name: strings.TrimSpace(name)}
 			next.Participants = append(next.Participants, participant)
 		}
 		team.MemberIDs = append(team.MemberIDs, participant.ID)

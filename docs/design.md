@@ -355,7 +355,9 @@ logged once.
   holds the docs. `go build` is the whole build: no npm, React, bundler, htmx or
   TypeScript.
 - **Laptop pages** (admin, setup, badges, big screen): server-built HTML, plain forms (post, then redirect); badges are
-  a print stylesheet.
+  a print stylesheet. The setup pages add one script on top (`setup.js`): fields saved in the background as they are
+  left, lists filtered as typed, the team panel's participant suggestions, and the Save / Discard / Keep editing
+  question before leaving a team with unsaved changes.
 - **Live views** (big screen, the organizer's feed, flags and judges): one shared ~20-line script fetches an HTML
   fragment every 2 s (10 s for the keyed big screen through the tunnel) and swaps it in. The big screen's clock ticks
   in the browser from the round's start and the laptop's time, so it never jumps on refresh.

@@ -78,7 +78,7 @@ func TestScreenKeyIsRandomPerContestAndUnlikeAPIN(t *testing.T) {
 	var keys []string
 	for range 2 {
 		deps := newDeps(t)
-		post(t, server.NewLocalhostRouter(deps), "/contest", url.Values{"name": {"Puzzle day"}, "date": {"2026-12-20"}})
+		post(t, server.NewLocalhostRouter(deps), "/setup/contest", url.Values{"name": {"Puzzle day"}, "date": {"20.12.2026"}})
 		keys = append(keys, deps.Store.State().ScreenKey)
 	}
 	if keys[0] == keys[1] {

@@ -118,8 +118,9 @@ Setup has sub-tabs: Contest and rounds, Teams, Participants, Import and export, 
 list with search (and a round filter for teams) on the left and the selected item edited in a panel on the right;
 with nothing selected, the panel says what to do.
 
-- **Participants are added in the Participants tab**, and only there by hand: a name already taken warns, since two
-  people can share a name. The team panel assigns existing participants by typing their name, the suggestions showing
+- **Participants are added in the Participants tab**, and only there by hand: a name already taken warns as it is
+  typed and is refused, since two participants never share a name (`docs/design.md`, Contest model): the warning says
+  to tell a homonym apart in the name. The team panel assigns existing participants by typing their name, the suggestions showing
   the teams each is already in; a name with no match says to add the participant first. A CSV import still creates
   the participants it names (`docs/design.md`, Setup and its edits).
 - A team is saved with an explicit save button, checked as a whole (number taken, a participant already in another

@@ -160,9 +160,11 @@ func TestOrganizerCountResolvesCountedAndAddingTheTeamResolvesUnknown(t *testing
 	router := server.NewLocalhostRouter(deps)
 	assertPage(t, get(t, router, "/"), http.StatusOK, `href="/setup/teams?team=new&amp;number=9"`, `formaction="/add/count"`,
 		`<input type="hidden" name="number" value="1">`, "No round")
+	assertPage(t, get(t, router, "/setup/teams?team=new&number=9"), http.StatusOK, `id="team-number" name="number" value="9"`)
 
 	assertRedirect(t, post(t, router, "/add/count", url.Values{"number": {"1"}, "pieces": {"130"}, "mode": {"placed"}}), "/")
-	assertRedirect(t, post(t, router, "/teams", url.Values{"names": {"Newcomers"}, "round_id": {"r1"}, "number": {"9"}}), "/setup")
+	addParticipant(t, deps, "Newcomer")
+	assertRedirect(t, post(t, router, "/setup/teams", url.Values{"orig": {""}, "member": {participantID(t, deps, "Newcomer")}, "round_id": {"r1"}, "number": {"9"}}), "/setup/teams?team=9&undo=1")
 	for id, code := range openFlags(deps) {
 		t.Errorf("flag %s on %s still open", code, id)
 	}

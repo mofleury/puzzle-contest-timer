@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -16,36 +17,36 @@ const maxImportBytes = 5 << 20
 
 func (h handlers) importTeams(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxImportBytes+1<<20)
-	h.redirectSetup(w, r, h.doImportTeams(r))
+	id, err := h.doImportTeams(r)
+	h.answerSetup(w, r, &url.URL{Path: "/setup/import"}, id, err)
 }
 
-func (h handlers) doImportTeams(r *http.Request) error {
+func (h handlers) doImportTeams(r *http.Request) (int, error) {
 	if err := r.ParseMultipartForm(maxImportBytes); err != nil {
-		return refuse("csv_unreadable")
+		return 0, refuse("csv_unreadable")
 	}
 	file, _, err := r.FormFile("csv")
 	if err != nil {
-		return refuse("csv_unreadable")
+		return 0, refuse("csv_unreadable")
 	}
 	defer file.Close()
 	data, err := io.ReadAll(io.LimitReader(file, maxImportBytes))
 	if err != nil {
-		return refuse("csv_unreadable")
+		return 0, refuse("csv_unreadable")
 	}
-	_, err = h.Store.ChangeSetup(func(setup contest.Setup) (contest.Setup, error) {
+	return h.saveSetup(func(setup contest.Setup) (contest.Setup, setupNotice, error) {
 		if setup.Contest.Name == "" {
-			return setup, refuse("no_contest")
+			return setup, setupNotice{}, refuse("no_contest")
 		}
 		teams, err := parseTeams(data, setup)
 		if err != nil {
-			return setup, err
+			return setup, setupNotice{}, err
 		}
 		for _, team := range teams {
 			setup = setup.WithTeam(team.number, team.roundID, team.members...)
 		}
-		return setup, nil
+		return setup, notice("import", "count", len(teams)), nil
 	})
-	return err
 }
 
 type importRow struct {
@@ -56,7 +57,7 @@ type importRow struct {
 }
 
 // parseTeams validates the whole file before anything is saved; empty numbers are assigned after validation, in
-// file order, from the smallest numbers used by neither the contest nor the file. The names column lists the team's
+// file order, as automatic numbers of their round among those used by neither the contest nor the file. The names column lists the team's
 // participants, separated by commas.
 func parseTeams(data []byte, setup contest.Setup) ([]importRow, error) {
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
@@ -125,11 +126,29 @@ func parseTeams(data []byte, setup contest.Setup) ([]importRow, error) {
 	}
 	for i := range rows {
 		if rows[i].number == 0 {
-			rows[i].number = smallestUnused(used)
+			rows[i].number = contest.AutoNumber(setup.RoundPosition(rows[i].roundID), func(n int) bool { return used[n] })
 			used[rows[i].number] = true
 		}
 	}
 	return rows, nil
+}
+
+func usedNumbers(teams []contest.TeamSetup) map[int]bool {
+	used := map[int]bool{}
+	for _, team := range teams {
+		used[team.Number] = true
+	}
+	return used
+}
+
+func participantNames(text string) []string {
+	var names []string
+	for name := range strings.SplitSeq(text, ",") {
+		if name = strings.TrimSpace(name); name != "" {
+			names = append(names, name)
+		}
+	}
+	return names
 }
 
 func roundByName(setup contest.Setup, name string) (contest.RoundSetup, bool) {

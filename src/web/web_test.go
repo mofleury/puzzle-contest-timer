@@ -56,22 +56,20 @@ func newWeb(t *testing.T, files fs.FS, reload bool) *web.Web {
 func render(t *testing.T, w *web.Web, lang string, data any) string {
 	t.Helper()
 	var out strings.Builder
-	if err := w.Render(&out, lang, "admin", data); err != nil {
+	if err := w.Render(&out, lang, "setup", data); err != nil {
 		t.Fatal(err)
 	}
 	return out.String()
 }
 
-type contestData struct{ Name, Date string }
-type adminData struct {
+type setupData struct {
 	Header     headerData
-	Contest    contestData
-	HasContest bool
-	Rounds     []struct{}
-	Screen     screenData
-	JudgePin   string
-	Number     string
+	Tab        string
+	Tabs       []struct{}
+	Back       string
 	Error      string
+	Toast      *struct{}
+	HasContest bool
 }
 type headerData struct {
 	Contest, ContestFull string
@@ -82,15 +80,11 @@ type statusData struct {
 	ToDo, ClocksOff, RefreshEvery                        int
 	Tunnel, TunnelText, ClockJudge, ClockURL, RefreshURL string
 }
-type screenData struct {
-	Local  []struct{}
-	Tunnel *struct{}
-}
 
 func TestRenderTranslatesThePage(t *testing.T) {
 	w := newWeb(t, web.Embedded, false)
-	page := render(t, w, "fr", adminData{Contest: contestData{Name: "Puzzle <day>", Date: "2026-12-20"}, HasContest: true})
-	for _, want := range []string{`<html lang="fr">`, "Préparation du concours", "Puzzle &lt;day&gt;, le 2026-12-20"} {
+	page := render(t, w, "fr", setupData{Header: headerData{Contest: "Puzzle <day>"}, Tab: "contest"})
+	for _, want := range []string{`<html lang="fr">`, "Préparation du concours", "Puzzle &lt;day&gt;", "Pas encore de concours."} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page has no %q:\n%s", want, page)
 		}
@@ -137,10 +131,10 @@ func TestReloadShowsEditsWithoutARestart(t *testing.T) {
 	loadedOnce := newWeb(t, files, false)
 	files["translations/en.json"].Data = []byte(strings.Replace(string(files["translations/en.json"].Data), "No contest yet.", "Edited.", 1))
 
-	if page := render(t, reloading, "en", adminData{}); !strings.Contains(page, "Edited.") {
+	if page := render(t, reloading, "en", setupData{Tab: "contest"}); !strings.Contains(page, "Edited.") {
 		t.Errorf("reloading page did not change:\n%s", page)
 	}
-	if page := render(t, loadedOnce, "en", adminData{}); !strings.Contains(page, "No contest yet.") {
+	if page := render(t, loadedOnce, "en", setupData{Tab: "contest"}); !strings.Contains(page, "No contest yet.") {
 		t.Errorf("embedded page changed:\n%s", page)
 	}
 }

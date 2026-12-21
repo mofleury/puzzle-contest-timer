@@ -1,0 +1,301 @@
+{{define "title"}}{{t "setup.title"}}{{end}}
+
+{{define "body_class"}}organizer setup-page{{end}}
+
+{{define "scripts"}}<script type="module" src="/static/setup.js"></script>{{end}}
+
+{{define "content"}}
+{{template "app_header" .Header}}
+<main>
+  <h1>{{t "setup.title"}}</h1>
+  <nav class="setup-tabs" aria-label="{{t "setup.tabs"}}">
+    {{range .Tabs}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+  </nav>
+  <div id="setup-message" data-swap>{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}</div>
+
+  {{if eq .Tab "contest"}}{{template "setup_contest" .}}
+  {{else if not .HasContest}}<p class="empty">{{t "error.no_contest"}} <a href="/setup">{{t "setup.tab.contest"}}</a></p>
+  {{else if eq .Tab "teams"}}{{template "setup_teams" .}}
+  {{else if eq .Tab "participants"}}{{template "setup_participants" .}}
+  {{else if eq .Tab "import"}}{{template "setup_import" .}}
+  {{else}}{{template "setup_badges" .}}
+  {{end}}
+
+  <div id="setup-toast" class="setup-toast" data-swap aria-live="polite">
+    {{with .Toast}}
+    <p>{{.Text}}</p>
+    {{if .UndoID}}<form method="post" action="/setup/undo">
+      <input type="hidden" name="id" value="{{.UndoID}}">
+      <input type="hidden" name="back" value="{{.Back}}">
+      <button type="submit">{{t "setup.undo"}}</button>
+    </form>{{end}}
+    {{end}}
+  </div>
+</main>
+{{end}}
+
+{{define "setup_contest"}}
+{{if .HasContest}}
+<section class="panel">
+  <h2>{{t "setup.contest"}}</h2>
+  <form class="autosave row" method="post" action="/setup/contest">
+    <input type="hidden" name="back" value="{{.Back}}">
+    <label class="grow">{{t "admin.contest_name"}} <input id="contest-name" name="name" value="{{.Contest.Name}}" required></label>
+    <label>{{t "admin.contest_date"}} <input id="contest-date" name="date" value="{{.Contest.Date}}" placeholder="{{t "setup.date_placeholder"}}" inputmode="numeric" size="11" required></label>
+    <span id="contest-date-long" class="date-long" data-swap>{{.Contest.DateLong}}</span>
+  </form>
+  <p class="page-actions"><a href="/screen/" target="_blank">{{t "admin.screen_link"}}</a></p>
+</section>
+
+<section class="panel">
+  <h2>{{t "setup.rounds"}}</h2>
+  <h3>{{t "admin.add_round"}}</h3>
+  <form class="row add-round" method="post" action="/setup/rounds">
+    <input type="hidden" name="back" value="{{.Back}}">
+    <label class="grow">{{t "admin.round_name"}} <input name="name" required></label>
+    <label>{{t "admin.piece_total"}} <input name="piece_total" type="number" min="1" required></label>
+    <label>{{t "admin.time_limit_minutes"}} <input name="time_limit_minutes" type="number" min="1" required></label>
+    <button type="submit">{{t "admin.add_round_button"}}</button>
+  </form>
+  {{range .Rounds}}
+  <div class="setup-round">
+    <form class="autosave row" method="post" action="/setup/rounds/{{.ID}}">
+      <input type="hidden" name="back" value="{{$.Back}}">
+      <label class="grow">{{t "admin.round_name"}} <input id="round-{{.ID}}-name" name="name" value="{{.Name}}" required></label>
+      <label>{{t "admin.piece_total"}} <input id="round-{{.ID}}-pieces" name="piece_total" type="number" min="1" value="{{.PieceTotal}}" required{{if .Started}} disabled{{end}}></label>
+      <label>{{t "admin.time_limit_minutes"}} <input id="round-{{.ID}}-minutes" name="time_limit_minutes" type="number" min="1" value="{{.TimeLimitMinutes}}" required{{if .Started}} disabled{{end}}></label>
+    </form>
+    <p class="muted">{{t "setup.round_teams" "count" .TeamCount}}</p>
+    {{if .Started}}
+    <p class="lock">{{t "setup.round_locked"}}</p>
+    {{else}}
+    <details class="delete-round">
+      <summary>{{t "setup.delete_round"}}</summary>
+      <p>{{t "setup.delete_round_text" "count" .TeamCount}}</p>
+      <form method="post" action="/setup/rounds/{{.ID}}/delete">
+        <input type="hidden" name="back" value="{{$.Back}}">
+        <button type="submit" class="danger">{{t "setup.delete_round_confirm" "count" .TeamCount}}</button>
+      </form>
+    </details>
+    {{end}}
+  </div>
+  {{else}}
+  <p class="empty">{{t "admin.no_rounds"}}</p>
+  {{end}}
+</section>
+
+<section class="panel judges">
+  <h2>{{t "admin.judges"}}</h2>
+  <p>{{t "admin.judge_pin"}} <strong class="pin">{{if .JudgePin}}{{.JudgePin}}{{else}}{{t "admin.judge_pin_none"}}{{end}}</strong></p>
+  <form method="post" action="/judges/pin">
+    <button type="submit">{{t "admin.new_pin"}}</button>
+  </form>
+  <p>{{t "admin.new_pin_help"}}</p>
+</section>
+
+<details class="screen-links">
+  <summary>{{t "admin.screen_other_device"}}</summary>
+  <p>{{t "admin.screen_other_device_help"}}</p>
+  <h4>{{t "admin.screen_local"}}</h4>
+  {{range .Screen.Local}}
+  <figure class="qr-link">{{.QR}}<figcaption><a href="{{.URL}}">{{.URL}}</a></figcaption></figure>
+  {{else}}
+  <p>{{t "admin.screen_no_network"}}</p>
+  {{end}}
+  {{with .Screen.Tunnel}}
+  <h4>{{t "admin.screen_tunnel"}}</h4>
+  <p>{{t "admin.screen_tunnel_help"}}</p>
+  <figure class="qr-link">{{.QR}}<figcaption><a href="{{.URL}}">{{.URL}}</a></figcaption></figure>
+  {{end}}
+</details>
+{{else}}
+<p>{{t "admin.no_contest"}}</p>
+<form class="row" method="post" action="/setup/contest">
+  <input type="hidden" name="back" value="{{.Back}}">
+  <label class="grow">{{t "admin.contest_name"}} <input name="name" required></label>
+  <label>{{t "admin.contest_date"}} <input name="date" placeholder="{{t "setup.date_placeholder"}}" inputmode="numeric" size="11" required></label>
+  <button type="submit">{{t "admin.create_contest"}}</button>
+</form>
+{{end}}
+{{end}}
+
+{{define "setup_teams"}}
+{{if not .Rounds}}
+<p class="empty">{{t "setup.no_rounds_for_teams"}} <a href="/setup">{{t "setup.tab.contest"}}</a></p>
+{{else}}
+<div class="setup-split">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{{t "setup.teams"}}</h2>
+      <a id="new-team-link" class="button primary" href="{{.Teams.NewURL}}">{{t "admin.add_team"}}</a>
+    </div>
+    <div class="row list-filters">
+      <label class="grow">{{t "setup.search"}} <input id="team-search" type="search" value="{{.Teams.Query}}" placeholder="{{t "setup.search_teams_placeholder"}}" autocomplete="off"></label>
+      <label>{{t "admin.team_round"}}
+        <select id="team-round-filter">
+          <option value="">{{t "setup.all_rounds"}}</option>
+          {{range .Rounds}}<option value="{{.ID}}"{{if eq .ID $.Teams.Round}} selected{{end}}>{{.Name}}</option>{{end}}
+        </select>
+      </label>
+    </div>
+    {{if .Teams.Rows}}
+    <div class="setup-list">
+      <table class="list" id="teams-list">
+        <thead><tr><th class="num">{{t "setup.col_number"}}</th><th>{{t "setup.col_team"}}</th><th class="col-round">{{t "setup.col_round"}}</th></tr></thead>
+        <tbody>
+          {{range .Teams.Rows}}
+          <tr data-number="{{.Number}}" data-round="{{.RoundID}}" data-search="{{.TeamName}} {{.Members}}"{{if .Selected}} class="selected" aria-current="true"{{end}}>
+            <td class="num"><a href="{{.URL}}">{{.Number}}</a></td>
+            <td><a class="ellipsis" href="{{.URL}}" title="{{if .TeamName}}{{.TeamName}}: {{end}}{{.Members}}">{{if .TeamName}}<strong>{{.TeamName}}</strong> <span class="muted">{{.Members}}</span>{{else}}{{.Members}}{{end}}</a></td>
+            <td class="col-round"><a class="ellipsis" href="{{.URL}}" title="{{.RoundName}}">{{.RoundName}}</a></td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    <p class="empty" id="teams-no-match" hidden>{{t "setup.no_team_match"}}</p>
+    {{else}}
+    <p class="empty">{{t "setup.no_teams"}}</p>
+    {{end}}
+  </section>
+  <aside class="panel setup-side">
+    {{if .Teams.Panel}}{{template "team_panel" .}}{{else}}<p class="empty">{{t "setup.team_pick"}}</p>{{end}}
+  </aside>
+</div>
+{{end}}
+{{end}}
+
+{{define "team_panel"}}
+{{$back := .Back}}
+{{with .Teams.Panel}}
+{{$panel := .}}
+<form id="team-form" class="editor" method="post" action="/setup/teams" data-dirty="{{.Dirty}}" data-new="{{.New}}"
+  data-unsaved="{{if .New}}{{t "setup.unsaved_new"}}{{else}}{{t "setup.unsaved_team" "number" .Orig}}{{end}}">
+  <h2>{{if .New}}{{t "setup.team_new"}}{{else}}{{t "setup.team_title" "number" .Orig}}{{end}}</h2>
+  {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+  <input type="hidden" name="back" value="{{$back}}">
+  <input type="hidden" name="orig" value="{{if not .New}}{{.Orig}}{{end}}">
+  <input type="hidden" name="next" id="team-next">
+  <div class="row">
+    <label>{{t "setup.team_number"}} <input id="team-number" name="number" value="{{.Number}}" inputmode="numeric" size="6"{{if .Locked}} disabled{{end}}></label>
+    <label class="grow">{{t "admin.team_round"}}
+      <select id="team-round" name="round_id"{{if .Locked}} disabled{{end}}>
+        {{range .Rounds}}<option value="{{.ID}}" data-next="{{.Next}}"{{if eq .ID $panel.RoundID}} selected{{end}}>{{.Name}}</option>{{end}}
+      </select>
+    </label>
+  </div>
+  {{if .Locked}}<p class="lock">{{t "setup.team_locked"}}</p>{{else if .New}}<p class="muted">{{t "setup.team_number_hint"}}</p>{{end}}
+  <label>{{t "setup.team_name"}} <input id="team-name" name="name" value="{{.Name}}" placeholder="{{t "setup.team_name_placeholder"}}"></label>
+  <div>
+    <p class="field-label">{{t "setup.team_members"}}</p>
+    <ul class="chips" id="team-members" data-remove="{{t "setup.remove_member"}}">
+      {{range .Members}}<li class="chip"><span title="{{.Name}}">{{.Name}}</span><input type="hidden" name="member" value="{{.ID}}"><button type="button" class="chip-remove" title="{{t "setup.remove_member"}}" aria-label="{{t "setup.remove_member"}}">×</button></li>{{end}}
+    </ul>
+    <p class="muted" id="team-no-members"{{if .Members}} hidden{{end}}>{{t "setup.team_no_members"}}</p>
+  </div>
+  <label>{{t "setup.add_member"}} <input id="member-search" placeholder="{{t "setup.add_member_placeholder"}}" autocomplete="off"></label>
+  <div id="member-suggestions" class="suggestions" data-no-team="{{t "setup.member_no_team"}}"></div>
+  <p class="empty" id="member-no-match" hidden>{{t "setup.member_no_match"}}</p>
+  <script type="application/json" id="member-choices">{{.Participants}}</script>
+  <div class="row buttons">
+    {{if not .New}}<button type="submit" form="team-delete" class="danger"{{if .Locked}} disabled{{end}}>{{t "setup.delete_team"}}</button>{{end}}
+    <span class="spacer"></span>
+    <a class="button" href="{{.DiscardURL}}" data-discard>{{t "setup.discard_team"}}</a>
+    <button type="submit" class="primary">{{t "setup.save_team"}}</button>
+  </div>
+</form>
+{{if not .New}}
+<form id="team-delete" method="post" action="/setup/teams/{{.Orig}}/delete">
+  <input type="hidden" name="back" value="{{$back}}">
+</form>
+{{end}}
+<dialog id="unsaved-dialog">
+  <form method="dialog">
+    <p id="unsaved-text"></p>
+    <div class="row buttons">
+      <button value="keep">{{t "setup.unsaved_keep"}}</button>
+      <button value="discard">{{t "setup.unsaved_discard"}}</button>
+      <button value="save" class="primary">{{t "setup.unsaved_save"}}</button>
+    </div>
+  </form>
+</dialog>
+{{end}}
+{{end}}
+
+{{define "setup_participants"}}
+<div class="setup-split">
+  <section class="panel">
+    <h2>{{t "setup.participants"}}</h2>
+    <form id="new-participant" class="row" method="post" action="/setup/participants">
+      <input type="hidden" name="back" value="{{.Back}}">
+      <label class="grow">{{t "setup.new_participant"}} <input id="new-participant-name" name="name" placeholder="{{t "setup.new_participant_placeholder"}}" autocomplete="off" required{{if not .Participants.Panel}} autofocus{{end}}></label>
+      <button type="submit" class="primary">{{t "setup.add_participant"}}</button>
+    </form>
+    <p class="error" id="name-taken" hidden>{{t "setup.name_taken"}}</p>
+    <script type="application/json" id="participant-names">{{.Participants.Names}}</script>
+    <div class="row list-filters">
+      <label class="grow">{{t "setup.search"}} <input id="participant-search" type="search" value="{{.Participants.Query}}" placeholder="{{t "setup.search_participants_placeholder"}}" autocomplete="off"></label>
+    </div>
+    <div id="participants-list" data-swap>
+      {{if .Participants.Rows}}
+      <div class="setup-list">
+        <table class="list">
+          <thead><tr><th>{{t "setup.col_participant"}}</th><th class="col-teams">{{t "setup.col_teams"}}</th></tr></thead>
+          <tbody>
+            {{range .Participants.Rows}}
+            <tr data-search="{{.Name}}"{{if .Selected}} class="selected" aria-current="true"{{end}}>
+              <td><a class="ellipsis" href="{{.URL}}" title="{{.Name}}">{{.Name}}</a></td>
+              <td class="col-teams"><a class="ellipsis" href="{{.URL}}">{{if .Teams}}{{.Teams}}{{else}}<span class="muted">{{t "setup.participant_no_team"}}</span>{{end}}</a></td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+      <p class="empty" id="participants-no-match" hidden>{{t "setup.no_participant_match"}}</p>
+      {{else}}
+      <p class="empty">{{t "setup.no_participants"}}</p>
+      {{end}}
+    </div>
+  </section>
+  <aside class="panel setup-side">
+    {{with .Participants.Panel}}
+    <h2>{{t "setup.participant"}}</h2>
+    <form class="autosave editor" method="post" action="/setup/participants/{{.ID}}">
+      <input type="hidden" name="back" value="{{$.Back}}">
+      <label>{{t "setup.participant_name"}} <input id="participant-name" name="name" value="{{.Name}}" required></label>
+    </form>
+    <h3>{{t "setup.participant_teams"}}</h3>
+    {{range .Teams}}<p class="ellipsis">{{.Number}} · {{.Round}} · {{.Name}}</p>{{else}}<p class="muted">{{t "setup.participant_in_no_team"}}</p>{{end}}
+    <form method="post" action="/setup/participants/{{.ID}}/delete">
+      <input type="hidden" name="back" value="{{$.Back}}">
+      <button type="submit" class="danger"{{if .Teams}} disabled{{end}}>{{t "setup.delete_participant"}}</button>
+      {{if .Teams}}<span class="lock">{{t "setup.delete_participant_locked"}}</span>{{end}}
+    </form>
+    {{else}}
+    <p class="empty">{{t "setup.participant_pick"}}</p>
+    {{end}}
+  </aside>
+</div>
+{{end}}
+
+{{define "setup_import"}}
+<section class="panel">
+  <h2>{{t "admin.import_title"}}</h2>
+  {{if .Rounds}}
+  <p>{{t "admin.import_help"}}</p>
+  <form method="post" action="/setup/teams/import" enctype="multipart/form-data">
+    <label>{{t "admin.import_file"}} <input name="csv" type="file" accept=".csv,text/csv" required></label>
+    <button type="submit">{{t "admin.import_button"}}</button>
+  </form>
+  {{else}}
+  <p class="empty">{{t "setup.no_rounds_for_teams"}} <a href="/setup">{{t "setup.tab.contest"}}</a></p>
+  {{end}}
+</section>
+{{end}}
+
+{{define "setup_badges"}}
+<section class="panel">
+  <h2>{{t "badges.title"}}</h2>
+  <p class="page-actions"><a href="/badges">{{t "admin.badges_link"}}</a></p>
+</section>
+{{end}}
