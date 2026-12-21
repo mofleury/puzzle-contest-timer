@@ -2,7 +2,7 @@
 
 Decisions taken by the orchestrating session during the build of 08 without asking the organizer (2026-12-20), each a
 best guess to review at the end; subagents ask the orchestrator rather than decide. One entry per decision: the task, the question, what was chosen and why, the alternatives, and
-where it shows in the code. Reviewed entries move to `DESIGN.md` or `docs/design.md`, or are reverted; then this file
+where it shows in the code. Reviewed entries move to `docs/design.md` (when the code does not say them), or are reverted; then this file
 goes.
 
 ## 08_organizer_rework/05_in_round_redesign/01_shared_frame
