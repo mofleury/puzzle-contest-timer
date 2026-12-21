@@ -81,3 +81,10 @@ A tag with a hyphen (`v0.1.0-rc1`) makes a pre-release: a test of the workflow t
 version. A failed or unwanted release is undone with `gh release delete v0.1.0 --cleanup-tag` (or on the release's
 page, then `git push origin :refs/tags/v0.1.0`), and `git tag -d v0.1.0` locally. Run by hand ("Run workflow" in the
 Actions tab), the workflow tests and packs without publishing: the zips are attached to the run.
+
+## README screenshots
+
+`docs/images/` holds the README's screenshots, taken with headless Chrome from the app running the demo CSVs
+(`docs/demo/`): the big screen at 1280×720, the judge page as a 390×844 phone at scale 2, signed in on the local
+network address. The judge page opens in French: switch it to English first. Headless Chrome here has no emoji font,
+so keep emoji buttons (a waiting tap's 🗑) out of the shot.

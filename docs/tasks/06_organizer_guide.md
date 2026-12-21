@@ -51,7 +51,7 @@ service worker was still installed on the phone for the same ngrok domain. Clear
 affected.
 
 ## Approach
-The README's quick start (task 16) is a five-minute English tour for strangers; this guide can start from its outline.
+The README's quick start is a five-minute English tour for strangers; this guide can start from its outline.
 Written after the Solo check, from what actually happened there. The judge card and the training script are the
 Rehearsal's outputs, not this guide's.
 
