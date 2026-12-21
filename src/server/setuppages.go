@@ -48,7 +48,9 @@ func (h handlers) addSetupPages(mux *http.ServeMux) {
 	mux.HandleFunc("POST /setup/participants/{id}/delete", h.deleteParticipant)
 	mux.HandleFunc("POST /setup/teams", h.saveTeam)
 	mux.HandleFunc("POST /setup/teams/{number}/delete", h.deleteTeam)
-	mux.HandleFunc("POST /setup/teams/import", h.importTeams)
+	mux.HandleFunc("GET /setup/export.csv", h.exportTeams)
+	mux.HandleFunc("POST /setup/import", h.previewImport)
+	mux.HandleFunc("POST /setup/import/confirm", h.confirmImport)
 	mux.HandleFunc("POST /setup/undo", h.undoSetup)
 }
 
@@ -193,6 +195,7 @@ type setupView struct {
 	Teams        teamsTab
 	Participants participantsTab
 	Badges       []badgeCard
+	Import       *importPreview
 }
 
 // badgeCard is what a badge shows: the number large, the team's name (else its members' names), its round.
@@ -314,6 +317,10 @@ func (h handlers) setupTab(tab string) http.HandlerFunc {
 }
 
 func (h handlers) renderSetup(w http.ResponseWriter, r *http.Request, tab string, draft *teamDraft, refused error, status int) {
+	h.renderSetupWith(w, r, tab, draft, refused, status, nil)
+}
+
+func (h handlers) renderSetupWith(w http.ResponseWriter, r *http.Request, tab string, draft *teamDraft, refused error, status int, preview *importPreview) {
 	lang := pickLang(w, r, "en")
 	setup := h.Store.Setup()
 	state := h.Store.State()
@@ -393,6 +400,11 @@ func (h handlers) renderSetup(w http.ResponseWriter, r *http.Request, tab string
 		names, rounds := participantNamesByID(setup), roundNames(setup)
 		for _, team := range sortedTeams(setup) {
 			view.Badges = append(view.Badges, badgeOf(team, names, rounds))
+		}
+	case tabImport:
+		if preview != nil {
+			preview.Problems = h.importProblems(lang, preview.Refused)
+			view.Import = preview
 		}
 	}
 	h.renderStatus(w, status, lang, "setup", view)
