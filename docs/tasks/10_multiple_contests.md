@@ -1,4 +1,4 @@
-Status: active; depends on: none
+Status: done; depends on: none; several contests kept, one open, chosen from a menu under the header's name
 Labels:
 
 # 10: Multiple contests
@@ -56,11 +56,17 @@ Kept from the prototype:
 - No migration of an existing single data folder: nobody has run a contest with the app yet.
 
 ## State
-In progress on the branch `task-10-multiple-contests`: piece 1 (storage and server plumbing), then piece 2 (the
-contest menu, the stale form guard).
+Done.
 
 ## Open questions
 (none)
 
 ## Outcome
-(filled when done)
+- `src/contests`: the storage of `data/contests/<folder>/` and `data/contests.json` (the open contest). The first
+  launch makes an empty contest, so one is always open; stores stay open after a switch.
+- `src/server`: handlers take the open contest's store once per request (`Deps.Contests`); the setup Undo is per
+  contest; `contestmenu.go` and `contestmenu.js`: the menu, its routes (localhost only), the running-round dialog, the
+  notice after a switch, the stale-tab overlay.
+- Changed from the design: stale tabs are caught by the header status refresh (the open contest's ID), not by a
+  contest field checked on every form: one place instead of 22 forms, at the cost of about 2 s after a switch.
+- `docs/design.md`: one contest open at a time; judges sign in again after a switch.
