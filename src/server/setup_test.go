@@ -162,7 +162,7 @@ func TestJudgesViewLocalJudgeQRCodesCarryThePin(t *testing.T) {
 func TestJudgeQRCodesAreOnlyOnTheJudgesView(t *testing.T) {
 	deps := newDeps(t)
 	judgeLiveContest(t, deps)
-	record(t, deps, contest.ScreenKeyCreated{Key: screenKey}, contest.RoundStarted{RoundID: "r1"})
+	record(t, deps, contest.RoundStarted{RoundID: "r1"})
 	for _, router := range []http.Handler{server.NewLocalhostRouter(deps), server.NewLocalNetworkRouter(deps)} {
 		res := get(t, router, "/screen/")
 		if strings.Contains(res.Body.String(), "pin=") {

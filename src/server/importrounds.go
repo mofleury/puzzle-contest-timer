@@ -52,9 +52,6 @@ func (h handlers) confirmRoundsImport(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) planRoundsImport(setup contest.Setup, state contest.State, data []byte) (contest.RoundsPlan, error) {
-	if setup.Contest.Name == "" {
-		return contest.RoundsPlan{}, refuse("no_contest")
-	}
 	records, err := parseCSV(data, roundsCSVHeader)
 	if err != nil {
 		return contest.RoundsPlan{}, err

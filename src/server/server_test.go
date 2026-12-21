@@ -120,8 +120,8 @@ func TestEveryRouterServesTheStaticFiles(t *testing.T) {
 func TestAdminPageIsInTheBrowserLanguage(t *testing.T) {
 	deps := newDeps(t)
 	router := server.NewLocalhostRouter(deps)
-	assertPage(t, get(t, router, "/"), http.StatusOK, `lang="en"`, "No contest yet.")
-	assertPage(t, get(t, router, "/", "Accept-Language", "de-CH, fr-CH;q=0.9, en;q=0.8"), http.StatusOK, `lang="fr"`, "Pas encore de concours.")
+	assertPage(t, get(t, router, "/"), http.StatusOK, `lang="en"`, "No round yet.")
+	assertPage(t, get(t, router, "/", "Accept-Language", "de-CH, fr-CH;q=0.9, en;q=0.8"), http.StatusOK, `lang="fr"`, "Pas encore de manche.")
 
 	apptest.SetSetup(t, deps, contest.Setup{Contest: contest.Contest{Name: "Puzzle day"}})
 	assertPage(t, get(t, router, "/", "Accept-Language", "fr"), http.StatusOK, `lang="fr"`, `<span class="contest-button-name">Puzzle day</span>`)
@@ -130,9 +130,9 @@ func TestAdminPageIsInTheBrowserLanguage(t *testing.T) {
 func TestChosenLanguageHoldsOnTheNextPages(t *testing.T) {
 	router := server.NewLocalhostRouter(newDeps(t))
 	res := get(t, router, "/?lang=fr", "Accept-Language", "en")
-	assertPage(t, res, http.StatusOK, "Pas encore de concours.")
+	assertPage(t, res, http.StatusOK, "Pas encore de manche.")
 	cookie := res.Result().Cookies()[0]
-	assertPage(t, get(t, router, "/", "Accept-Language", "en", "Cookie", cookie.String()), http.StatusOK, "Pas encore de concours.")
+	assertPage(t, get(t, router, "/", "Accept-Language", "en", "Cookie", cookie.String()), http.StatusOK, "Pas encore de manche.")
 }
 
 func TestLocalPortPicksTheRouterByTheAddressTheConnectionCameIn(t *testing.T) {

@@ -27,6 +27,8 @@ const (
 	maxSlugBytes  = 30
 	suffixLetters = 4
 	defaultSlug   = "contest"
+	// DefaultName is the first contest's, made before any page tells the organizer's language.
+	DefaultName = "Puzzle contest"
 )
 
 var folderAccents = strings.NewReplacer(
@@ -60,8 +62,8 @@ type openDoc struct {
 	Open string `json:"open"`
 }
 
-// Open opens the contest contests.json names, or makes and opens a first one when there is none, so a contest is
-// always open.
+// Open opens the contest contests.json names, or makes and opens a first one when there is none, so a named contest
+// is always open.
 func Open(dataDir string, now func() time.Time) (*Contests, error) {
 	if err := os.MkdirAll(filepath.Join(dataDir, contestsDir), 0o755); err != nil {
 		return nil, err
@@ -72,11 +74,15 @@ func Open(dataDir string, now func() time.Time) (*Contests, error) {
 		return nil, err
 	}
 	if folder == "" {
-		if folder, err = c.Create(""); err != nil {
+		if folder, err = c.Create(DefaultName); err != nil {
 			return nil, err
 		}
 	}
 	if err := c.Switch(folder); err != nil {
+		c.Close()
+		return nil, err
+	}
+	if err := c.Current().Found(DefaultName); err != nil {
 		c.Close()
 		return nil, err
 	}
@@ -117,10 +123,14 @@ func (c *Contests) List() ([]Entry, error) {
 	return entries, nil
 }
 
-// Create makes the folder of a new contest, holding an empty first setup, and leaves the open contest as it is.
+// Create makes the folder of a new contest, named, with its big screen key and judges' PIN, and leaves the open
+// contest as it is.
 func (c *Contests) Create(name string) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if strings.TrimSpace(name) == "" {
+		return "", errors.New("a contest needs a name")
+	}
 	folder, err := c.newFolder(slug(name))
 	if err != nil {
 		return "", err
@@ -129,7 +139,7 @@ func (c *Contests) Create(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if _, err := o.store.ChangeSetup(func(s contest.Setup) (contest.Setup, error) { return s, nil }); err != nil {
+	if err := o.store.Found(name); err != nil {
 		return "", err
 	}
 	return folder, nil

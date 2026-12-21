@@ -12,7 +12,8 @@ import (
 	"github.com/mofleury/puzzle-contest-timer/tunnel"
 )
 
-const screenKey = "abcdefghijklmnopqrstuvwxyz"
+// screenKeyOf is the key the open contest got when it was made.
+func screenKeyOf(deps server.Deps) string { return deps.Contests.Current().State().ScreenKey }
 
 // runningContest has Solo started with team 1 finished in 0:12:34, team 2 counted at 312 pieces and team 3 with
 // nothing yet; Duo is not started.
@@ -23,10 +24,7 @@ func runningContest(t *testing.T, deps server.Deps) {
 	addTeam(t, deps, 2, "r1", "Paul")
 	addTeam(t, deps, 3, "r1", "Zoé")
 	addTeam(t, deps, 4, "r2", "Duo team")
-	record(t, deps,
-		contest.ScreenKeyCreated{Key: screenKey},
-		contest.RoundStarted{RoundID: "r1"},
-	)
+	record(t, deps, contest.RoundStarted{RoundID: "r1"})
 	start := deps.Contests.Current().State().Rounds[0].Start()
 	record(t, deps,
 		contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(12*time.Minute + 34*time.Second), Judge: "j1"},
@@ -51,6 +49,7 @@ func TestBigScreenIsOpenOnTheLaptopAndTheLocalNetworkWithA2sRefresh(t *testing.T
 func TestTunnelBigScreenNeedsTheScreenKey(t *testing.T) {
 	deps := newDeps(t)
 	runningContest(t, deps)
+	screenKey := screenKeyOf(deps)
 	router := server.NewTunnelRouter(deps)
 	for _, path := range []string{"/screen/", "/screen/ranking"} {
 		for _, query := range []string{"", "?key=", "?key=wrong", "?key=" + strings.ToUpper(screenKey)} {
@@ -67,12 +66,6 @@ func TestTunnelBigScreenNeedsTheScreenKey(t *testing.T) {
 	assertPage(t, get(t, router, "/screen/?key="+screenKey), http.StatusOK,
 		`data-refresh-ms="10000"`, `data-refresh-url="/screen/ranking?`+strings.ReplaceAll(query, "&", "&amp;")+`"`, "Anna")
 	assertPage(t, get(t, router, "/screen/ranking?key="+screenKey), http.StatusOK, "Anna")
-}
-
-func TestTunnelBigScreenIsRefusedBeforeAKeyExists(t *testing.T) {
-	deps := newDeps(t)
-	setupContest(t, deps)
-	assertPage(t, get(t, server.NewTunnelRouter(deps), "/screen/?key="), http.StatusForbidden)
 }
 
 func TestScreenKeyIsRandomPerContestAndUnlikeAPIN(t *testing.T) {
@@ -126,7 +119,7 @@ func TestJudgesViewGivesTheBigScreenLinksWithQRCodes(t *testing.T) {
 	runningContest(t, deps)
 	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/judges"), http.StatusOK,
 		"Big screen on another device", `href="/screen/"`,
-		`<a href="https://example.ngrok.app/screen/?key=`+screenKey+`">`, `<svg class="qr"`)
+		`<a href="https://example.ngrok.app/screen/?key=`+screenKeyOf(deps)+`">`, `<svg class="qr"`)
 }
 
 func TestJudgesViewHasNoTunnelScreenLinkWhileNoTunnelIsKnown(t *testing.T) {
@@ -134,7 +127,7 @@ func TestJudgesViewHasNoTunnelScreenLinkWhileNoTunnelIsKnown(t *testing.T) {
 	runningContest(t, deps)
 	res := get(t, server.NewLocalhostRouter(deps), "/judges", "Accept-Language", "fr")
 	assertPage(t, res, http.StatusOK, "Grand écran sur un autre appareil")
-	if strings.Contains(res.Body.String(), screenKey) {
+	if strings.Contains(res.Body.String(), screenKeyOf(deps)) {
 		t.Errorf("the judges view shows the screen key without a tunnel:\n%s", pageInfo(t, res.Body))
 	}
 }

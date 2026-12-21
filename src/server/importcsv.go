@@ -73,9 +73,6 @@ func (h handlers) confirmImport(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) planImport(setup contest.Setup, state contest.State, data []byte) (contest.ImportPlan, error) {
-	if setup.Contest.Name == "" {
-		return contest.ImportPlan{}, refuse("no_contest")
-	}
 	records, err := parseCSV(data, csvHeader)
 	if err != nil {
 		return contest.ImportPlan{}, err

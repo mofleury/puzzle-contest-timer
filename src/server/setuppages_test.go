@@ -54,21 +54,21 @@ func TestSetupHasASubTabPerThing(t *testing.T) {
 	assertPage(t, get(t, router, "/setup/participants"), http.StatusOK, "Pick a participant to correct their name")
 }
 
-func TestCreatingAContestNeedsOnlyAName(t *testing.T) {
+func TestTheFirstContestHasADefaultNameToRename(t *testing.T) {
 	deps := newDeps(t)
 	router := server.NewLocalhostRouter(deps)
-	assertPage(t, get(t, router, "/setup?lang=fr"), http.StatusOK, "Créer le concours")
+	assertPage(t, get(t, router, "/setup?lang=fr"), http.StatusOK, `value="Puzzle contest"`)
 
 	assertRefused(t, router, post(t, router, "/setup/contest", url.Values{"name": {" "}}), "Enter a contest name.")
-	if deps.Contests.Current().State().Contest.Name != "" {
-		t.Fatal("a refused contest was created")
+	if got := deps.Contests.Current().State().Contest.Name; got != "Puzzle contest" {
+		t.Fatalf("a refused name changed the contest to %q", got)
 	}
 
 	assertRedirect(t, post(t, router, "/setup/contest", url.Values{"name": {" Puzzle day "}}), "/setup?undo=1")
 	if got := deps.Contests.Current().State(); got.Contest.Name != "Puzzle day" || got.JudgePin == "" {
 		t.Fatalf("contest %+v", got.Contest)
 	}
-	assertPage(t, get(t, router, "/setup?undo=1"), http.StatusOK, `value="Puzzle day"`, "Contest created.")
+	assertPage(t, get(t, router, "/setup?undo=1"), http.StatusOK, `value="Puzzle day"`, "Contest saved.")
 }
 
 func TestRoundFieldsSaveAndLockOnceTheRoundStarted(t *testing.T) {
@@ -228,26 +228,11 @@ func TestUndoFollowsTheEditRules(t *testing.T) {
 	assertTeams(t, deps, `101 r1: Anna ["Anna"]`)
 }
 
-func TestSetupTabsAskForAContestAndARoundFirst(t *testing.T) {
+func TestSetupTabsAskForARoundFirst(t *testing.T) {
 	deps := newDeps(t)
 	router := server.NewLocalhostRouter(deps)
-	assertPage(t, get(t, router, "/setup/teams"), http.StatusOK, "Create the contest first.")
-	assertRefused(t, router, post(t, router, "/setup/rounds", url.Values{"name": {"Solo"}, "piece_total": {"5"}, "time_limit_minutes": {"5"}}), "Create the contest first.")
-	assertRefused(t, router, post(t, router, "/setup/participants", url.Values{"name": {"Anna"}}), "Create the contest first.")
-	setContestOnly(t, deps)
 	assertPage(t, get(t, router, "/setup/teams"), http.StatusOK, "Add a round first, in the tab:")
 	assertPage(t, get(t, router, "/setup/import"), http.StatusOK, "Import the rounds above first, or add them in the tab:")
-}
-
-func setContestOnly(t *testing.T, deps server.Deps) {
-	t.Helper()
-	_, err := deps.Contests.Current().ChangeSetup(func(setup contest.Setup) (contest.Setup, error) {
-		setup.Contest = contest.Contest{Name: "Puzzle day"}
-		return setup, nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
 }
 
 func TestAnUndoNeverCrossesToAnotherContest(t *testing.T) {
@@ -291,7 +276,7 @@ func TestSetupPagesShowTheContestOpenNow(t *testing.T) {
 	deps.Contests = all
 	router := server.NewLocalhostRouter(deps)
 	assertRedirect(t, post(t, router, "/setup/contest", url.Values{"name": {"Rehearsal"}}), "/setup?undo=1")
-	other, err := all.Create("")
+	other, err := all.Create("Other")
 	if err != nil {
 		t.Fatal(err)
 	}

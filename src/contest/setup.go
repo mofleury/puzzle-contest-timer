@@ -146,11 +146,8 @@ func (s Setup) WithTeam(number int, roundID string, memberNames ...string) Setup
 // check is what any setup must respect, whatever the log says. A broken reference is the code's mistake, not the
 // organizer's, so it is a plain error.
 func (s Setup) check() error {
-	if s.Contest.Name == "" {
-		if len(s.Rounds) > 0 || len(s.Participants) > 0 || len(s.Teams) > 0 {
-			return refuse("contest_name")
-		}
-		return nil
+	if strings.TrimSpace(s.Contest.Name) == "" {
+		return refuse("contest_name")
 	}
 	for i, round := range s.Rounds {
 		switch {

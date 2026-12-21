@@ -25,7 +25,6 @@ func refuse(code string, args ...string) formError {
 // errorPlaceholders lists, per error code, the placeholders its translation takes; only these are read back from the
 // query string.
 var errorPlaceholders = map[string][]string{
-	"no_contest":                nil,
 	"contest_name":              nil,
 	"round_name":                nil,
 	"round_name_used":           nil,

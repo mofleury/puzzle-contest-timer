@@ -63,7 +63,7 @@ func TestEachRoundTabListsItsEventsNewestFirstAndTheLastTabWhatHasNoRound(t *tes
 		t.Errorf("r1 %d, r2 %d, none %d", r1, r2, none)
 	}
 	body := get(t, router, "/log?round=r1").Body.String()
-	if newest, oldest := strings.Index(body, "event=11&amp;"), strings.Index(body, "event=0&amp;"); newest < 0 || oldest < 0 || newest > oldest {
+	if newest, oldest := strings.Index(body, "event=13&amp;"), strings.Index(body, "event=2&amp;"); newest < 0 || oldest < 0 || newest > oldest {
 		t.Errorf("the newest event is not first (at %d, the oldest at %d)", newest, oldest)
 	}
 	assertPage(t, get(t, router, "/log?round=none"), http.StatusOK, "Jade", "Judge signed in", "No round")

@@ -63,13 +63,14 @@ func render(t *testing.T, w *web.Web, lang string, data any) string {
 }
 
 type setupData struct {
-	Header     headerData
-	Tab        string
-	Tabs       []struct{}
-	Back       string
-	Error      string
-	Toast      *struct{}
-	HasContest bool
+	Header  headerData
+	Tab     string
+	Tabs    []struct{}
+	Back    string
+	Error   string
+	Toast   *struct{}
+	Contest struct{ Name string }
+	Rounds  []struct{}
 }
 type headerData struct {
 	ContestID, Contest, ContestFull string
@@ -89,7 +90,7 @@ type statusData struct {
 func TestRenderTranslatesThePage(t *testing.T) {
 	w := newWeb(t, web.Embedded, false)
 	page := render(t, w, "fr", setupData{Header: headerData{Contest: "Puzzle <day>"}, Tab: "contest"})
-	for _, want := range []string{`<html lang="fr">`, "Préparation du concours", "Puzzle &lt;day&gt;", "Pas encore de concours."} {
+	for _, want := range []string{`<html lang="fr">`, "Préparation du concours", "Puzzle &lt;day&gt;", "Pas encore de manche."} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page has no %q:\n%s", want, page)
 		}
@@ -134,12 +135,12 @@ func TestReloadShowsEditsWithoutARestart(t *testing.T) {
 	files := copyOf(t, web.Embedded)
 	reloading := newWeb(t, files, true)
 	loadedOnce := newWeb(t, files, false)
-	files["translations/en.json"].Data = []byte(strings.Replace(string(files["translations/en.json"].Data), "No contest yet.", "Edited.", 1))
+	files["translations/en.json"].Data = []byte(strings.Replace(string(files["translations/en.json"].Data), "No round yet.", "Edited.", 1))
 
 	if page := render(t, reloading, "en", setupData{Tab: "contest"}); !strings.Contains(page, "Edited.") {
 		t.Errorf("reloading page did not change:\n%s", page)
 	}
-	if page := render(t, loadedOnce, "en", setupData{Tab: "contest"}); !strings.Contains(page, "No contest yet.") {
+	if page := render(t, loadedOnce, "en", setupData{Tab: "contest"}); !strings.Contains(page, "No round yet.") {
 		t.Errorf("embedded page changed:\n%s", page)
 	}
 }

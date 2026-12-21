@@ -69,10 +69,7 @@ func (h handlers) addHeader(mux *http.ServeMux) {
 
 func (h handlers) header(lang string, r *http.Request, store *contest.Store, current string) headerView {
 	state := store.State()
-	view := headerView{ContestID: state.ContestID, Contest: h.tr(lang, "admin.title"), Status: h.headerStatus(lang, store, state), RefreshMS: h.Timings.OrganizerRefresh.Milliseconds()}
-	if state.Contest.Name != "" {
-		view.Contest = state.Contest.Name
-	}
+	view := headerView{ContestID: state.ContestID, Contest: state.Contest.Name, Status: h.headerStatus(lang, store, state), RefreshMS: h.Timings.OrganizerRefresh.Milliseconds()}
 	view.Notice = h.contestNotice(lang, r, state)
 	for _, link := range headerViews {
 		link.Current = link.Key == current

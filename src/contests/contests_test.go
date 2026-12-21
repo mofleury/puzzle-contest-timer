@@ -30,10 +30,14 @@ func create(t *testing.T, c *contests.Contests, name string) string {
 	return folder
 }
 
-func TestFirstOpenCreatesAndOpensOneContest(t *testing.T) {
+func TestFirstOpenCreatesAndOpensOneNamedContest(t *testing.T) {
 	c := open(t, t.TempDir())
-	if c.Current().State().ContestID == "" || c.CurrentFolder() == "" {
-		t.Errorf("folder %q, contest ID %q", c.CurrentFolder(), c.Current().State().ContestID)
+	state := c.Current().State()
+	if state.ContestID == "" || !strings.HasPrefix(c.CurrentFolder(), "puzzle-contest-") || state.Contest.Name != contests.DefaultName {
+		t.Errorf("folder %q, contest ID %q, name %q", c.CurrentFolder(), state.ContestID, state.Contest.Name)
+	}
+	if state.ScreenKey == "" || state.JudgePin == "" {
+		t.Errorf("screen key %q, judge PIN %q", state.ScreenKey, state.JudgePin)
 	}
 	list, err := c.List()
 	if err != nil || len(list) != 1 || list[0].Folder != c.CurrentFolder() {
@@ -102,7 +106,7 @@ func TestListGivesEveryContestSortedByFolder(t *testing.T) {
 	if err != nil || len(list) != 3 {
 		t.Fatalf("list %v, err %v", list, err)
 	}
-	if !strings.HasPrefix(list[0].Folder, "alpha-") || !strings.HasPrefix(list[1].Folder, "bravo-") || !strings.HasPrefix(list[2].Folder, "contest-") {
+	if !strings.HasPrefix(list[0].Folder, "alpha-") || !strings.HasPrefix(list[1].Folder, "bravo-") || !strings.HasPrefix(list[2].Folder, "puzzle-contest-") {
 		t.Errorf("order %v", list)
 	}
 }
@@ -112,7 +116,6 @@ func TestFolderNamesComeFromTheContestName(t *testing.T) {
 	long := strings.Repeat("abcdefghi ", 5)
 	for name, prefix := range map[string]string{
 		"Entraînement juges": "entrainement-juges-",
-		"":                   "contest-",
 		"  !! ":              "contest-",
 		long:                 "abcdefghi-abcdefghi-abcdefghi-",
 	} {
@@ -148,6 +151,7 @@ func TestAStoreFromBeforeASwitchStillRecordsInItsOwnFolder(t *testing.T) {
 	c := open(t, dir)
 	before, folder := c.Current(), c.CurrentFolder()
 	other := create(t, c, "Other")
+	otherEvents := len(c.Current().Events())
 	if err := c.Switch(other); err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +162,34 @@ func TestAStoreFromBeforeASwitchStillRecordsInItsOwnFolder(t *testing.T) {
 	if err != nil || len(logged) == 0 {
 		t.Errorf("log %q, err %v", logged, err)
 	}
-	if len(c.Current().Events()) != 0 {
+	if len(c.Current().Events()) != otherEvents {
 		t.Error("the open contest got the event")
+	}
+}
+
+func TestCreateNamesTheContestAndGivesItAScreenKeyAndAJudgePin(t *testing.T) {
+	c := open(t, t.TempDir())
+	if err := c.Switch(create(t, c, "Club night")); err != nil {
+		t.Fatal(err)
+	}
+	if state := c.Current().State(); state.Contest.Name != "Club night" || state.ScreenKey == "" || state.JudgePin == "" {
+		t.Errorf("name %q, screen key %q, judge PIN %q", state.Contest.Name, state.ScreenKey, state.JudgePin)
+	}
+	if _, err := c.Create(""); err == nil {
+		t.Error("a contest with no name was created")
+	}
+}
+
+func TestAnUnnamedContestFoundOpenGetsTheDefaultName(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "contests", "old-abcd"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "contests.json"), []byte(`{"open":"old-abcd"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c := open(t, dir)
+	if state := c.Current().State(); c.CurrentFolder() != "old-abcd" || state.Contest.Name != contests.DefaultName || state.ScreenKey == "" || state.JudgePin == "" {
+		t.Errorf("folder %q, name %q, screen key %q, judge PIN %q", c.CurrentFolder(), state.Contest.Name, state.ScreenKey, state.JudgePin)
 	}
 }

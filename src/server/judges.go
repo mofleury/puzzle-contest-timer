@@ -1,23 +1,12 @@
 package server
 
 import (
-	"crypto/rand"
-	"fmt"
-	"math/big"
 	"net/http"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
 )
 
 // The judge PIN and sign-out actions of the judges and devices view.
-
-func newJudgePin() string {
-	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
-	if err != nil {
-		panic(err)
-	}
-	return fmt.Sprintf("%06d", n.Int64())
-}
 
 func (h handlers) newPin(w http.ResponseWriter, r *http.Request) {
 	h.redirectTo(w, r, "/judges", h.doNewPin())
@@ -26,12 +15,9 @@ func (h handlers) newPin(w http.ResponseWriter, r *http.Request) {
 func (h handlers) doNewPin() error {
 	store := h.Contests.Current()
 	state := store.State()
-	if state.Contest.Name == "" {
-		return refuse("no_contest")
-	}
-	pin := newJudgePin()
+	pin := contest.NewJudgePin()
 	for pin == state.JudgePin {
-		pin = newJudgePin()
+		pin = contest.NewJudgePin()
 	}
 	_, err := store.Record(contest.JudgePinSet{Pin: pin})
 	return err

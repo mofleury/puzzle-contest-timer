@@ -26,7 +26,6 @@ const (
 
 type judgesPage struct {
 	Header     headerView
-	HasContest bool
 	Error      string
 	Tiles      judgesTiles
 	Judges     judgesView
@@ -44,7 +43,6 @@ type judgesTiles struct {
 	Screen      bool
 	ScreenAt    string
 	ScreenRoute string
-	HasContest  bool
 }
 
 // routeCode is one route's QR code; Net is the colour of its network.
@@ -108,22 +106,19 @@ func (h handlers) renderJudges(w http.ResponseWriter, r *http.Request, lang stri
 	now := time.Now()
 	page := judgesPage{
 		Header:     h.header(lang, r, store, viewJudges),
-		HasContest: state.Contest.Name != "",
 		Error:      h.errorMessage(lang, r),
 		Tiles:      h.judgesTiles(lang, r, now),
 		Pin:        state.JudgePin,
 		TunnelForm: form,
 	}
-	if page.HasContest {
-		var err error
-		if page.JudgeCodes, err = h.judgeCodes(lang, r, state.JudgePin); err == nil {
-			page.ScreenCode, err = h.screenCodes(lang, r, state.ScreenKey)
-		}
-		if err != nil {
-			h.Log.Error("cannot make the QR codes", "err", err)
-			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-			return
-		}
+	var err error
+	if page.JudgeCodes, err = h.judgeCodes(lang, r, state.JudgePin); err == nil {
+		page.ScreenCode, err = h.screenCodes(lang, r, state.ScreenKey)
+	}
+	if err != nil {
+		h.Log.Error("cannot make the QR codes", "err", err)
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		return
 	}
 	page.Judges = h.newJudgesView(lang, state, store.Events(), now)
 	page.Joined = newJoinedView(state)
@@ -148,8 +143,7 @@ func (h handlers) judgesPart(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) judgesTiles(lang string, r *http.Request, now time.Time) judgesTiles {
-	store := h.Contests.Current()
-	tiles := judgesTiles{Tunnel: h.tunnelState(lang), LocalLinks: localJudgeAddresses(r), HasContest: store.State().Contest.Name != ""}
+	tiles := judgesTiles{Tunnel: h.tunnelState(lang), LocalLinks: localJudgeAddresses(r)}
 	if tiles.Tunnel.Up {
 		tiles.TunnelURL = h.TunnelURL()
 	}

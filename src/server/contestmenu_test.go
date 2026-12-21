@@ -77,7 +77,7 @@ func TestOpeningAContestSwitchesToIt(t *testing.T) {
 	if deps.Contests.CurrentFolder() != other {
 		t.Errorf("open contest %q, want %q", deps.Contests.CurrentFolder(), other)
 	}
-	assertPage(t, get(t, router, "/?switched=1"), http.StatusOK, "Unnamed contest is open.")
+	assertPage(t, get(t, router, "/?switched=1"), http.StatusOK, "Next year is open.")
 	assertPage(t, post(t, router, "/contests/nowhere-abcd/open", url.Values{}), http.StatusNotFound)
 }
 

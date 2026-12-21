@@ -189,7 +189,6 @@ type setupView struct {
 	Back         string
 	Error        string
 	Toast        *setupToast
-	HasContest   bool
 	Contest      contestFields
 	Rounds       []setupRound
 	Teams        teamsTab
@@ -331,11 +330,10 @@ func (h handlers) renderSetupWith(w http.ResponseWriter, r *http.Request, store 
 		query = back.Query()
 	}
 	view := setupView{
-		Header:     h.header(lang, r, store, viewSetup),
-		Tab:        tab,
-		Back:       back.String(),
-		HasContest: setup.Contest.Name != "",
-		Contest:    contestFields{Name: setup.Contest.Name},
+		Header:  h.header(lang, r, store, viewSetup),
+		Tab:     tab,
+		Back:    back.String(),
+		Contest: contestFields{Name: setup.Contest.Name},
 	}
 	for _, t := range setupTabs {
 		var label string
@@ -619,7 +617,14 @@ func (h handlers) saveContest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) doSaveContest(r *http.Request) (int, error) {
-	return h.saveContestOn(h.Contests.Current(), r.FormValue("name"))
+	name, err := checkContestName(r.FormValue("name"))
+	if err != nil {
+		return 0, err
+	}
+	return h.saveSetup(h.Contests.Current(), func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+		setup.Contest = contest.Contest{Name: name}
+		return setup, notice("contest"), nil
+	})
 }
 
 func checkContestName(nameText string) (string, error) {
@@ -628,37 +633,6 @@ func checkContestName(nameText string) (string, error) {
 		return "", refuse("contest_name")
 	}
 	return name, nil
-}
-
-func (h handlers) saveContestOn(store *contest.Store, nameText string) (int, error) {
-	name, err := checkContestName(nameText)
-	if err != nil {
-		return 0, err
-	}
-	if store.State().Contest.Name == "" {
-		// Logged before the setup is saved, so a contest never exists without them; a retry after a crash keeps them.
-		_, err := store.RecordFrom(func(state contest.State) []contest.Payload {
-			var missing []contest.Payload
-			if state.ScreenKey == "" {
-				missing = append(missing, contest.ScreenKeyCreated{Key: newScreenKey()})
-			}
-			if state.JudgePin == "" {
-				missing = append(missing, contest.JudgePinSet{Pin: newJudgePin()})
-			}
-			return missing
-		})
-		if err != nil {
-			return 0, err
-		}
-	}
-	return h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
-		key := "contest"
-		if setup.Contest.Name == "" {
-			key = "contest_created"
-		}
-		setup.Contest = contest.Contest{Name: name}
-		return setup, notice(key), nil
-	})
 }
 
 // formInt reads a whole number field; one that cannot be read is 0, which the setup's rules refuse.
@@ -671,9 +645,6 @@ func (h handlers) addRound(w http.ResponseWriter, r *http.Request) {
 	store := h.Contests.Current()
 	name := strings.TrimSpace(r.FormValue("name"))
 	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
-		if setup.Contest.Name == "" {
-			return setup, setupNotice{}, refuse("no_contest")
-		}
 		setup.Rounds = append(setup.Rounds, contest.RoundSetup{
 			ID:               setup.NewRoundID(),
 			Name:             name,
@@ -734,9 +705,6 @@ func (h handlers) addParticipant(w http.ResponseWriter, r *http.Request) {
 	store := h.Contests.Current()
 	name := strings.Join(strings.Fields(r.FormValue("name")), " ")
 	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
-		if setup.Contest.Name == "" {
-			return setup, setupNotice{}, refuse("no_contest")
-		}
 		setup.Participants = append(setup.Participants, contest.Participant{ID: setup.NewParticipantID(), Name: name})
 		return setup, notice("participant_added", "name", name), nil
 	})

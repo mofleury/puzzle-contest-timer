@@ -14,7 +14,6 @@
   <div id="setup-message" data-swap>{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}</div>
 
   {{if eq .Tab "contest"}}{{template "setup_contest" .}}
-  {{else if not .HasContest}}<p class="empty">{{t "error.no_contest"}} <a href="/setup">{{t "setup.tab.contest"}}</a></p>
   {{else if eq .Tab "teams"}}{{template "setup_teams" .}}
   {{else if eq .Tab "participants"}}{{template "setup_participants" .}}
   {{else if eq .Tab "import"}}{{template "setup_import" .}}
@@ -35,7 +34,6 @@
 {{end}}
 
 {{define "setup_contest"}}
-{{if .HasContest}}
 <section class="panel">
   <h2>{{t "setup.contest"}}</h2>
   <form class="autosave row" method="post" action="/setup/contest">
@@ -80,14 +78,6 @@
   <p class="empty">{{t "admin.no_rounds"}}</p>
   {{end}}
 </section>
-{{else}}
-<p>{{t "admin.no_contest"}}</p>
-<form class="row" method="post" action="/setup/contest">
-  <input type="hidden" name="back" value="{{.Back}}">
-  <label class="grow">{{t "admin.contest_name"}} <input name="name" required></label>
-  <button type="submit">{{t "admin.create_contest"}}</button>
-</form>
-{{end}}
 {{end}}
 
 {{define "setup_teams"}}

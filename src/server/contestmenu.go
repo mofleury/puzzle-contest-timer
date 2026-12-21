@@ -71,7 +71,7 @@ func (h handlers) contestMenu(w http.ResponseWriter, r *http.Request) {
 		state := entry.Store.State()
 		row := contestRow{
 			Folder:  entry.Folder,
-			Name:    h.contestName(lang, state),
+			Name:    state.Contest.Name,
 			Meta:    h.contestMeta(lang, state),
 			Open:    entry.Folder == openFolder,
 			Running: slices.ContainsFunc(state.Rounds, func(round contest.Round) bool { return roundStage(round, now) == stageRunning }),
@@ -96,13 +96,6 @@ func (h handlers) contestMenu(w http.ResponseWriter, r *http.Request) {
 	h.renderPart(w, lang, "rounds", "contest_menu", view)
 }
 
-func (h handlers) contestName(lang string, state contest.State) string {
-	if state.Contest.Name == "" {
-		return h.tr(lang, "contests.unnamed")
-	}
-	return state.Contest.Name
-}
-
 func (h handlers) contestMeta(lang string, state contest.State) string {
 	return h.counted(lang, "contests.rounds", len(state.Rounds)) + " · " + h.counted(lang, "contests.teams", len(state.Teams))
 }
@@ -120,7 +113,7 @@ func (h handlers) contestNotice(lang string, r *http.Request, state contest.Stat
 		return &headerNotice{Text: h.tr(lang, key), Error: true}
 	}
 	if query.Get(switchedArg) == "1" {
-		return &headerNotice{Text: h.tr(lang, "contests.switched", "name", h.contestName(lang, state))}
+		return &headerNotice{Text: h.tr(lang, "contests.switched", "name", state.Contest.Name)}
 	}
 	return nil
 }
@@ -201,15 +194,10 @@ func (h handlers) createContest(w http.ResponseWriter, r *http.Request) {
 		h.contestFailed(w, "cannot open the new contest", err)
 		return
 	}
-	if _, err := h.saveContestOn(h.Contests.Current(), nameText); err != nil {
-		h.contestFailed(w, "cannot save the new contest", err)
-		return
-	}
 	http.Redirect(w, r, "/setup?"+switchedArg+"=1", http.StatusSeeOther)
 }
 
 func (h handlers) deleteContest(w http.ResponseWriter, r *http.Request) {
-	lang := pickLang(w, r, "en")
 	entry, ok := h.findContest(w, r)
 	if !ok {
 		return
@@ -219,7 +207,7 @@ func (h handlers) deleteContest(w http.ResponseWriter, r *http.Request) {
 		h.contestRefused(w, r, back, "contest_open")
 		return
 	}
-	if strings.TrimSpace(r.FormValue("name")) != h.contestName(lang, entry.Store.State()) {
+	if strings.TrimSpace(r.FormValue("name")) != entry.Store.State().Contest.Name {
 		h.contestRefused(w, r, back, "contest_wrong_name")
 		return
 	}

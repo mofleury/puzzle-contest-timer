@@ -75,6 +75,9 @@ may be lost and every decision is traced; the setup needs editing, CSV round tri
   copied to a USB stick during breaks. Restarting the app is always safe: the state is rebuilt from the setup and the
   log.
 - Several contests are kept, one open at a time, at the same addresses; after a switch, judges sign in again.
+- A contest always has a name, a big screen key and a judges' PIN, from the moment it is made: the first start makes
+  one named "Puzzle contest" (no page has told the language yet), so the organizer can import at once and no page
+  has a "no contest yet" case.
 
 ## Timing
 

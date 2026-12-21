@@ -12,7 +12,6 @@
 
   <div id="judges-tiles" class="judges-tiles" data-refresh-url="/judges/part/tiles?lang={{lang}}" data-refresh-ms="{{$.Header.RefreshMS}}">{{template "judges_tiles" .Tiles}}</div>
 
-  {{if .HasContest}}
   <section class="panel judges-panel" id="judges" data-refresh-url="/judges/part/table?lang={{lang}}" data-refresh-ms="{{$.Header.RefreshMS}}">{{template "judges_table" .Judges}}</section>
 
   <dialog id="pin-dialog" class="confirm-dialog">
@@ -45,9 +44,6 @@
     {{template "route_codes" .ScreenCode}}
     <div class="dialog-actions"><form method="dialog"><button type="submit">{{t "judges.close"}}</button></form></div>
   </dialog>
-  {{else}}
-  <p class="empty">{{t "admin.no_contest"}} <a href="/setup">{{t "live.go_setup"}}</a></p>
-  {{end}}
 
   {{with .TunnelForm}}
   <dialog id="tunnel-dialog" class="route-dialog tunnel-dialog"{{if .Open}} data-open-on-load{{end}}>
@@ -106,7 +102,7 @@
   <p>{{t "judges.screen_text"}}</p>
   <div class="tile-actions">
     <a class="button primary" href="/screen/" target="_blank">{{t "judges.screen_open_here"}}</a>
-    {{if .HasContest}}<button type="button" data-open-dialog="screen-dialog">{{t "judges.screen_other"}}</button>{{end}}
+    <button type="button" data-open-dialog="screen-dialog">{{t "judges.screen_other"}}</button>
   </div>
 </section>
 {{end}}

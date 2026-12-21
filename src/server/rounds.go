@@ -21,12 +21,11 @@ const (
 )
 
 type roundsPage struct {
-	Header     headerView
-	HasContest bool
-	Error      string
-	Cards      []roundCard
-	ToDo       toDoView
-	Rankings   []rankingPanel
+	Header   headerView
+	Error    string
+	Cards    []roundCard
+	ToDo     toDoView
+	Rankings []rankingPanel
 }
 
 type roundCard struct {
@@ -56,11 +55,10 @@ func (h handlers) roundsPage(w http.ResponseWriter, r *http.Request) {
 	state := store.State()
 	now := time.Now()
 	page := roundsPage{
-		Header:     h.header(lang, r, store, viewRounds),
-		HasContest: state.Contest.Name != "",
-		Error:      h.errorMessage(lang, r),
-		Cards:      newRoundCards(state, now),
-		ToDo:       h.newToDoView(lang, state, now),
+		Header: h.header(lang, r, store, viewRounds),
+		Error:  h.errorMessage(lang, r),
+		Cards:  newRoundCards(state, now),
+		ToDo:   h.newToDoView(lang, state, now),
 	}
 	for _, round := range state.Rounds {
 		page.Rankings = append(page.Rankings, newRankingPanel(state, round))

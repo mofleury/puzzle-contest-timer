@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: done; depends on: none; the first start makes a contest named "Puzzle contest", the unnamed state is gone
 Labels:
 
 # 21: Default contest name
@@ -23,10 +23,17 @@ contest menu always has a name, so the first start is the only unnamed case. Pro
 page opens would keep the unnamed state alive until then.
 
 ## State
-Not started.
+Done; the organizer tried it.
 
 ## Open questions
-- The default name: "Puzzle contest", or another.
+-
 
 ## Outcome
-(filled when done)
+- `contest.Store.Found` (`src/contest/found.go`) gives a contest its screen key, judges' PIN and name; the key and PIN
+  generators moved there from the server. `contests.Create` and `contests.Open` (on the open contest) call it;
+  `contests.DefaultName` is "Puzzle contest"; `Create("")` is refused.
+- The setup rules refuse an empty contest name always. The server, templates and translations lost the unnamed case
+  (`no_contest`, `HasContest`, `contests.unnamed`, `admin.title`, `setup.saved.contest_created`).
+- Tests now read the contest's own screen key (`screenKeyOf`): a `ScreenKeyCreated` recorded later is ignored, the
+  first key stays. A fresh contest's log starts with the key and PIN events.
+- The rule is in `docs/design.md`.

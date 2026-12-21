@@ -1,13 +1,10 @@
 package server
 
 import (
-	"crypto/rand"
 	"crypto/subtle"
-	"encoding/base32"
 	"fmt"
 	"net/http"
 	"net/url"
-	"strings"
 	"sync"
 	"time"
 
@@ -62,12 +59,6 @@ func (s *ScreenSightings) latest() (route string, at time.Time, ok bool) {
 		}
 	}
 	return route, at, ok
-}
-
-func newScreenKey() string {
-	key := make([]byte, 16)
-	rand.Read(key)
-	return strings.ToLower(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(key))
 }
 
 type screenView struct {

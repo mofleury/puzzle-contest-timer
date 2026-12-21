@@ -85,12 +85,11 @@ func TestJudgesDisplayShowsOneCodeAtATimeInternetFirst(t *testing.T) {
 func TestWithoutTheTunnelTheCodesOfferOnlyTheLocalNetwork(t *testing.T) {
 	deps := newDeps(t)
 	judgeLiveContest(t, deps)
-	record(t, deps, contest.ScreenKeyCreated{Key: screenKey})
 	body := getOnPort(t, server.NewLocalhostRouter(deps), "/judges").Body.String()
 	for _, dialog := range []string{`<dialog id="judges-display"`, `<dialog id="screen-dialog"`} {
 		page := between(body, dialog, `</dialog>`)
 		assertContains(t, page, `data-route="local-0" aria-pressed="true"`)
-		for _, internet := range []string{`data-route="internet"`, "Internet", screenKey, "Keep this link private"} {
+		for _, internet := range []string{`data-route="internet"`, "Internet", screenKeyOf(deps), "Keep this link private"} {
 			if strings.Contains(page, internet) {
 				t.Errorf("%s offers the internet (%q) without the tunnel:\n%s", dialog, internet, page)
 			}
