@@ -500,7 +500,7 @@ func TestFlagIsWordedUnderItsItemInMaListe(t *testing.T) {
 	deps := newDeps(t)
 	judgePageContest(t, deps)
 	start := deps.Store.State().Rounds[0].Start()
-	otherAt := start.Add(-2 * time.Second)
+	otherAt := start
 	record(t, deps,
 		contest.JudgeSignedIn{JudgeID: "j-other", Name: "Anna", TokenHash: "x"},
 		contest.FinishRecorded{FinishID: "f-anna", Number: 1, TapTime: otherAt, Judge: "j-other"},

@@ -183,6 +183,8 @@ export function flagText(flag, ui) {
     case "early":
       return flag.limit_end ? t("flag_early", { round, time: timeOfDay(Date.parse(flag.limit_end)) })
         : t("flag_early_not_started", { round });
+    case "beforeStart":
+      return t("flag_before_start", { round, time: flag.start ? timeOfDay(Date.parse(flag.start)) : "" });
     case "hasFinish":
       return t("flag_has_finish", { number: flag.number, judge: by, time: otherTime });
     case "counted":

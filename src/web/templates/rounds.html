@@ -45,7 +45,7 @@
     </div>
     <div data-refresh-url="/rounds/ranking/{{.ID}}?lang={{lang}}" data-refresh-seconds="2">{{template "ranking_table" .}}</div>
     {{if .Started}}
-    <details class="start-correction">
+    <details class="start-correction" id="start-correction-{{.ID}}">
       <summary>{{t "admin.correct_start"}}</summary>
       {{if .Corrected}}<p>{{t "admin.corrected"}} {{.Note}}</p>{{end}}
       <form method="post" action="/rounds/{{.ID}}/start-correction" data-inline>
@@ -118,7 +118,8 @@
     {{else if eq .Code "late"}}{{t "flag.late" "elapsed" .Elapsed "limit" .Limit}}
     {{else if eq .Code "counted"}}{{t "flag.counted" "other" (t (print "count." .Other.Mode) "pieces" .Other.Pieces) "other_judge" .Other.Judge}}
     {{else if eq .Code "hasFinish"}}{{t "flag.has_finish" "other_time" .Other.Time "other_judge" .Other.Judge}}
-    {{else if eq .Code "early"}}{{if .LimitEnd}}{{t "flag.early" "limit_end" .LimitEnd}}{{else}}{{t "flag.early_not_started"}}{{end}}{{end}}</p>
+    {{else if eq .Code "early"}}{{if .LimitEnd}}{{t "flag.early" "limit_end" .LimitEnd}}{{else}}{{t "flag.early_not_started"}}{{end}}
+    {{else if eq .Code "beforeStart"}}{{t "flag.before_start" "start" .Start}}{{end}}</p>
   {{template "todo_done"}}
   <form class="todo-panel" method="post" action="/items/{{.ItemID}}/discard" data-decide hidden>
     <label>{{t "live.note"}} <input name="note" placeholder="{{t "todo.note_placeholder"}}" autocomplete="off"></label>
@@ -129,7 +130,7 @@
       <span class="todo-field"><label>{{t "live.new_number"}} <input name="number" inputmode="numeric" size="5" autocomplete="off"></label>
         <button type="submit" formaction="/items/{{.ItemID}}/correct-number">{{t "live.correct_number"}}</button></span>
       {{end}}
-      {{if eq .Code "late"}}
+      {{if or (eq .Code "late") (eq .Code "beforeStart")}}
       <span class="todo-field"><label>{{t "live.new_time"}} <input name="time" value="{{.Time}}" placeholder="{{t "todo.time_placeholder"}}" inputmode="numeric" size="8" autocomplete="off"></label>
         <button type="submit" formaction="/items/{{.ItemID}}/correct-time">{{t "live.correct_time"}}</button></span>
       {{end}}
@@ -148,6 +149,7 @@
     {{if eq .Code "counted"}}<div class="todo-other"><span>{{t "todo.other_count" "count" (t (print "count." .Other.Mode) "pieces" .Other.Pieces) "judge" .Other.Judge}}</span>
       <button type="submit" class="danger" formaction="/items/{{.Other.ItemID}}/discard">{{t "todo.discard_other_count"}}</button></div>{{end}}
     {{if .AddTeam}}<a href="{{.AddTeam}}" target="_blank">{{t "live.add_team"}}</a>{{end}}
+    {{if eq .Code "beforeStart"}}<a href="#ranking-{{$.RoundKey}}" data-open-details="start-correction-{{$.RoundKey}}">{{t "live.correct_round_start"}}</a>{{end}}
     <p class="form-error" role="alert" hidden></p>
   </form>
 </li>

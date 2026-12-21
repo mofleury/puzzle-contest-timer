@@ -127,6 +127,7 @@ type flagReply struct {
 	Time             *string `json:"time"`
 	ElapsedSeconds   int     `json:"elapsed_seconds"`
 	TimeLimitSeconds int     `json:"time_limit_seconds"`
+	Start            *string `json:"start"`
 	LimitEnd         *string `json:"limit_end"`
 	Other            *struct {
 		Item           string  `json:"item"`
@@ -405,8 +406,9 @@ func TestBatchRepliesFlaggedWithTheCodeAndValues(t *testing.T) {
 		finishItem("f2", 1, after(start, 31*time.Minute)),
 		finishItem("f3", 99, after(start, 32*time.Minute)),
 		finishItem("f4", 2, after(start, 100*time.Minute)),
+		finishItem("f6", 2, after(start, -5*time.Minute)),
 	)
-	assertStatuses(t, reply, map[string]string{"f2": "flagged", "f3": "flagged", "f4": "flagged"})
+	assertStatuses(t, reply, map[string]string{"f2": "flagged", "f3": "flagged", "f4": "flagged", "f6": "flagged"})
 
 	dup := reply.Results["f2"].Flag
 	if dup.Code != contest.FlagDup || dup.Item != "finish" || dup.RoundID != "r1" || dup.Number != 1 || dup.ElapsedSeconds != 31*60 || dup.TimeLimitSeconds != 5400 {
@@ -423,6 +425,10 @@ func TestBatchRepliesFlaggedWithTheCodeAndValues(t *testing.T) {
 	}
 	if late := reply.Results["f4"].Flag; late.Code != contest.FlagLate || late.ElapsedSeconds != 100*60 {
 		t.Errorf("late flag %+v", late)
+	}
+	if early := reply.Results["f6"].Flag; early.Code != contest.FlagBeforeStart || early.Start == nil ||
+		*early.Start != start.UTC().Format("2006-01-02T15:04:05.000Z07:00") {
+		t.Errorf("before start flag %+v", early)
 	}
 
 	again := batched(t, router, lea.Token, finishItem("f1", 1, after(start, 30*time.Minute)), finishItem("f5", 1, after(start, 33*time.Minute)))

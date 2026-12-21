@@ -94,6 +94,50 @@ func TestLateFinishIsOutOfTheRankingAndItsCountIsNotFlagged(t *testing.T) {
 	}
 }
 
+func TestFinishBeforeTheStartIsOutOfTheRankingAndItsCountIsNotFlagged(t *testing.T) {
+	events := withTeams(0, fin("f1", 1, 2), count("k1", 1, 100, "placed", 5600), fin("f2", 2, 304))
+	assertCodes(t, events, map[string]string{"f1": contest.FlagBeforeStart})
+	if flag := flagOf(t, events, "f1"); !flag.Start.Equal(at(4)) || flag.Item != contest.ItemFinish || flag.RoundID != "r1" {
+		t.Errorf("flag %+v", flag)
+	}
+	if r := row(t, events, 1); r.Finished || !r.Counted || r.CountID != "k1" || r.Rank != 2 {
+		t.Errorf("team finishing before the start %+v", r)
+	}
+	if r := row(t, events, 2); !r.Finished || r.Rank != 1 {
+		t.Errorf("finisher %+v", r)
+	}
+}
+
+func TestFinishesAfterTheStartCountWhateverTheFinishesBeforeIt(t *testing.T) {
+	events := withTeams(0, fin("f1", 1, 1), fin("f2", 1, 2), fin("f3", 1, 304), fin("f4", 1, 404))
+	assertCodes(t, events, map[string]string{"f1": contest.FlagBeforeStart, "f2": contest.FlagBeforeStart, "f4": contest.FlagDup})
+	if flag := flagOf(t, events, "f4"); flag.Other.ItemID != "f3" {
+		t.Errorf("dup flag %+v", flag)
+	}
+	if r := row(t, events, 1); r.FinishID != "f3" || r.Elapsed != 300*time.Second {
+		t.Errorf("row %+v", r)
+	}
+}
+
+func TestFinishBeforeTheStartClearsWithACorrection(t *testing.T) {
+	early := withTeams(0, fin("f1", 1, 2))
+	for _, c := range []struct {
+		name    string
+		events  run
+		elapsed time.Duration
+	}{
+		{"time corrected", early.then(ev(200, contest.FinishTimeCorrected{FinishID: "f1", Time: at(604)})), 600 * time.Second},
+		{"start corrected", early.then(ev(200, contest.RoundStartCorrected{RoundID: "r1", StartedAt: at(-98)})), 100 * time.Second},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			assertCodes(t, c.events, nil)
+			if r := row(t, c.events, 1); !r.Finished || r.Elapsed != c.elapsed {
+				t.Errorf("row %+v", r)
+			}
+		})
+	}
+}
+
 func TestSeveralCountsKeepTheLatestByPhoneTime(t *testing.T) {
 	events := withTeams(0, count("k1", 1, 150, "placed", 5600), count("k2", 1, 100, "placed", 5500))
 	assertCodes(t, events, map[string]string{"k2": contest.FlagCounted})

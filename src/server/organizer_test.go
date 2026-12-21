@@ -79,6 +79,9 @@ func TestFlagActionsLogTheirDecisionWithTheNoteAndClearTheFlag(t *testing.T) {
 	early := func(start time.Time) []contest.Payload {
 		return []contest.Payload{contest.CountRecorded{ID: "c1", Number: 1, Pieces: 100, Mode: contest.CountPlaced, Judge: "j1", CountedAt: start.Add(10 * minute)}}
 	}
+	beforeStart := func(start time.Time) []contest.Payload {
+		return []contest.Payload{contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(-5 * minute), Judge: "j1"}}
+	}
 	note := url.Values{"note": {"checked with the judge"}}
 	withNote := func(extra url.Values) url.Values {
 		form := url.Values{"note": note["note"]}
@@ -99,6 +102,7 @@ func TestFlagActionsLogTheirDecisionWithTheNoteAndClearTheFlag(t *testing.T) {
 		{"hasFinish, discard the count", hasFinish, "hasFinish", "c1", "discard", note, contest.CountDiscarded{CountID: "c1", Note: "checked with the judge"}},
 		{"hasFinish, discard the finish", hasFinish, "hasFinish", "f1", "discard", note, contest.FinishDiscarded{FinishID: "f1", Note: "checked with the judge"}},
 		{"early, accept", early, "early", "c1", "accept", note, contest.ItemAccepted{ItemID: "c1", Note: "checked with the judge"}},
+		{"beforeStart, discard", beforeStart, "beforeStart", "f1", "discard", note, contest.FinishDiscarded{FinishID: "f1", Note: "checked with the judge"}},
 		{"early, discard", early, "early", "c1", "discard", note, contest.CountDiscarded{CountID: "c1", Note: "checked with the judge"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -146,6 +150,26 @@ func TestLateFinishTimeCorrectionClearsTheFlag(t *testing.T) {
 	}
 	if len(openFlags(deps)) != 0 {
 		t.Errorf("flags %v", openFlags(deps))
+	}
+}
+
+func TestFinishBeforeTheStartIsWordedWithTheStartAndItsCorrections(t *testing.T) {
+	deps := newDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(-5 * time.Minute), Judge: "j1"})
+	router := server.NewLocalhostRouter(deps)
+	res := get(t, router, "/rounds/todo")
+	assertPage(t, res, http.StatusOK, "Before the start", "Finished before the start ("+start.Format(time.TimeOnly)+")", "out of the ranking",
+		`action="/items/f1/correct-time"`, "Correct the time", `href="#ranking-r1" data-open-details="start-correction-r1"`, "Correct the round&#39;s start",
+		"Discard this finish")
+	if strings.Contains(res.Body.String(), "Accept this finish") {
+		t.Error("a finish before the start can be accepted")
+	}
+	assertPage(t, get(t, router, "/rounds/todo", "Accept-Language", "fr"), http.StatusOK, "Avant le départ", "Corriger le départ de la manche")
+
+	assertRedirect(t, post(t, router, "/items/f1/correct-time", url.Values{"time": {start.Add(30 * time.Minute).Format(time.TimeOnly)}}), "/")
+	if len(openFlags(deps)) != 0 {
+		t.Errorf("flags after the time correction %v", openFlags(deps))
 	}
 }
 

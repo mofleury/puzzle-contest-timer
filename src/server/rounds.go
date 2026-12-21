@@ -226,6 +226,7 @@ type flagRow struct {
 	Pieces    int
 	Mode      string
 	Limit     string
+	Start     string
 	LimitEnd  string
 	Other     flagOtherRow
 }
@@ -294,7 +295,7 @@ func (h handlers) flagLine(lang string, state contest.State, names map[int]strin
 		row.AddTeam = "/setup/teams?team=new&number=" + strconv.Itoa(f.Number)
 	}
 	if !f.LimitEnd.IsZero() {
-		row.LimitEnd = laptopClock(f.LimitEnd)
+		row.Start, row.LimitEnd = laptopClock(f.Start), laptopClock(f.LimitEnd)
 	}
 	if c, ok := state.Counts[f.ItemID]; ok {
 		row.Pieces, row.Mode = c.Pieces, c.Mode

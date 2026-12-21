@@ -183,11 +183,13 @@ async function undo(line, button) {
 }
 
 document.addEventListener("click", (event) => {
-  const target = event.target.closest("[data-open-dialog], [data-toggle], [data-open-form], [data-filter], [data-undo]");
+  const target = event.target.closest("[data-open-dialog], [data-open-details], [data-toggle], [data-open-form], [data-filter], [data-undo]");
   if (!target) return;
   const line = target.closest("[data-line]");
   if (target.matches("[data-open-dialog]")) {
     document.getElementById(target.dataset.openDialog).showModal();
+  } else if (target.matches("[data-open-details]")) {
+    document.getElementById(target.dataset.openDetails).open = true;
   } else if (target.matches("[data-toggle]")) {
     setOpen(line, !line.classList.contains("open"));
   } else if (target.matches("[data-open-form]")) {

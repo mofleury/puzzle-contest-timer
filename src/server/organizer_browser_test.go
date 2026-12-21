@@ -315,3 +315,15 @@ func TestRankingPanelOpensFromItsCardAndItsFlagMarkLeadsToTheLine(t *testing.T) 
 	l.waitFor(`getComputedStyle(document.getElementById("ranking-r1")).display === "none"`)
 	l.waitFor(`document.getElementById("todo-f1").classList.contains("open")`)
 }
+
+func TestCorrectingTheStartFromAFinishBeforeItOpensTheStartCorrection(t *testing.T) {
+	deps := newDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(-5 * time.Minute), Judge: "j1"})
+	l := openRoundsView(t, deps, "/")
+
+	l.click(`#todo-f1 [data-toggle]`)
+	l.click(`#todo-f1 [data-open-details]`)
+	l.waitFor(`getComputedStyle(document.getElementById("ranking-r1")).display !== "none"`)
+	l.waitFor(`document.getElementById("start-correction-r1").open`)
+}

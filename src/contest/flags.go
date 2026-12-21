@@ -10,12 +10,13 @@ import (
 // finish or count, so the ranking applies each flag's provisional rule.
 
 const (
-	FlagDup       = "dup"
-	FlagUnknown   = "unknown"
-	FlagLate      = "late"
-	FlagCounted   = "counted"
-	FlagHasFinish = "hasFinish"
-	FlagEarly     = "early"
+	FlagDup         = "dup"
+	FlagUnknown     = "unknown"
+	FlagLate        = "late"
+	FlagCounted     = "counted"
+	FlagHasFinish   = "hasFinish"
+	FlagEarly       = "early"
+	FlagBeforeStart = "beforeStart"
 )
 
 const (
@@ -24,8 +25,8 @@ const (
 )
 
 // Flag is an open flag on one finish or count, with what a phone needs to word it. Time is the item's finish time or
-// phone count time; Elapsed is a finish's elapsed time. LimitEnd is the round's start plus its time limit, zero while
-// the round is not started. RoundID is empty for an unknown number.
+// phone count time; Elapsed is a finish's elapsed time. Start is the round's start and LimitEnd its start plus its time
+// limit, both zero while the round is not started. RoundID is empty for an unknown number.
 type Flag struct {
 	Code      string
 	Item      string
@@ -36,6 +37,7 @@ type Flag struct {
 	Time      time.Time
 	Elapsed   time.Duration
 	TimeLimit time.Duration
+	Start     time.Time
 	LimitEnd  time.Time
 	Other     FlagOther
 }
@@ -121,7 +123,15 @@ func assess(state State) assessment {
 	for _, team := range state.Teams {
 		round := rounds[team.RoundID]
 		var out teamOutcome
-		if finishes := finishesByNumber[team.Number]; len(finishes) > 0 {
+		var finishes []Finish
+		for _, f := range finishesByNumber[team.Number] {
+			if round.Started() && f.Time().Before(round.Start()) {
+				a.flags = append(a.flags, finishFlag(FlagBeforeStart, round, f))
+			} else {
+				finishes = append(finishes, f)
+			}
+		}
+		if len(finishes) > 0 {
 			first := finishes[0]
 			for _, f := range finishes[1:] {
 				a.flags = append(a.flags, withOther(finishFlag(FlagDup, round, f), finishOther(round, first)))
@@ -189,7 +199,7 @@ func countFlag(code string, round Round, c Count) Flag {
 func withRound(f Flag, round Round) Flag {
 	f.RoundID, f.TimeLimit = round.ID, round.TimeLimit
 	if round.Started() {
-		f.LimitEnd = round.Start().Add(round.TimeLimit)
+		f.Start, f.LimitEnd = round.Start(), round.Start().Add(round.TimeLimit)
 	}
 	return f
 }

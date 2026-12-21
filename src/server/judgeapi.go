@@ -413,7 +413,7 @@ func sameMessage(a, b contest.Payload) bool {
 }
 
 // flagData is what the phone needs to word a flag. RoundID is empty for an unknown number; Time is the item's finish
-// time or count time; LimitEnd is null while the round is not started.
+// time or count time; Start and LimitEnd are null while the round is not started.
 type flagData struct {
 	Code             string         `json:"code"`
 	Item             string         `json:"item"`
@@ -422,6 +422,7 @@ type flagData struct {
 	Time             *string        `json:"time"`
 	ElapsedSeconds   int            `json:"elapsed_seconds"`
 	TimeLimitSeconds int            `json:"time_limit_seconds"`
+	Start            *string        `json:"start"`
 	LimitEnd         *string        `json:"limit_end"`
 	Other            *flagOtherData `json:"other"`
 }
@@ -447,6 +448,7 @@ func newFlagData(state contest.State, flag contest.Flag, judgeID string) *flagDa
 		Time:             optionalAPITime(flag.Time),
 		ElapsedSeconds:   int(flag.Elapsed / time.Second),
 		TimeLimitSeconds: int(flag.TimeLimit / time.Second),
+		Start:            optionalAPITime(flag.Start),
 		LimitEnd:         optionalAPITime(flag.LimitEnd),
 	}
 	if other := flag.Other; other.ItemID != "" {
