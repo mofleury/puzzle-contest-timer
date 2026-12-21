@@ -259,7 +259,7 @@ func TestStartLogsTheLaptopTimeAndASecondStartChangesNothing(t *testing.T) {
 		t.Error("a second Start moved the start")
 	}
 	assertRefused(t, router, post(t, router, "/rounds/r9/start", url.Values{}), "This round does not exist.")
-	assertPage(t, get(t, router, "/"), http.StatusOK, "Started at ", "Correct the start time")
+	assertPage(t, get(t, router, "/"), http.StatusOK, "left · started at ", "Correct the start time", `href="#ranking-r1"`)
 }
 
 func TestStartCorrectionSetsTheTimeOfDayOnTheStartDate(t *testing.T) {

@@ -17,7 +17,8 @@ func TestEveryOrganizerPageHasTheSameHeaderWithItsViewCurrent(t *testing.T) {
 	router := server.NewLocalhostRouter(deps)
 	for _, page := range []struct{ path, current string }{
 		{"/", `<a href="/" aria-current="page">Rounds</a>`},
-		{"/tunnel-setup", `<a href="/#judges" aria-current="page">Judges and devices</a>`},
+		{"/live", `<a href="/live#judges" aria-current="page">Judges and devices</a>`},
+		{"/tunnel-setup", `<a href="/live#judges" aria-current="page">Judges and devices</a>`},
 		{"/log", `<a href="/log" aria-current="page">Log</a>`},
 		{"/history/item/f1", `<a href="/log" aria-current="page">Log</a>`},
 		{"/history/team/1", `<a href="/log" aria-current="page">Log</a>`},
@@ -27,7 +28,7 @@ func TestEveryOrganizerPageHasTheSameHeaderWithItsViewCurrent(t *testing.T) {
 		t.Run(page.path, func(t *testing.T) {
 			res := get(t, router, page.path)
 			assertPage(t, res, http.StatusOK, `<header class="app-header`, page.current, `title="Puzzle day, 2026-12-20">Puzzle day</div>`,
-				`href="/"`, `href="/#judges"`, `href="/log"`, `href="/setup"`, `id="app-status"`, `hreflang="fr"`)
+				`href="/"`, `href="/live#judges"`, `href="/log"`, `href="/setup"`, `id="app-status"`, `hreflang="fr"`)
 			header := between(res.Body.String(), `<header class="app-header`, `</header>`)
 			for _, action := range []string{`/screen/`, `/badges`, "Set up the tunnel"} {
 				if strings.Contains(header, action) {
@@ -46,7 +47,7 @@ func TestHeaderStatusLeadsToWhereEachThingIsHandled(t *testing.T) {
 	start := liveContest(t, deps)
 	router := server.NewLocalhostRouter(deps)
 	assertPage(t, get(t, router, "/header/status"), http.StatusOK,
-		`href="/#flags" title="To do: 0"`, `href="/tunnel-setup" title="Tunnel: off"`, `status-alert`, `href="/#judges" title="Clocks in sync"`)
+		`href="/#todo" title="To do: 1"`, `href="/tunnel-setup" title="Tunnel: off"`, `status-alert`, `href="/live#judges" title="Clocks in sync"`)
 	if got := get(t, router, "/header/status"); strings.Contains(got.Body.String(), "<html") {
 		t.Error("the fragment has a layout")
 	}
@@ -55,14 +56,15 @@ func TestHeaderStatusLeadsToWhereEachThingIsHandled(t *testing.T) {
 		contest.JudgeSignedIn{JudgeID: "j1", Name: "Judith", TokenHash: "h1"},
 		contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), ClockGapMS: -1500, Judge: "j1"},
 	)
-	assertPage(t, get(t, router, "/header/status"), http.StatusOK, `href="/#flags" title="To do: 1"`, `href="/#judge-j1" title="Clock off: Judith"`)
-	assertPage(t, get(t, router, "/"), http.StatusOK, `<tr id="judge-j1">`, `id="flags"`, `id="judges"`)
+	assertPage(t, get(t, router, "/header/status"), http.StatusOK, `href="/#todo" title="To do: 2"`, `href="/live#judge-j1" title="Clock off: Judith"`)
+	assertPage(t, get(t, router, "/live"), http.StatusOK, `<tr id="judge-j1">`, `id="judges"`)
+	assertPage(t, get(t, router, "/"), http.StatusOK, `id="todo"`)
 
 	record(t, deps,
 		contest.JudgeSignedIn{JudgeID: "j2", Name: "Jules", TokenHash: "h2"},
 		contest.FinishRecorded{FinishID: "f2", Number: 2, TapTime: start.Add(20 * time.Minute), ClockGapMS: 2000, Judge: "j2"},
 	)
-	assertPage(t, get(t, router, "/header/status?lang=fr"), http.StatusOK, `href="/#judges" title="2 horloges décalées"`, "À faire : 1", "Tunnel : inactif")
+	assertPage(t, get(t, router, "/header/status?lang=fr"), http.StatusOK, `href="/live#judges" title="2 horloges décalées"`, "À faire : 2", "Tunnel : inactif")
 }
 
 func between(text, from, to string) string {

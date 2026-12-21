@@ -1,0 +1,217 @@
+// The rounds view: the cards' clocks, the start dialogs and the to-do list. The list is fetched again every 2 s and
+// merged in place: a line the organizer has open, or has decided, stays where it is with what is typed in it, until
+// the page is reloaded. Decisions are sent with fetch, so a refused one keeps what was typed and shows why beside it.
+
+const todoRefreshMs = 2000;
+const todoBody = document.getElementById("todo-body");
+let filter = "all";
+
+const clockText = (ms) => {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${Math.floor(seconds / 3600)}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`;
+};
+
+const timeOfDay = (date) => date.toTimeString().slice(0, 8);
+
+function tickClocks() {
+  for (const card of document.querySelectorAll("[data-start-ms]")) {
+    const elapsedMs = Date.now() - Number(card.dataset.startMs);
+    const clock = card.querySelector("[data-clock]");
+    if (clock) clock.textContent = clockText(elapsedMs);
+    const stage = card.querySelector("[data-stage-template]");
+    const remainingMs = Number(card.dataset.limitMs) - elapsedMs;
+    if (stage && remainingMs > 0) stage.textContent = stage.dataset.stageTemplate.replace("%R", clockText(remainingMs));
+  }
+}
+
+const isKept = (line) =>
+  line.classList.contains("open") || line.classList.contains("decided") || line.querySelector(".open, .decided") !== null;
+
+// merge puts the fresh lines into the list, keeping the kept lines (and their nodes, so focus and typing survive) in
+// their place; a kept line that is no longer to do stays after the line it followed.
+function merge(list, freshList) {
+  const fresh = new Map([...freshList.children].map((line) => [line.dataset.line, line]));
+  const old = [...list.children];
+  const kept = new Map(old.filter(isKept).map((line) => [line.dataset.line, line]));
+  const order = [...fresh.keys()];
+  let anchor = null;
+  for (const line of old) {
+    const id = line.dataset.line;
+    if (fresh.has(id) && !kept.has(id)) {
+      anchor = id;
+    } else if (kept.has(id)) {
+      if (!fresh.has(id)) order.splice(anchor === null ? 0 : order.indexOf(anchor) + 1, 0, id);
+      anchor = id;
+    }
+  }
+  for (const line of old) {
+    if (!kept.has(line.dataset.line)) line.remove();
+  }
+  for (const [id, line] of kept) {
+    if (!line.matches("[data-group]")) continue;
+    const freshLine = fresh.get(id);
+    if (freshLine) line.querySelector("[data-group-text]").textContent = freshLine.querySelector("[data-group-text]").textContent;
+    merge(line.querySelector("[data-lines]"), freshLine?.querySelector("[data-lines]") ?? document.createElement("ul"));
+  }
+  let next = list.firstElementChild;
+  for (const id of order) {
+    const line = kept.get(id) ?? document.importNode(fresh.get(id), true);
+    if (line === next) {
+      next = next.nextElementSibling;
+    } else {
+      list.insertBefore(line, next);
+    }
+  }
+}
+
+function applyFilter() {
+  for (const button of todoBody.querySelectorAll("[data-filter]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.filter === filter));
+  }
+  const list = todoBody.querySelector(".todo-list");
+  for (const line of list.children) {
+    line.hidden = filter !== "all" && line.dataset.round !== filter;
+  }
+  todoBody.querySelector(".todo-empty").hidden = list.children.length > 0;
+}
+
+async function refreshToDo() {
+  try {
+    const response = await fetch(todoBody.dataset.todoUrl, { cache: "no-store" });
+    if (response.ok) {
+      const fresh = document.createElement("template");
+      fresh.innerHTML = await response.text();
+      todoBody.querySelector(".todo-filters").replaceWith(document.importNode(fresh.content.querySelector(".todo-filters"), true));
+      merge(todoBody.querySelector(".todo-list"), fresh.content.querySelector(".todo-list"));
+      applyFilter();
+      todoBody.dispatchEvent(new CustomEvent("refreshed"));
+    }
+  } catch {
+    // Offline or the laptop is restarting: the list stays as it is until a fetch succeeds.
+  }
+  setTimeout(refreshToDo, todoRefreshMs);
+}
+
+function setOpen(line, open) {
+  line.classList.toggle("open", open);
+  const toggle = line.querySelector(":scope > .todo-head [data-toggle]");
+  if (toggle) toggle.setAttribute("aria-expanded", String(open));
+  const panel = line.querySelector(":scope > .todo-panel, :scope > .todo-teams");
+  if (panel) panel.hidden = !open;
+}
+
+function openForm(row, kind) {
+  let open = false;
+  for (const form of row.querySelectorAll(":scope > .todo-panel")) {
+    form.hidden = form.dataset.form !== kind || !form.hidden;
+    if (!form.hidden) {
+      open = true;
+      for (const input of form.querySelectorAll("[data-now]")) input.value = timeOfDay(new Date());
+      form.querySelector("input:not([type=hidden])")?.focus();
+    }
+  }
+  row.classList.toggle("open", open);
+}
+
+function showLine(id) {
+  const line = document.getElementById(id);
+  if (!line || !line.matches("[data-line]")) return;
+  filter = "all";
+  applyFilter();
+  if (!isKept(line)) setOpen(line, true);
+  line.scrollIntoView({ block: "center" });
+}
+
+async function post(url, body) {
+  const response = await fetch(url, {
+    method: "POST",
+    body,
+    headers: { Accept: "application/json" },
+  });
+  if (response.ok || response.status === 422) return { ok: response.ok, answer: await response.json() };
+  throw new Error(response.statusText);
+}
+
+function showDecided(line, answer) {
+  line.classList.remove("open");
+  line.classList.add("decided");
+  for (const panel of line.querySelectorAll(":scope > .todo-panel, :scope > .todo-teams")) panel.hidden = true;
+  const done = line.querySelector(":scope > .todo-done");
+  done.querySelector(".todo-done-text").textContent = answer.done;
+  done.querySelector("[data-undo]").hidden = !answer.undo;
+  done.hidden = false;
+  line.undo = answer.undo;
+}
+
+async function submit(form, submitter) {
+  const error = form.querySelector(".form-error");
+  const buttons = form.querySelectorAll("button");
+  for (const button of buttons) button.disabled = true;
+  try {
+    const { ok, answer } = await post(submitter?.getAttribute("formaction") || form.getAttribute("action"), new URLSearchParams(new FormData(form, submitter)));
+    if (!ok) {
+      error.textContent = answer.error;
+      error.hidden = false;
+    } else if (form.matches("[data-inline]")) {
+      location.reload();
+    } else {
+      error.hidden = true;
+      showDecided(form.closest("[data-line]"), answer);
+    }
+  } catch {
+    error.textContent = todoBody.dataset.notSaved;
+    error.hidden = false;
+  } finally {
+    for (const button of buttons) button.disabled = false;
+  }
+}
+
+async function undo(line, button) {
+  button.disabled = true;
+  try {
+    const { ok } = await post(line.undo.url, new URLSearchParams(line.undo.fields));
+    if (ok) {
+      line.classList.remove("decided");
+      line.querySelector(":scope > .todo-done").hidden = true;
+    }
+  } catch {
+    line.querySelector(".todo-done-text").textContent = todoBody.dataset.notSaved;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+document.addEventListener("click", (event) => {
+  const target = event.target.closest("[data-open-dialog], [data-toggle], [data-open-form], [data-filter], [data-undo]");
+  if (!target) return;
+  const line = target.closest("[data-line]");
+  if (target.matches("[data-open-dialog]")) {
+    document.getElementById(target.dataset.openDialog).showModal();
+  } else if (target.matches("[data-toggle]")) {
+    setOpen(line, !line.classList.contains("open"));
+  } else if (target.matches("[data-open-form]")) {
+    openForm(line, target.dataset.openForm);
+  } else if (target.matches("[data-filter]")) {
+    filter = target.dataset.filter;
+    applyFilter();
+  } else if (target.matches("[data-undo]")) {
+    undo(line, target);
+  }
+});
+
+document.addEventListener("submit", (event) => {
+  const form = event.target;
+  if (!form.matches("[data-decide], [data-inline]")) return;
+  event.preventDefault();
+  submit(form, event.submitter);
+});
+
+tickClocks();
+setInterval(tickClocks, 1000);
+if (todoBody) {
+  applyFilter();
+  setTimeout(refreshToDo, todoRefreshMs);
+  addEventListener("hashchange", () => showLine(location.hash.slice(1)));
+  if (location.hash) showLine(location.hash.slice(1));
+}

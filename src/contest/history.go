@@ -38,6 +38,8 @@ func ItemOf(p Payload) (string, bool) {
 		return p.FinishID, true
 	case ItemAccepted:
 		return p.ItemID, true
+	case ItemAcceptanceWithdrawn:
+		return p.ItemID, true
 	}
 	return "", false
 }
@@ -51,7 +53,7 @@ func DecisionKind(p Payload) string {
 		return DecisionNumber
 	case FinishTimeCorrected:
 		return DecisionTime
-	case ItemAccepted:
+	case ItemAccepted, ItemAcceptanceWithdrawn:
 		return DecisionAccepted
 	}
 	return ""

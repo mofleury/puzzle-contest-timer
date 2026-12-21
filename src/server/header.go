@@ -2,6 +2,7 @@ package server
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
 	"github.com/mofleury/puzzle-contest-timer/web"
@@ -50,7 +51,7 @@ type headerStatus struct {
 
 var headerViews = []headerLink{
 	{Key: viewRounds, URL: "/"},
-	{Key: viewJudges, URL: "/#judges"},
+	{Key: viewJudges, URL: "/live#judges"},
 	{Key: viewLog, URL: "/log"},
 	{Key: viewSetup, URL: "/setup"},
 }
@@ -81,10 +82,10 @@ func (h handlers) header(lang string, r *http.Request, current string) headerVie
 
 func (h handlers) headerStatus(lang string, state contest.State) headerStatus {
 	status := headerStatus{
-		ToDo:         openToDo(state),
+		ToDo:         openToDo(state, time.Now()),
 		Tunnel:       string(h.Tunnel.Runner.State().Status),
 		RefreshURL:   "/header/status?lang=" + lang,
-		ClockURL:     "/#judges",
+		ClockURL:     "/live#judges",
 		RefreshEvery: liveRefreshSeconds,
 	}
 	status.TunnelText = h.tr(lang, "tunnel.status."+status.Tunnel)
@@ -97,13 +98,10 @@ func (h handlers) headerStatus(lang string, state contest.State) headerStatus {
 	status.ClocksOff = len(off)
 	if len(off) == 1 {
 		status.ClockJudge = off[0].Name
-		status.ClockURL = "/#" + judgeRowID(off[0].ID)
+		status.ClockURL = "/live#" + judgeRowID(off[0].ID)
 	}
 	return status
 }
-
-// openToDo is the count the header shows; the rounds view's to-do list must count the same lines.
-func openToDo(state contest.State) int { return len(contest.Flags(state)) }
 
 func judgeRowID(id string) string { return "judge-" + id }
 

@@ -37,7 +37,7 @@ func (h handlers) doNewPin() error {
 }
 
 func (h handlers) signOutJudge(w http.ResponseWriter, r *http.Request) {
-	h.redirectAfter(w, r, h.doSignOutJudge(r.PathValue("id")))
+	h.redirectTo(w, r, "/live", h.doSignOutJudge(r.PathValue("id")))
 }
 
 func (h handlers) doSignOutJudge(id string) error {

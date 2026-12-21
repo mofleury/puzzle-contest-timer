@@ -120,6 +120,18 @@ func (p ItemAccepted) apply(state *State, at time.Time) {
 	decide(state, p.ItemID, func(d *ItemDecisions) { d.Accepted.decide(at, p.Note, true) })
 }
 
+// ItemAcceptanceWithdrawn takes back the acceptance of a late finish or an early count: it is flagged again.
+type ItemAcceptanceWithdrawn struct {
+	ItemID string `json:"item_id"`
+	Note   string `json:"note,omitempty"`
+}
+
+func (ItemAcceptanceWithdrawn) Kind() string { return "item_acceptance_withdrawn" }
+
+func (p ItemAcceptanceWithdrawn) apply(state *State, at time.Time) {
+	decide(state, p.ItemID, func(d *ItemDecisions) { d.Accepted.decide(at, p.Note, false) })
+}
+
 // FinishAdded is a finish the organizer records by hand; its finish ID is made by the caller.
 type FinishAdded struct {
 	FinishID string    `json:"finish_id"`

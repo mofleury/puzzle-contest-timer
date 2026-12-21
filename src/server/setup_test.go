@@ -72,7 +72,7 @@ func TestLivePageShowsTheTunnelStateAndItsJudgeQRCodeOnlyWhileUp(t *testing.T) {
 			judgeLiveContest(t, deps)
 			fake := newFake(t, tc.state)
 			deps.Tunnel.Runner.Start(fake)
-			res := getOnPort(t, server.NewLocalhostRouter(deps), "/")
+			res := getOnPort(t, server.NewLocalhostRouter(deps), "/live")
 			assertPage(t, res, http.StatusOK, tc.wantTexts...)
 			tunnelLink := `<a href="` + fake.URL() + `/judge/#pin=123456">`
 			if got := strings.Contains(res.Body.String(), tunnelLink); got != tc.wantQR {
@@ -85,16 +85,16 @@ func TestLivePageShowsTheTunnelStateAndItsJudgeQRCodeOnlyWhileUp(t *testing.T) {
 func TestLivePageSaysTheTunnelIsNotSetUpWithoutConfig(t *testing.T) {
 	deps := newDeps(t)
 	judgeLiveContest(t, deps)
-	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/"), http.StatusOK,
+	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/live"), http.StatusOK,
 		"Tunnel: <strong>off</strong> (not set up yet)", `href="/tunnel-setup"`)
-	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/?lang=fr"), http.StatusOK,
+	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/live?lang=fr"), http.StatusOK,
 		"Tunnel : <strong>inactif</strong> (pas encore configuré)", "Configurer le tunnel")
 }
 
 func TestLivePageLocalJudgeQRCodesCarryThePin(t *testing.T) {
 	deps := newDeps(t)
 	judgeLiveContest(t, deps)
-	res := getOnPort(t, server.NewLocalhostRouter(deps), "/")
+	res := getOnPort(t, server.NewLocalhostRouter(deps), "/live")
 	assertPage(t, res, http.StatusOK, "Local network")
 	local := regexp.MustCompile(`<a href="http://[0-9.]+:8080/judge/#pin=123456">`).FindAllString(res.Body.String(), -1)
 	if len(local) == 0 {
@@ -207,7 +207,7 @@ func TestSaveAndTestShowsTheAgentsError(t *testing.T) {
 		openWith(&deps, failingTunnel{err: errors.New("ERR_NGROK_8012: domain not reserved")})
 		res := post(t, server.NewLocalhostRouter(deps), "/tunnel-setup", url.Values{"authtoken": {"token"}, "address": {"https://name.ngrok-free.dev"}})
 		assertPage(t, res, http.StatusOK, "The tunnel did not open: ERR_NGROK_8012: domain not reserved")
-		assertPage(t, get(t, server.NewLocalhostRouter(deps), "/"), http.StatusOK, "Tunnel: <strong>off</strong> (ERR_NGROK_8012: domain not reserved)")
+		assertPage(t, get(t, server.NewLocalhostRouter(deps), "/live"), http.StatusOK, "Tunnel: <strong>off</strong> (ERR_NGROK_8012: domain not reserved)")
 	})
 }
 

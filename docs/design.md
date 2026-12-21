@@ -109,7 +109,8 @@ updates the state. The setup is not events ([Setup and its edits](#setup-and-its
   judge PIN renewed, screen key created.
 - Judge messages, logged as received: finish, cancel, count.
 - Organizer decisions: `finish_discarded`, `count_discarded`, `finish_restored`, `count_restored`,
-  `finish_number_corrected`, `finish_time_corrected`, `item_accepted`, `finish_added`, `count_added`.
+  `finish_number_corrected`, `finish_time_corrected`, `item_accepted`, `item_acceptance_withdrawn` (the Undo of an
+  acceptance: the item is flagged again), `finish_added`, `count_added`.
 - Every event carries the laptop time at which it was logged. Decisions carry the ID of the finish or count they act
   on and an optional note.
 - No event carries an aggregated or partial state.
@@ -166,7 +167,28 @@ A count next to a late finish that is not accepted is the normal case and is not
   list), the tunnel's state (red when off, amber while reconnecting, to the tunnel setup) and the judges' clocks
   ("Horloge décalée : Léa" to that judge's row, "2 horloges décalées" to the judges). Actions (open the big screen,
   print badges) are in the pages, never in the header.
-- **Flag list** per round. Each flag shows the item, the reason, the judge, the time and its action buttons.
+- **Rounds** (the page at `/`): a card per round above one to-do list for all rounds.
+  - A card shows the round's name, its clock (elapsed time) and stage ("Pas démarrée", the remaining time while
+    running, "Temps limite atteint"), and its count of open to-do lines; Start before the start, opening a confirmation
+    that says a start cannot be undone, only corrected; Ranking after it.
+  - The to-do list holds the unknown numbers ("Sans manche"), then round by round each round's flags oldest first
+    and, once its time limit is reached, one line for its teams with neither a finish nor a count nor an open flag
+    ("Solo : 23 équipes encore à compter"), which unfolds to the teams, each with add a count or add a finish (the
+    time preset to now). Filters by round; each line tagged with its round. A grouped line counts as one line, in the
+    header's count and on the cards.
+  - A line opens its own decision panel with its own note; actions on the line's item, destructive ones in red; the
+    other item of a flag (the earlier finish, the team's finish, the other count) in a box apart. A decision is sent
+    without leaving the page: when it succeeds the line greys in place, saying what was decided, with Undo on the
+    line, and stays there (through the live refresh) until the page is reloaded; when it is refused, what was typed
+    stays and the reason shows in the panel. The list refreshes every 2 s while a panel is open, keeping that line,
+    what is typed in it and the focus.
+  - Undo records the reverse decision: a restore for a discard, `item_acceptance_withdrawn` for an acceptance, a
+    correction back to the previous number or exact time, a discard for a finish or count added by hand.
+  - The ranking opens in a side panel from its card, with the CSV export and the start correction (folded); a flag
+    mark on a row leads to its to-do line; a team's number leads to its events in the log.
+  - Time fields are text, 24 h (`hh:mm:ss`, `hh:mm` accepted), never the browser's time widget.
+- **Judges and devices** (for now the page at `/live`, which also holds the recent activity): the tunnel's state,
+  the big screen's link, the judges and their QR codes.
 - **Recent activity**: each finish and count with its time and its arrival time; items arriving more than 30 s after
   they happened are marked "arrived late (+12 min)".
 - **Judges**: name, sign-in time, last message time, latest clock gap (red beyond 1 s), number of items, sign out.

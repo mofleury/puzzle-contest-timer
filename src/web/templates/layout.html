@@ -29,7 +29,7 @@
 
 {{define "header_status"}}
 {{- $todo := t "header.todo" "count" .ToDo -}}
-<a class="status-slot status-todo {{if .ToDo}}status-alert{{else}}status-calm{{end}}" href="/#flags" title="{{$todo}}">{{$todo}}</a>
+<a class="status-slot status-todo {{if .ToDo}}status-alert{{else}}status-calm{{end}}" href="/#todo" title="{{$todo}}">{{$todo}}</a>
 {{- $tunnel := print (t "admin.tunnel") " " .TunnelText -}}
 <a class="status-slot status-tunnel {{if eq .Tunnel "up"}}status-fine{{else if eq .Tunnel "off"}}status-alert{{else}}status-warn{{end}}" href="/tunnel-setup" title="{{$tunnel}}">{{$tunnel}}</a>
 {{- $clock := t "header.clocks_ok" -}}

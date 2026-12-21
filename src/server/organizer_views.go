@@ -12,137 +12,13 @@ import (
 	"github.com/mofleury/puzzle-contest-timer/contest"
 )
 
-// The views of the live page's parts, built from the state and the events (for arrival times).
+// The views of Live's parts and the round export, built from the state and the events (for arrival times).
 
 const (
 	activityLimit   = 50
 	lateArrival     = 30 * time.Second
 	clockGapLimitMS = 1000
 )
-
-type flagsView struct {
-	Groups []flagGroup
-}
-
-type flagGroup struct {
-	Round string
-	Flags []flagRow
-}
-
-type flagRow struct {
-	Code       string
-	Item       string
-	ItemID     string
-	Number     int
-	Names      string
-	Judge      string
-	Time       string
-	Elapsed    string
-	Pieces     int
-	Mode       string
-	Limit      string
-	LimitEnd   string
-	Other      flagOtherRow
-	HistoryURL string
-	TeamURL    string
-}
-
-type flagOtherRow struct {
-	ItemID  string
-	Judge   string
-	Time    string
-	Elapsed string
-	Pieces  int
-	Mode    string
-}
-
-func (h handlers) newFlagsView(lang string, state contest.State) flagsView {
-	names := teamNames(state)
-	byRound := map[string][]flagRow{}
-	for _, f := range contest.Flags(state) {
-		row := flagRow{
-			Code: f.Code, Item: f.Item, ItemID: f.ItemID, Number: f.Number, Names: names[f.Number],
-			Judge: h.judgeName(lang, state, f.Judge), Time: laptopClock(f.Time), Elapsed: clockText(f.Elapsed),
-			Limit: clockText(f.TimeLimit), HistoryURL: historyItemURL(f.ItemID), TeamURL: historyTeamURL(f.Number),
-			Other: flagOtherRow{
-				ItemID: f.Other.ItemID, Judge: h.judgeName(lang, state, f.Other.Judge), Time: laptopClock(f.Other.Time),
-				Elapsed: clockText(f.Other.Elapsed), Pieces: f.Other.Pieces, Mode: f.Other.Mode,
-			},
-		}
-		if !f.LimitEnd.IsZero() {
-			row.LimitEnd = laptopClock(f.LimitEnd)
-		}
-		if c, ok := state.Counts[f.ItemID]; ok {
-			row.Pieces, row.Mode = c.Pieces, c.Mode
-		}
-		byRound[f.RoundID] = append(byRound[f.RoundID], row)
-	}
-	var view flagsView
-	if rows := byRound[""]; len(rows) > 0 {
-		view.Groups = append(view.Groups, flagGroup{Round: h.tr(lang, "live.unknown_numbers"), Flags: rows})
-	}
-	for _, round := range state.Rounds {
-		if rows := byRound[round.ID]; len(rows) > 0 {
-			view.Groups = append(view.Groups, flagGroup{Round: round.Name, Flags: rows})
-		}
-	}
-	return view
-}
-
-type rankingView struct {
-	Rounds []rankingRound
-}
-
-type rankingRound struct {
-	ID        string
-	Name      string
-	OpenFlags int
-	Rows      []rankingRow
-}
-
-type rankingRow struct {
-	Rank         int
-	Number       int
-	Names        string
-	Finished     bool
-	LateAccepted bool
-	Time         string
-	TapTime      string
-	Counted      bool
-	PiecesPlaced int
-	Flagged      bool
-	ItemURL      string
-	TeamURL      string
-}
-
-func newRankingView(state contest.State) rankingView {
-	var view rankingView
-	for _, round := range state.Rounds {
-		flags := contest.RoundFlags(state, round.ID)
-		flagged := map[int]bool{}
-		for _, f := range flags {
-			flagged[f.Number] = true
-		}
-		out := rankingRound{ID: round.ID, Name: round.Name, OpenFlags: len(flags)}
-		for _, team := range contest.Ranking(state, round.ID) {
-			row := rankingRow{
-				Rank: team.Rank, Number: team.Number, Names: team.Names, Finished: team.Finished,
-				LateAccepted: team.LateAccepted, Time: clockText(team.Elapsed), Counted: team.Counted,
-				PiecesPlaced: team.PiecesPlaced, Flagged: flagged[team.Number], TeamURL: historyTeamURL(team.Number),
-			}
-			switch {
-			case team.Finished:
-				row.ItemURL = historyItemURL(team.FinishID)
-				row.TapTime = tapTimeIfChanged(state, round, team.FinishID)
-			case team.Counted:
-				row.ItemURL = historyItemURL(team.CountID)
-			}
-			out.Rows = append(out.Rows, row)
-		}
-		view.Rounds = append(view.Rounds, out)
-	}
-	return view
-}
 
 // tapTimeIfChanged is the judge tap time, as elapsed time, of a finish whose time was adjusted or corrected.
 func tapTimeIfChanged(state contest.State, round contest.Round, finishID string) string {

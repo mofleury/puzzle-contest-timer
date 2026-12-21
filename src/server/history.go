@@ -278,6 +278,8 @@ func noteOf(p contest.Payload) string {
 		return p.Note
 	case contest.ItemAccepted:
 		return p.Note
+	case contest.ItemAcceptanceWithdrawn:
+		return p.Note
 	case contest.FinishAdded:
 		return p.Note
 	case contest.CountAdded:
@@ -316,6 +318,8 @@ func (h handlers) change(lang string, state contest.State, p contest.Payload, ru
 		return h.tr(lang, "history.restored")
 	case contest.ItemAccepted:
 		return h.tr(lang, "history.accepted")
+	case contest.ItemAcceptanceWithdrawn:
+		return h.tr(lang, "history.acceptance_withdrawn")
 	case contest.FinishNumberCorrected:
 		before := "?"
 		if run.known {
