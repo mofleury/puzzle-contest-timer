@@ -130,3 +130,21 @@ Taken by the subagent within the decided approach, accepted by the orchestrator:
 	(not unsaved edits); absent for a new team.
 - **A badge**: the number large, then the team name if it has one, else its participants' names, then the round
 	small; today's print layout (two per A4 page) kept.
+
+## 08_organizer_rework/04_setup_tooling/02_csv_round_trip
+
+- **The file**: columns `number, round, team name, participant` in English whatever the page's language (matched
+	ignoring case), one row per participant; the round by its name; exported with `;` and a UTF-8 byte order mark so a
+	French Excel opens it in columns, as `teams.csv`; the import reads `,` or `;`.
+- **Matching**: a team by its number (a new number is a removal plus an addition); a participant by name, ignoring
+	case and extra spaces; a file never renames a participant, a new spelling creates one.
+- **Removed**: a team missing from the file is deleted (refused for a started round); a participant left in no team
+	is kept. **Changed**: another round, team name or set of members (order ignored).
+- **Refused, never skipped**: rows of one number disagreeing on round or team name, a bad number, a row with no
+	participant, a participant twice in a team or in two teams of a round, a file with no rows (so the blank template
+	cannot wipe the teams); any refused line refuses the whole import, the lines listed.
+- **Automatic numbers** skip the numbers of the file and of every current team, so a number freed by the import is
+	not reused.
+- **Flow**: upload → preview (added, changed with old and new, removed, participants created; or the refused lines)
+	→ Confirm, re-checked against the setup as it is then; nothing held on the server; Undo after the import.
+- **Wording** proposed by the subagent and accepted; listed in the task's Outcome.
