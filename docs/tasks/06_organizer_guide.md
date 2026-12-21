@@ -1,4 +1,4 @@
-Status: todo; depends on: 15_release_workflow
+Status: todo; depends on: none
 Labels:
 
 # 06: Organizer guide
@@ -7,8 +7,8 @@ Labels:
 developer at hand.
 
 ## Done when
-- She downloads the app for her laptop from a GitHub Release (task 15: Windows, macOS Intel and Apple Silicon,
-  unsigned).
+- She downloads the app for her laptop from a GitHub Release (Windows, macOS Intel and Apple Silicon, Linux,
+  unsigned; the version shows in the organizer pages' footer).
 - A guide (French first, English kept; a doc or a PDF she can keep) covers: downloading the app and the first start
   (Windows SmartScreen, or macOS Gatekeeper's "unidentified developer" and how to open it anyway); where the data
   folder and `config.json` live and how to back them up; the ngrok account and the tunnel setup page; the firewall

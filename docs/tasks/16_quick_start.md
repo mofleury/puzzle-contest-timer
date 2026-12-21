@@ -1,4 +1,4 @@
-Status: todo; depends on: 15_release_workflow
+Status: todo; depends on: none
 Labels:
 
 # 16: Quick start and demo CSV
@@ -22,8 +22,8 @@ teams, run a round, record a finish from a phone, see the big screen.
 
 ## Approach
 The quick start is for strangers, in English, five minutes; the organizer guide (task 06) is for the organizer, in
-French, the whole contest day. Write this one first: the guide can start from its outline. The release zip's contents
-are task 15's: this task adds the demo CSVs to them.
+French, the whole contest day. Write this one first: the guide can start from its outline. The release zips are packed by
+`release.sh` (the executable, `LICENSE`, `THIRD_PARTY_NOTICES.txt`): this task adds the demo CSVs to them.
 
 ## State
 Not started.

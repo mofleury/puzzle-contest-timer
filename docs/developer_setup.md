@@ -63,6 +63,8 @@ From the repository root:
   tests (formatting, vet, compiling), about 10 s.
 - `./build.sh`: the executables for Windows, macOS and Linux in `dist/`. Stop a running `dist/` executable first They show
   the version `dev` in the organizer pages' footer; `VERSION=v0.1.0 ./build.sh` stamps another.
+- A new script is made executable in git, `git update-index --chmod=+x <script>`: `chmod` on the Windows drive does
+  not reach git, and the GitHub runner then fails with exit 126.
 - `./release.sh v0.1.0`: `build.sh` with that version, then one zip per platform in `dist/release/`, each with the
   executable, `LICENSE` and `THIRD_PARTY_NOTICES.txt` (the licences of the Go code built in, gathered at each run).
 
