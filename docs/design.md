@@ -206,8 +206,6 @@ A count next to a late finish that is not accepted is the normal case and is not
     internet (the first local address while the tunnel is down), the big screen's on the local network. Internet is
     dark blue, the local network dark green, for the codes and their buttons.
   - The tiles, the table and who has joined refresh every 2 s.
-- **Recent activity** (`/live`, until the log replaces it): each finish and count with its time and its arrival
-  time; items arriving more than 30 s after they happened are marked "arrived late (+12 min)".
 - **Log** (`/log`): a tab per round plus "No round" (sign-ins, numbers no team has). An event's tab is its round, or
   that of its item's current number. Each tab lists its events newest first, one line each: laptop time, sender, kind,
   number, detail. Filters (number, sender, kind) apply as they are changed (`web/static/log.js` submits the form). Tapping
@@ -216,7 +214,7 @@ A count next to a late finish that is not accepted is the normal case and is not
   counts). The page's state is its URL: `round` (a round ID or `none`), `only` (the number filter), `sender`, `kind`,
   `event` (the event's position in the log) and `back` (a local path, shown as "‹ Back").
   `/log?round=<id>&number=<n>[&back=<path>]` is the link for a number tapped anywhere: that team's round tab with its
-  events marked, not filtered; `h.numberURL` builds it. `/history/item/{id}` and `/history/team/{n}` redirect to it.
+  events marked, not filtered; `h.numberURL` builds it. `/live` redirects to the rounds view.
 - **CSV export** per round: never blocked; it warns about open flags ("3 open flags") and marks flagged rows in a
   column.
 
@@ -375,7 +373,7 @@ logged once.
   left, lists filtered as typed, the team panel's participant suggestions, and the Save / Discard / Keep editing
   question before leaving a team with unsaved changes. Judges and devices adds `judges.js`: buttons opening their
   dialog, and the route buttons showing one QR code at a time.
-- **Live views** (big screen, the organizer's feed, flags and judges): one shared ~20-line script fetches an HTML
+- **Live views** (big screen, rounds, flags and judges): one shared ~20-line script fetches an HTML
   fragment every 2 s (10 s for the keyed big screen through the tunnel) and swaps it in. The big screen's clock ticks
   in the browser from the round's start and the laptop's time, so it never jumps on refresh.
 - **Judge page**: plain JavaScript modules, a few `render()` functions over the reducer and the IndexedDB outbox, and

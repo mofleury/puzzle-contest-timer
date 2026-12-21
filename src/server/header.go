@@ -80,13 +80,15 @@ func (h handlers) header(lang string, r *http.Request, current string) headerVie
 	return view
 }
 
+const headerRefreshSeconds = 2
+
 func (h handlers) headerStatus(lang string, state contest.State) headerStatus {
 	status := headerStatus{
 		ToDo:         openToDo(state, time.Now()),
 		Tunnel:       string(h.Tunnel.Runner.State().Status),
 		RefreshURL:   "/header/status?lang=" + lang,
 		ClockURL:     "/judges#judges",
-		RefreshEvery: liveRefreshSeconds,
+		RefreshEvery: headerRefreshSeconds,
 	}
 	status.TunnelText = h.tr(lang, "tunnel.status."+status.Tunnel)
 	var off []judgeRow
@@ -107,5 +109,5 @@ func judgeRowID(id string) string { return "judge-" + id }
 
 func (h handlers) headerStatusPart(w http.ResponseWriter, r *http.Request) {
 	lang := pickLang(w, r, "en")
-	h.renderPart(w, lang, "organizer", "header_status", h.headerStatus(lang, h.Store.State()))
+	h.renderPart(w, lang, "rounds", "header_status", h.headerStatus(lang, h.Store.State()))
 }

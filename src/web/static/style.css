@@ -310,25 +310,6 @@ body.organizer main {
   gap: 0 1.5rem;
 }
 
-.activity-list {
-  list-style: none;
-  padding: 0;
-}
-
-.activity {
-  border-bottom: 1px solid #ddd;
-  padding: 0.25rem 0;
-}
-
-.activity form {
-  display: inline-flex;
-}
-
-.activity-struck strong {
-  text-decoration: line-through;
-}
-
-.arrived-late,
 .export-warning,
 .flagged {
   color: #a00;
