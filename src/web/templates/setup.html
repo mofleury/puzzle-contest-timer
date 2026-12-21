@@ -253,13 +253,19 @@
 
 {{define "setup_import"}}
 {{if .Import}}{{template "import_preview" .Import}}{{else}}
-<section class="panel">
-  <h2>{{t "setup.export_title"}}</h2>
+<section class="panel" id="rounds-csv">
+  <h2>{{t "setup.rounds_csv_title"}}</h2>
+  <p>{{t "setup.rounds_csv_help"}}</p>
+  <p class="page-actions"><a class="button" href="/setup/export-rounds.csv" download>{{t "setup.rounds_export_button"}}</a></p>
+  <form method="post" action="/setup/import-rounds" enctype="multipart/form-data">
+    <label>{{t "setup.import_file"}} <input name="csv" type="file" accept=".csv,text/csv" required></label>
+    <button type="submit">{{t "setup.import_preview"}}</button>
+  </form>
+</section>
+<section class="panel" id="teams-csv">
+  <h2>{{t "setup.teams_csv_title"}}</h2>
   <p>{{t "setup.export_help"}}</p>
   <p class="page-actions"><a class="button" href="/setup/export.csv" download>{{t "setup.export_button"}}</a></p>
-</section>
-<section class="panel">
-  <h2>{{t "setup.import_title"}}</h2>
   {{if .Rounds}}
   <p>{{t "setup.import_help"}}</p>
   <form method="post" action="/setup/import" enctype="multipart/form-data">
@@ -267,13 +273,15 @@
     <button type="submit">{{t "setup.import_preview"}}</button>
   </form>
   {{else}}
-  <p class="empty">{{t "setup.no_rounds_for_teams"}} <a href="/setup">{{t "setup.tab.contest"}}</a></p>
+  <p class="empty">{{t "setup.no_rounds_for_import"}} <a href="/setup">{{t "setup.tab.contest"}}</a></p>
   {{end}}
 </section>
 {{end}}
 {{end}}
 
 {{define "import_team"}}{{.Number}} · {{.Round}}{{if .Name}} · {{.Name}}{{end}} · {{.Members}}{{end}}
+
+{{define "import_round"}}{{.Name}} · {{t "setup.import_round" "pieces" .PieceTotal "minutes" .TimeLimitMinutes}}{{end}}
 
 {{define "import_preview"}}
 <section class="panel" id="import-preview">
@@ -290,6 +298,7 @@
   {{else if .Unchanged}}
   <p id="import-unchanged">{{t "setup.preview_unchanged"}}</p>
   <p class="page-actions"><a class="button" href="/setup/import">{{t "setup.preview_cancel"}}</a></p>
+  {{else if .Rounds}}{{template "rounds_preview" .}}
   {{else}}
   {{if .Added}}<h3>{{t "setup.preview_added" "count" (len .Added)}}</h3>
   <ul id="import-added">{{range .Added}}<li>{{template "import_team" .}}</li>{{end}}</ul>{{end}}
@@ -306,6 +315,32 @@
   </form>
   {{end}}
 </section>
+{{end}}
+
+{{define "rounds_preview"}}
+{{with .Rounds}}
+{{if .Removed}}
+<div class="error" role="alert" id="import-rounds-removed">
+  <h3>{{t "setup.preview_rounds_removed" "count" (len .Removed)}}</h3>
+  <ul>{{range .Removed}}<li>{{template "import_round" .}} · {{t "setup.round_teams" "count" .TeamCount}}</li>{{end}}</ul>
+  {{if .TeamsRemoved}}<p><strong>{{t "setup.preview_rounds_teams_removed" "count" .TeamsRemoved}}</strong></p>{{end}}
+</div>
+{{end}}
+{{if .Added}}<h3>{{t "setup.preview_rounds_added" "count" (len .Added)}}</h3>
+<ul id="import-rounds-added">{{range .Added}}<li>{{template "import_round" .}}</li>{{end}}</ul>{{end}}
+{{if .Changed}}<h3>{{t "setup.preview_rounds_changed" "count" (len .Changed)}}</h3>
+<ul id="import-rounds-changed">{{range .Changed}}<li>{{template "import_round" .Before}} &rarr; {{template "import_round" .After}}</li>{{end}}</ul>{{end}}
+{{if .Reordered}}<p id="import-rounds-reordered">{{t "setup.preview_rounds_reordered"}}</p>{{end}}
+{{end}}
+<form method="post" action="/setup/import-rounds/confirm" class="row">
+  <input type="hidden" name="csv" value="{{.CSV}}">
+  {{if .Rounds.TeamsRemoved}}
+  <button type="submit" class="danger" id="import-confirm">{{t "setup.preview_confirm_teams_removed" "count" .Rounds.TeamsRemoved}}</button>
+  {{else}}
+  <button type="submit" class="primary" id="import-confirm">{{t "setup.preview_confirm"}}</button>
+  {{end}}
+  <a class="button" href="/setup/import">{{t "setup.preview_cancel"}}</a>
+</form>
 {{end}}
 
 {{define "setup_badges"}}

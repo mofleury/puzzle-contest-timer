@@ -49,6 +49,9 @@ func (h handlers) addSetupPages(mux *http.ServeMux) {
 	mux.HandleFunc("GET /setup/export.csv", h.exportTeams)
 	mux.HandleFunc("POST /setup/import", h.previewImport)
 	mux.HandleFunc("POST /setup/import/confirm", h.confirmImport)
+	mux.HandleFunc("GET /setup/export-rounds.csv", h.exportRounds)
+	mux.HandleFunc("POST /setup/import-rounds", h.previewRoundsImport)
+	mux.HandleFunc("POST /setup/import-rounds/confirm", h.confirmRoundsImport)
 	mux.HandleFunc("POST /setup/undo", h.undoSetup)
 }
 

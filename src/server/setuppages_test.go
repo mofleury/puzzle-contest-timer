@@ -236,7 +236,7 @@ func TestSetupTabsAskForAContestAndARoundFirst(t *testing.T) {
 	assertRefused(t, router, post(t, router, "/setup/participants", url.Values{"name": {"Anna"}}), "Create the contest first.")
 	setContestOnly(t, deps)
 	assertPage(t, get(t, router, "/setup/teams"), http.StatusOK, "Add a round first, in the tab:")
-	assertPage(t, get(t, router, "/setup/import"), http.StatusOK, "Add a round first, in the tab:")
+	assertPage(t, get(t, router, "/setup/import"), http.StatusOK, "Import the rounds above first, or add them in the tab:")
 }
 
 func setContestOnly(t *testing.T, deps server.Deps) {

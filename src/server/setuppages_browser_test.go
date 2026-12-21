@@ -168,7 +168,7 @@ func TestBrowserImportsACSVThroughPreviewAndConfirmThenUndoes(t *testing.T) {
 	p, base := setupBrowser(t, deps)
 
 	p.do(chromedp.Navigate(base+"/setup/import"), chromedp.WaitVisible(`input[name=csv]`),
-		chromedp.SetUploadFiles(`input[name=csv]`, []string{file}))
+		chromedp.SetUploadFiles(`form[action="/setup/import"] input[name=csv]`, []string{file}))
 	p.click(`form[action="/setup/import"] button`)
 	p.waitFor(`document.getElementById("import-refused").textContent.includes("Line 5") && document.getElementById("import-confirm") === null`)
 
@@ -176,7 +176,7 @@ func TestBrowserImportsACSVThroughPreviewAndConfirmThenUndoes(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.do(chromedp.Navigate(base+"/setup/import"), chromedp.WaitVisible(`input[name=csv]`),
-		chromedp.SetUploadFiles(`input[name=csv]`, []string{file}))
+		chromedp.SetUploadFiles(`form[action="/setup/import"] input[name=csv]`, []string{file}))
 	p.click(`form[action="/setup/import"] button`)
 	p.waitFor(`document.getElementById("import-added").textContent.includes("Twins") && document.getElementById("import-preview").textContent.includes("Teams added: 1")`)
 	assertTeams(t, deps, `101 r1: Anna ["Anna"]`)

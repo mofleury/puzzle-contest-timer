@@ -28,6 +28,11 @@ func post(t *testing.T, router http.Handler, path string, form url.Values) *http
 
 func postCSV(t *testing.T, router http.Handler, content string) *httptest.ResponseRecorder {
 	t.Helper()
+	return postCSVTo(t, router, "/setup/import", content)
+}
+
+func postCSVTo(t *testing.T, router http.Handler, path, content string) *httptest.ResponseRecorder {
+	t.Helper()
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
 	part, err := writer.CreateFormFile("csv", "teams.csv")
@@ -36,7 +41,7 @@ func postCSV(t *testing.T, router http.Handler, content string) *httptest.Respon
 	}
 	part.Write([]byte(content))
 	writer.Close()
-	req := httptest.NewRequest(http.MethodPost, "/setup/import", &body)
+	req := httptest.NewRequest(http.MethodPost, path, &body)
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 	res := httptest.NewRecorder()
 	router.ServeHTTP(res, req)
@@ -101,13 +106,13 @@ func TestSetupFormsAreOnTheLocalhostRouterOnly(t *testing.T) {
 	deps := newDeps(t)
 	for _, router := range []http.Handler{server.NewLocalNetworkRouter(deps), server.NewTunnelRouter(deps)} {
 		for _, path := range []string{"/setup/contest", "/setup/rounds", "/setup/rounds/r1", "/setup/rounds/r1/delete", "/setup/teams",
-			"/setup/teams/1/delete", "/setup/import", "/setup/import/confirm", "/setup/participants", "/setup/participants/p1", "/setup/participants/p1/delete",
+			"/setup/teams/1/delete", "/setup/import", "/setup/import/confirm", "/setup/import-rounds", "/setup/import-rounds/confirm", "/setup/participants", "/setup/participants/p1", "/setup/participants/p1/delete",
 			"/setup/undo", "/rounds/r1/start", "/rounds/r1/start-correction"} {
 			if res := post(t, router, path, url.Values{}); res.Code != http.StatusNotFound && res.Code != http.StatusMethodNotAllowed {
 				t.Errorf("POST %s answered %d", path, res.Code)
 			}
 		}
-		for _, path := range []string{"/badges", "/setup", "/setup/teams", "/setup/participants", "/setup/import", "/setup/export.csv", "/setup/badges"} {
+		for _, path := range []string{"/badges", "/setup", "/setup/teams", "/setup/participants", "/setup/import", "/setup/export.csv", "/setup/export-rounds.csv", "/setup/badges"} {
 			if res := get(t, router, path); res.Code != http.StatusNotFound {
 				t.Errorf("GET %s answered %d", path, res.Code)
 			}

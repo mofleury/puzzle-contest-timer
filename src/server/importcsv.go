@@ -21,16 +21,20 @@ const maxImportBytes = 5 << 20
 var csvHeader = []string{"number", "round", "team name", "participant"}
 
 func (h handlers) exportTeams(w http.ResponseWriter, r *http.Request) {
-	store := h.Contests.Current()
+	writeCSV(w, "teams.csv", csvHeader, h.Contests.Current().Setup().ExportRows())
+}
+
+// writeCSV answers a file a French Excel opens as is: a UTF-8 byte order mark, semicolons, CRLF.
+func writeCSV(w http.ResponseWriter, filename string, header []string, rows [][]string) {
 	var body bytes.Buffer
 	body.WriteString("\xef\xbb\xbf")
 	writer := csv.NewWriter(&body)
 	writer.Comma = ';'
 	writer.UseCRLF = true
-	writer.Write(csvHeader)
-	writer.WriteAll(store.Setup().ExportRows())
+	writer.Write(header)
+	writer.WriteAll(rows)
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="teams.csv"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
 	w.Write(body.Bytes())
 }
 
@@ -72,9 +76,14 @@ func (h handlers) planImport(setup contest.Setup, state contest.State, data []by
 	if setup.Contest.Name == "" {
 		return contest.ImportPlan{}, refuse("no_contest")
 	}
-	rows, err := parseImportRows(data)
+	records, err := parseCSV(data, csvHeader)
 	if err != nil {
 		return contest.ImportPlan{}, err
+	}
+	var rows []contest.ImportRow
+	for _, record := range records {
+		f := record.Fields
+		rows = append(rows, contest.ImportRow{Line: record.Line, Number: f[0], Round: f[1], TeamName: f[2], Participant: f[3]})
 	}
 	return contest.PlanImport(setup, state, rows), nil
 }
@@ -95,9 +104,15 @@ func uploadedCSV(r *http.Request) ([]byte, error) {
 	return data, nil
 }
 
-// parseImportRows reads the file's syntax only: the delimiter is the more frequent of comma and semicolon in the
-// header, the columns are found by their titles.
-func parseImportRows(data []byte) ([]contest.ImportRow, error) {
+// csvRecord is a line of the file that is not blank, its fields in the order of the titles asked for, trimmed.
+type csvRecord struct {
+	Line   int
+	Fields []string
+}
+
+// parseCSV reads the file's syntax only: the delimiter is the more frequent of comma and semicolon in the header, the
+// columns are found by their titles, in any order.
+func parseCSV(data []byte, titles []string) ([]csvRecord, error) {
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
 	header, _, _ := bytes.Cut(data, []byte("\n"))
 	reader := csv.NewReader(bytes.NewReader(data))
@@ -108,12 +123,13 @@ func parseImportRows(data []byte) ([]contest.ImportRow, error) {
 	reader.FieldsPerRecord = -1
 	reader.TrimLeadingSpace = true
 
+	headerRefusal := refuse("csv_header", "titles", strings.Join(titles, ", "))
 	record, err := reader.Read()
 	if err != nil {
-		return nil, refuse("csv_header")
+		return nil, headerRefusal
 	}
-	columns := make([]int, len(csvHeader))
-	for i, title := range csvHeader {
+	columns := make([]int, len(titles))
+	for i, title := range titles {
 		columns[i] = -1
 		for j, name := range record {
 			if strings.EqualFold(strings.TrimSpace(name), title) {
@@ -121,14 +137,14 @@ func parseImportRows(data []byte) ([]contest.ImportRow, error) {
 			}
 		}
 		if columns[i] < 0 {
-			return nil, refuse("csv_header")
+			return nil, headerRefusal
 		}
 	}
-	var rows []contest.ImportRow
+	var records []csvRecord
 	for {
 		record, err := reader.Read()
 		if err == io.EOF {
-			return rows, nil
+			return records, nil
 		}
 		if err != nil {
 			var parseErr *csv.ParseError
@@ -138,22 +154,25 @@ func parseImportRows(data []byte) ([]contest.ImportRow, error) {
 			return nil, refuse("csv_unreadable")
 		}
 		line, _ := reader.FieldPos(0)
-		field := func(i int) string {
-			if columns[i] < len(record) {
-				return strings.TrimSpace(record[columns[i]])
+		fields := make([]string, len(columns))
+		blank := true
+		for i, column := range columns {
+			if column < len(record) {
+				fields[i] = strings.TrimSpace(record[column])
 			}
-			return ""
+			blank = blank && fields[i] == ""
 		}
-		row := contest.ImportRow{Line: line, Number: field(0), Round: field(1), TeamName: field(2), Participant: field(3)}
-		if row.Number+row.Round+row.TeamName+row.Participant != "" {
-			rows = append(rows, row)
+		if !blank {
+			records = append(records, csvRecord{Line: line, Fields: fields})
 		}
 	}
 }
 
-// importPreview is the Import and export tab after a file was chosen.
+// importPreview is the Import and export tab after a file was chosen: Rounds is set for a rounds file, the teams'
+// lists are used otherwise.
 type importPreview struct {
 	CSV             string
+	Rounds          *roundsChanges
 	Refused         []formError
 	Added           []importTeam
 	Changed         []importChange

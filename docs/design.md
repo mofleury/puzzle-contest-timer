@@ -53,6 +53,17 @@ may be lost and every decision is traced; the setup needs editing, CSV round tri
 - The CSV is the complete list of teams, one row per participant: the organizer exports, edits in a spreadsheet and
   imports again, which also deletes in batch. Nothing is saved before a preview of what changes is confirmed, and one
   refused line refuses the whole file, so a file is never half applied.
+- The teams CSV has no number: a team is found again by its round and team name (case and spaces aside), and a
+  blank team name means a team of one, found by its participant. A team found keeps its number; a new one gets an
+  automatic number, so a number always shows its round. Why: the organizer (2026-12-21) found asking for numbers
+  awkward, and a typed number could contradict its round. Hence team names are unique within a round, and a team of
+  two or more has a name, in the file and on the Teams tab, so every export imports back. A team renamed or moved in
+  the file, or a solo participant's name corrected, reads as a team removed and one added with a new number (refused
+  in a started round): such fixes after badges are printed go through the Teams tab.
+- The rounds have a CSV of their own, one row per round, imported before the teams the same way, matched by name:
+  columns repeated on every participant's row of the teams file could disagree, and a time limit would be changed on
+  every row. The name is the key, so a rename in the file reads as a round deleted (with its teams, warned in the
+  preview) and another added: renaming stays on the Rounds tab.
 - Phones get setup edits made during a round: the contest data they receive follows the setup's version.
 - One `setup.json`, not a file per contest, participants and teams: edits span them (a CSV import, deleting a round),
   and one file is saved by one atomic rename and checked whole; a backup is one consistent setup.
