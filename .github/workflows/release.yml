@@ -32,7 +32,7 @@ jobs:
 
       - name: Keep the zips on the run
         if: github.ref_type != 'tag'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: zips
           path: dist/release/*.zip
