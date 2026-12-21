@@ -1,4 +1,4 @@
-Status: active; depends on: 08_organizer_rework/05_in_round_redesign/02_rounds_view, 08_organizer_rework/05_in_round_redesign/03_judges_and_devices, 08_organizer_rework/05_in_round_redesign/04_log_view
+Status: active; depends on: 08_organizer_rework/05_in_round_redesign/02_rounds_view, 08_organizer_rework/05_in_round_redesign/03_judges_and_devices, 08_organizer_rework/05_in_round_redesign/04_log_view, 08_organizer_rework/05_in_round_redesign/07_fix_walk_findings
 Labels:
 
 # 06: Retire Live
