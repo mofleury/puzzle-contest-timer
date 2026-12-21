@@ -1,4 +1,4 @@
-Status: active; depends on: 03_v1_build
+Status: done; depends on: 03_v1_build; the setup is its own editable file with pages per thing and a CSV round trip; the contest day runs from views by job under one header
 Labels:
 
 # 08: Organizer rework
@@ -32,4 +32,11 @@ happens while rounds run. The contest-day views are organized by the organizer's
 it (Setup and its edits, Organizer views) and `DESIGN.md` removed; waits for the organizer to read the result.
 
 ## Outcome
-(filled when done)
+- The setup is `setup.json`, apart from the event log, edited on Setup's sub-tabs (contest and rounds, teams,
+  participants, CSV import and export, badges).
+- The contest day runs from Rounds (`/`, one to-do list), Judges and devices (`/judges`) and Log (`/log`), under one
+  header; Live is gone. Phones carry the contest ID.
+- The reasons that outlive the code are in `docs/design.md`; UI rules in `UX_GUIDELINES.md`. The organizer reviewed
+  the decisions taken without them (2026-12-21).
+- Follow-ups: `13_csv_format_review` (the format with the organizer, the import's rough edges, deleting participants
+  left in no team), `14_contest_without_tunnel`.

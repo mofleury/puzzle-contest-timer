@@ -50,6 +50,9 @@ may be lost and every decision is traced; the setup needs editing, CSV round tri
 - Once a round has started, its teams' number, round and deletion are locked and the round itself can only be
   renamed: that keeps the log meaningful. A team can still be added mid-round, for an emergency fix. Any other edit
   that contradicts the log is not refused: it shows as the existing flags (an unknown number).
+- The CSV is the complete list of teams, one row per participant: the organizer exports, edits in a spreadsheet and
+  imports again, which also deletes in batch. Nothing is saved before a preview of what changes is confirmed, and one
+  refused line refuses the whole file, so a file is never half applied.
 - Phones get setup edits made during a round: the contest data they receive follows the setup's version.
 - One `setup.json`, not a file per contest, participants and teams: edits span them (a CSV import, deleting a round),
   and one file is saved by one atomic rename and checked whole; a backup is one consistent setup.
@@ -71,7 +74,8 @@ may be lost and every decision is traced; the setup needs editing, CSV round tri
 ## Event log and flags
 
 No event carries an aggregated or partial state. The rebuilt state does not depend on the order judge messages
-arrived in; organizer events are ordered by laptop time, never by file position.
+arrived in; organizer events are ordered by laptop time, never by file position. An Undo is a new event reversing the
+decision (a restore, a correction back, an acceptance withdrawn): the log never loses what was decided.
 
 ### Flags
 
@@ -84,6 +88,10 @@ Split by the organizer's jobs, not by kind of data: Rounds, Judges and devices, 
 Why: v1's Live page held every job of the day on one 4000 px page. The organizer chose each layout on a prototype
 with three variants (2026-12-20).
 
+- **The header's status is three slots of fixed size, always shown** (to do, tunnel, clocks), each leading to where
+  it is handled: a status that appears or grows pushes the views around it, and a problem hidden behind "+N" leads
+  nowhere.
+
 - **Rounds is one to-do list for all rounds**: what matters during a round is stepping in when something needs the
   organizer; the ranking is not crucial and sits in a side panel. One list keeps two running rounds workable without
   splitting the screen, and gives unknown numbers a place (a line with no round). A live feed and progress counts on
@@ -92,7 +100,8 @@ with three variants (2026-12-20).
   stays greyed with Undo until the next reload. Newest first would push the line about to be tapped; removing a line
   at once makes a second tap hit the wrong one; an Undo in a passing message fades before it is read.
 - **Teams with no result make one line per round**: a big round reaches its time limit with dozens of them at once,
-  expected work that would bury the flags as separate lines.
+  expected work that would bury the flags as separate lines. Such a line counts as one in the to-do counts, which
+  count lines to handle, not teams.
 - **Setup is a page per thing**, a list beside its editor: with 100+ teams one page is too long. Participants are
   added only in their own tab, so a typo in a team panel cannot create a duplicate person. A team edit is never
   dropped silently: leaving it asks Save / Discard / Keep editing (saving on its own would skip the whole-team check,

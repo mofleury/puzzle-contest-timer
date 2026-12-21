@@ -1,4 +1,4 @@
-Status: active; depends on: 08_organizer_rework/03_setup_storage, 08_organizer_rework/04_setup_tooling, 08_organizer_rework/05_in_round_redesign
+Status: done; depends on: 08_organizer_rework/03_setup_storage, 08_organizer_rework/04_setup_tooling, 08_organizer_rework/05_in_round_redesign; docs/design.md keeps the problem, the strategy and the reasons, 448 lines to about 170, no pointer to the code
 Labels:
 
 # 06: Prune the design document
@@ -81,4 +81,10 @@ organizer to read the result. To check against the new file:
   showing no flag markers.
 
 ## Outcome
-(filled when done)
+- `docs/design.md` pruned to what the code cannot say, with no pointer into the code (organizer, 2026-12-21); the
+  decisions of 08 that the code does not explain folded in, a line each.
+- Moved out: the rehearsal plan, the judge card and the day-of checklist to `06_organizer_guide`; the judge-screen
+  rules (one tap, the keypad never moves) and text date fields to `UX_GUIDELINES.md`. Removed: "Not in v1" and
+  "Open with the organizer".
+- The organizer read it and answered its questions (2026-12-21): macOS supported; offline support on in every
+  configuration, unsent items lost when a judge switches route accepted.
