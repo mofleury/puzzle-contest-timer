@@ -29,24 +29,40 @@ let form = null;
 
 const fragmentPin = () => new URLSearchParams(location.hash.slice(1)).get("pin");
 let pinInFragment = fragmentPin();
-if (signIn) {
+const switchingAtLoad = signInToSwitch();
+if (signIn && !switchingAtLoad) {
   dropFragment();
-} else {
+} else if (!signIn) {
   form = signInForm(false);
 }
 
 // The QR URL opened again in the tab already showing the page changes only the fragment: no reload.
 addEventListener("hashchange", () => {
+  pinInFragment = fragmentPin();
+  if (signInToSwitch()) {
+    switchSignIn();
+    return;
+  }
   if (signIn) {
     dropFragment();
     return;
   }
-  pinInFragment = fragmentPin();
   if (form && pinInFragment) {
     form = { ...form, needsPin: form.again };
     render();
   }
 });
+
+// A QR code with another PIN than the sign-in's is another contest's, or the organizer's new PIN: either way the
+// judge scanned it to sign in with it.
+function signInToSwitch() {
+  return Boolean(signIn && pinInFragment && pinInFragment !== signIn.pin);
+}
+
+function switchSignIn() {
+  form = signInForm(false);
+  submitSignIn(signIn.name, pinInFragment);
+}
 
 function signInForm(again) {
   return { again, name: signIn?.name ?? "", pin: "", needsPin: again || !pinInFragment, error: "", busy: false };
@@ -266,7 +282,7 @@ async function submitSignIn(name, pin) {
     render();
     return;
   }
-  const next = { token: reply.body.token, judgeId: reply.body.judge_id, name: reply.body.name, contestId: reply.body.contest_id };
+  const next = { token: reply.body.token, judgeId: reply.body.judge_id, name: reply.body.name, contestId: reply.body.contest_id, pin };
   try {
     await store.saveSignIn(next);
   } catch (err) {
@@ -386,9 +402,11 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") send();
 });
 
-render();
-if (signIn) {
-  refreshContest().then(send);
+if (switchingAtLoad) {
+  switchSignIn();
+} else {
+  render();
+  if (signIn) refreshContest().then(send);
 }
 
 // A secure context: through the tunnel (HTTPS) and on the laptop itself. The local network is plain HTTP, where the
