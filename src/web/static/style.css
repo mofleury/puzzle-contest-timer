@@ -1207,3 +1207,43 @@ table.list .col-teams {
 dialog form {
   display: block;
 }
+
+/* Badges: on screen a preview, printed two per A4 page; one badge alone from the team panel. */
+.badge-round {
+  margin: 0;
+  color: #555;
+}
+
+.badge-single {
+  display: none;
+}
+
+@media print {
+  body.setup-page main {
+    max-width: none;
+    padding: 0;
+  }
+
+  body.setup-page .panel {
+    border: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  body.print-one * {
+    visibility: hidden;
+  }
+
+  body.print-one .badge-single,
+  body.print-one .badge-single * {
+    visibility: visible;
+  }
+
+  body.print-one .badge-single {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 50%;
+  }
+}

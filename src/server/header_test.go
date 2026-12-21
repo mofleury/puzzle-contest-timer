@@ -21,7 +21,7 @@ func TestEveryOrganizerPageHasTheSameHeaderWithItsViewCurrent(t *testing.T) {
 		{"/tunnel-setup", `<a href="/live#judges" aria-current="page">Judges and devices</a>`},
 		{"/log", `<a href="/log" aria-current="page">Log</a>`},
 		{"/setup", `<a href="/setup" aria-current="page">Setup</a>`},
-		{"/badges", `<a href="/setup" aria-current="page">Setup</a>`},
+		{"/setup/badges", `<a href="/setup" aria-current="page">Setup</a>`},
 	} {
 		t.Run(page.path, func(t *testing.T) {
 			res := get(t, router, page.path)

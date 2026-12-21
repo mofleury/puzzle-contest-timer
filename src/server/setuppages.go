@@ -192,6 +192,21 @@ type setupView struct {
 	Screen       screenLinks
 	Teams        teamsTab
 	Participants participantsTab
+	Badges       []badgeCard
+}
+
+// badgeCard is what a badge shows: the number large, the team's name (else its members' names), its round.
+type badgeCard struct {
+	Number      int
+	Name, Round string
+}
+
+func badgeOf(team contest.TeamSetup, names, rounds map[string]string) badgeCard {
+	name := strings.TrimSpace(team.Name)
+	if name == "" {
+		name = memberNames(team, names)
+	}
+	return badgeCard{Number: team.Number, Name: name, Round: rounds[team.RoundID]}
 }
 
 type setupTab struct {
@@ -250,6 +265,7 @@ type teamPanel struct {
 	Rounds       []setupRound
 	Participants []memberChoice
 	DiscardURL   string
+	Badge        *badgeCard // the saved team, for "Print this badge"; nil for a new team
 }
 
 // memberChoice is a participant as the team panel offers it: Teams lists the teams they are already in.
@@ -373,6 +389,11 @@ func (h handlers) renderSetup(w http.ResponseWriter, r *http.Request, tab string
 		}
 	case tabParticipants:
 		view.Participants = newParticipantsTab(setup, query)
+	case tabBadges:
+		names, rounds := participantNamesByID(setup), roundNames(setup)
+		for _, team := range sortedTeams(setup) {
+			view.Badges = append(view.Badges, badgeOf(team, names, rounds))
+		}
 	}
 	h.renderStatus(w, status, lang, "setup", view)
 }
@@ -492,6 +513,12 @@ func newTeamsTab(setup contest.Setup, rounds []setupRound, query url.Values, dra
 		panel.DiscardURL = listURL.String()
 	} else {
 		panel.DiscardURL = withParams(listURL, "team", strconv.Itoa(draft.Orig))
+		for _, team := range setup.Teams {
+			if team.Number == draft.Orig {
+				card := badgeOf(team, names, roundName)
+				panel.Badge = &card
+			}
+		}
 		for _, round := range rounds {
 			if round.ID == draft.RoundID && round.Started {
 				panel.Locked = true

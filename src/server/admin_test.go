@@ -168,21 +168,38 @@ func TestImportWithoutAFileIsRefusedNotAnError(t *testing.T) {
 	assertRefused(t, router, post(t, router, "/setup/teams/import", url.Values{}), "The file could not be read.")
 }
 
-func TestBadgePageListsOneNumberPerTeamInNumberOrder(t *testing.T) {
+func TestBadgesTabShowsNumberNameAndRoundInNumberOrder(t *testing.T) {
 	deps := newDeps(t)
 	router := server.NewLocalhostRouter(deps)
-	assertPage(t, get(t, router, "/badges"), http.StatusOK, "No team yet.")
+	res := get(t, router, "/badges")
+	if res.Code != http.StatusFound || res.Header().Get("Location") != "/setup/badges" {
+		t.Errorf("/badges answered %d to %q", res.Code, res.Header().Get("Location"))
+	}
 
 	setupContest(t, deps)
+	assertPage(t, get(t, router, "/setup/badges"), http.StatusOK, "No team yet.")
 	addTeam(t, deps, 12, "r2", "Zoé")
-	addTeam(t, deps, 3, "r1", "Anna <b>")
-	res := get(t, router, "/badges")
-	assertPage(t, res, http.StatusOK, `<p class="badge-number">3</p>`, `<p class="badge-number">12</p>`, "Anna &lt;b&gt;")
+	addTeam(t, deps, 3, "r1", "Anna <b>", "Luc")
+	res = get(t, router, "/setup/badges")
+	assertPage(t, res, http.StatusOK, `<p class="badge-number">3</p>`, `<p class="badge-number">12</p>`, "Anna &lt;b&gt;, Luc",
+		`<p class="badge-round">`, "Print the badges (2)", "Two badges per A4 page.")
 	body := res.Body.String()
 	if strings.Index(body, ">3<") > strings.Index(body, ">12<") {
 		t.Errorf("badges not in number order:\n%s", body)
 	}
 	assertPage(t, get(t, router, "/static/style.css"), http.StatusOK, "@media print")
+}
+
+func TestTeamPanelOffersToPrintItsBadgeButNotForANewTeam(t *testing.T) {
+	deps := newDeps(t)
+	setupContest(t, deps)
+	addTeam(t, deps, 3, "r1", "Anna")
+	router := server.NewLocalhostRouter(deps)
+	assertPage(t, get(t, router, "/setup/teams?team=3"), http.StatusOK, "Print this badge", `class="badges badge-single"`)
+	res := get(t, router, "/setup/teams?team=new")
+	if strings.Contains(res.Body.String(), "Print this badge") {
+		t.Errorf("a new team offers to print its badge")
+	}
 }
 
 func TestStartLogsTheLaptopTimeAndASecondStartChangesNothing(t *testing.T) {

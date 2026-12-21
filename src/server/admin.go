@@ -211,33 +211,6 @@ func (h handlers) doCorrectStart(r *http.Request) error {
 	return err
 }
 
-type badgeView struct {
-	Header headerView
-	Teams  []badge
-}
-
-type badge struct {
-	Number int
-	Names  string
-	Round  string
-}
-
-func (h handlers) badgePage(w http.ResponseWriter, r *http.Request) {
-	state := h.Store.State()
-	teams := slices.Clone(state.Teams)
-	sortTeams(teams)
-	lang := pickLang(w, r, "en")
-	view := badgeView{Header: h.header(lang, r, viewSetup)}
-	for _, team := range teams {
-		b := badge{Number: team.Number, Names: team.Name}
-		if round := findRound(state, team.RoundID); round != nil {
-			b.Round = round.Name
-		}
-		view.Teams = append(view.Teams, b)
-	}
-	h.render(w, lang, "badges", view)
-}
-
 // timeOfDayOn reads HH:MM:SS (or HH:MM) as that time on the date of day, in its zone.
 func timeOfDayOn(day time.Time, text string) (time.Time, bool) {
 	text = strings.TrimSpace(text)
