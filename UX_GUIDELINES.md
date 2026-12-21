@@ -9,6 +9,10 @@ What users expect from the interface. Follow these when adding or changing UI; t
 - **Touch-friendly**: large targets, nothing that needs hover or a right click to be reachable.
 - **Controls sit next to what they act on.** A row of buttons does not mix scopes (one item, the whole page, a view).
 - **Advanced tools stay folded until wanted**, so the common path stays simple.
+- **The action taken under time pressure stays one tap and opens nothing**: the judge's Terminé records a tap, the
+  number comes after.
+- **What the thumb aims at never moves**: a keypad keeps its place whatever shows around it; a line above it has a
+  fixed height, warnings go below.
 
 ## Saving and losing work
 
@@ -30,6 +34,9 @@ What users expect from the interface. Follow these when adding or changing UI; t
 - **Same control, same look**, everywhere it appears.
 - **Say what to do when there is nothing to show.**
 - **Familiar controls over plain text.**
+- **Dates and times are typed as text in one format** (day first, 24 h), never the browser's date or time widget: the
+  widget follows the browser's language, not the page's (an English browser shows `mm/dd/yyyy` and AM/PM on a French
+  page).
 
 ## How UI work is done
 

@@ -32,7 +32,7 @@ Labels: ready-for-human
 - The "arrived late" threshold (30 s) checked against what the rehearsal shows.
 
 ## Approach
-Human task. Design: [Tests and rehearsal](../design.md#tests-and-rehearsal).
+Human task. Plan: `06_organizer_guide` (From the design document).
 
 The judge card's first draft (French and English) is in the judge page flow prototype: branch
 `prototype/judge-page-flow`, commit `81834d6`, the simulator's "Judge card" section. The card covers the training

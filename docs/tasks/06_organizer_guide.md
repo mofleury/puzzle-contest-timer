@@ -17,6 +17,26 @@ developer at hand.
   (the switch to the local network) or the laptop restarts; keeping the laptop awake and on power.
 - The Solo check's lessons are in it.
 
+## From the design document
+Moved here from `docs/design.md` (2026-12-21): the preparation and the day are this guide's subject.
+
+Before the contest:
+1. **Solo check**: the organizer alone with one Android phone, at home (`03_v1_build/12_solo_check`).
+2. **Rehearsal**: 30 minutes with a helper on an iPhone, what one Android phone cannot show, and a dry run of the
+   training (`07_rehearsal`). Outputs the judge card and the training script.
+3. **Training** at the venue on the day, 15 minutes, in a practice contest, through the tunnel: it doubles as the
+   go/no-go for the tunnel. Judges then sign in to the real contest; their phones delete the training's outbox.
+
+The **judge card** (half a page, French and English) covers the training situations, "stay in this browser tab; if
+closed, reopen the link or scan the QR code again", what "N not sent" means, and the three-step switch to the local
+network:
+1. Each judge checks the "N not sent" counter on the tunnel page.
+2. If it is not zero, the judge reads those finishes from their own list and the organizer adds them by hand.
+3. The judge scans the local network QR code.
+
+On the day: keep the laptop on mains power with sleep turned off, keep a paper list, export CSV regularly and copy the
+data folder to a USB stick during breaks.
+
 ## Approach
 Written after the Solo check, from what actually happened there. The judge card and the training script are the
 Rehearsal's outputs, not this guide's.
@@ -25,9 +45,8 @@ Rehearsal's outputs, not this guide's.
 Not started.
 
 ## Open questions
-- Is Emi's laptop a Mac? If so, the v1 decision "runs on the organizer's Windows laptop only" changes: macOS builds
-  (cross-compiled, pure Go so no extra toolchain), and ideally the Solo check or the Rehearsal run on a Mac too
-  (firewall prompt, Gatekeeper, keeping it awake differ).
+- Settled 2026-12-21: macOS is supported (Emi's laptop is likely a Mac; `build.sh` builds it). Still open: whether
+  the Solo check or the Rehearsal runs on a Mac too (firewall prompt, Gatekeeper, keeping it awake differ).
 
 ## Outcome
 (filled when done)

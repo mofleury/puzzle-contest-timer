@@ -153,11 +153,6 @@ chose each layout on a prototype with three variants (branch `prototype/organize
   the same.
 - Free plan limits that matter: 1 GB out a month, 100 connections a minute. Phones never poll.
 
-Switching to the local network mid-contest (on the judge card):
-1. Each judge checks the "N not sent" counter on the tunnel page.
-2. If it is not zero, the judge reads those finishes from their own list and the organizer adds them by hand.
-3. The judge scans the local network QR code.
-
 ## Front-end stack
 
 - Go, standard `net/http` and `html/template`; `go build` is the whole build: no npm, React, bundler, htmx or
@@ -168,25 +163,6 @@ Switching to the local network mid-contest (on the judge card):
   htm copied in as one ES module.
 - The JSON API exists only for the judge page.
 
-## Tests and rehearsal
+## Tests
 
 No automated test uses ngrok: a fake tunnel and a fake ngrok proxy (serving the warning and error pages) stand in.
-
-Before the contest:
-1. **Solo check**: the organizer alone with one Android phone, at home (`03_v1_build/12_solo_check`).
-2. **Rehearsal**: 30 minutes with a helper on an iPhone, what one Android phone cannot show, and a dry run of the
-   training (`07_rehearsal`). Outputs the judge card and the training script.
-3. **Training** at the venue on the day, 15 minutes, in a practice contest, through the tunnel: it doubles as the
-   go/no-go for the tunnel. Judges then sign in to the real contest; their phones delete the training's outbox.
-
-The **judge card** (half a page, French and English) covers the training situations, "stay in this browser tab; if
-closed, reopen the link or scan the QR code again", what "N not sent" means, and the three-step switch to the local
-network.
-
-On the day: keep the laptop on mains power with sleep turned off, keep a paper list, export CSV regularly and copy the
-data folder to a USB stick during breaks.
-
-## Open with the organizer
-
-None blocks the design: the time limits and piece totals per round, whether rounds overlap, what counts as a placed
-piece.
