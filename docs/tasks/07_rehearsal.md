@@ -1,4 +1,4 @@
-Status: todo; depends on: 03_v1_build
+Status: todo; depends on: none
 Labels: ready-for-human
 
 # 07: Rehearsal
@@ -43,10 +43,11 @@ means, and the three-step switch to the local network.
 Not started. Waits until the organizer is satisfied with the app: the storage, participant management and
 organizer UX work was the organizer rework (task 08, done). Before starting: if the iPhone ever opened the tunnel prototype, delete the ngrok domain's website data
 (Settings → Safari → Advanced → Website Data). The prototype's service worker otherwise shows the old prototype page in
-place of the judge page (found in the Solo check, `03_v1_build/12_solo_check`).
+place of the judge page (found in the Solo check, see `06_organizer_guide`).
 
 ## Open questions
--
+- Contest rules are still guesses to confirm with Emi: time limits and piece totals per round, whether rounds
+  overlap, what counts as a placed piece.
 
 ## Outcome
 (filled when done)
