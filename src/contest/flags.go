@@ -125,6 +125,7 @@ func assess(state State) assessment {
 		var out teamOutcome
 		var finishes []Finish
 		for _, f := range finishesByNumber[team.Number] {
+			// Out of the ranking until decided: counted as 0:00:00 it would rank first, and it is always a mistake.
 			if round.Started() && f.Time().Before(round.Start()) {
 				a.flags = append(a.flags, finishFlag(FlagBeforeStart, round, f))
 			} else {
