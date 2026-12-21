@@ -5,6 +5,12 @@ best guess to review at the end; subagents ask the orchestrator rather than deci
 where it shows in the code. Reviewed entries move to `docs/design.md` (when the code does not say them), or are reverted; then this file
 goes.
 
+
+**Review (organizer, 2026-12-21):** skimmed, all accepted. Discussed: the CSV import as the complete list (export,
+edit, import again; deletes in batch when needed): kept. A participant renamed in a file is deleted and created:
+fine, the end result is an update (see the open point on participants left in no team). A taken name refused: kept,
+the message says how to resolve it. The tunnel slot red all day without a tunnel: task `14_contest_without_tunnel`.
+
 ## 08_organizer_rework/05_in_round_redesign/01_shared_frame
 
 - **Status area layout**: three fixed-size slots, always shown, each a link: to do ("À faire : N", grey at 0, red
