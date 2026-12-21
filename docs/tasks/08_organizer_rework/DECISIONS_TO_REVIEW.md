@@ -94,6 +94,8 @@ Taken by the subagent within the decided approach, accepted by the orchestrator:
 - **Wording** of the view proposed by the subagent from the prototype and accepted (titles, card stages, start
 	dialog, to-do filters, decided lines, ranking panel); "Discard the other count" on a "counted" flag included.
 	Listed in the task's Outcome.
+- Small choices of the subagent, accepted: the card clock keeps showing the elapsed time after the limit (as the
+	prototype); a fetch with no answer says "Not saved: the laptop did not answer. Try again."
 
 ## 08_organizer_rework/04_setup_tooling/01_setup_pages
 
@@ -113,5 +115,8 @@ Taken by the subagent within the decided approach, accepted by the orchestrator:
 	until 03. The judge PIN, big-screen links and QR codes stay on the Contest and rounds tab until judges and devices
 	takes them.
 - **Wording** proposed by the subagent from the setup prototype and accepted; listed in the task's Outcome.
+- Small choices of the subagent, accepted: deleting a round is a folded "Supprimer la manche…" unfolding to a
+	confirm button with the team count; the Add a round form above the round list. Left open: a refused contest, round
+	or participant field shows the message but keeps the refused text until the page is reloaded.
 - **Addresses**: `/setup`, `/setup/teams?team=N` (`team=new&number=N` for a new team), `/setup/participants?p=ID`,
 	`/setup/import`, `/setup/badges`.
