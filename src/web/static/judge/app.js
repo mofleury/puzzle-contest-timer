@@ -118,23 +118,30 @@ function toast(text) {
   toastTimer = setTimeout(() => { toastBox.hidden = true; }, 2500);
 }
 
-// Actions run one at a time, in order. onDone runs once the new state is saved and shown.
+// Actions run one at a time, in order. onDone runs once the new state is saved and shown. The root's data-pending is
+// the number of actions not yet done: 0 when the screen shows every tap made.
 let queue = Promise.resolve();
+let pending = 0;
 function dispatch(action, onDone = () => {}) {
+  root.dataset.pending = ++pending;
   queue = queue.then(async () => {
-    const next = Judge.reduce(state, action);
-    if (Judge.persistedChanged(state, next)) {
-      try {
-        await store.saveJudge(Judge.persisted(next));
-      } catch (err) {
-        console.error("cannot save on the phone", err);
-        toast(texts.t("not_saved"));
-        return;
+    try {
+      const next = Judge.reduce(state, action);
+      if (Judge.persistedChanged(state, next)) {
+        try {
+          await store.saveJudge(Judge.persisted(next));
+        } catch (err) {
+          console.error("cannot save on the phone", err);
+          toast(texts.t("not_saved"));
+          return;
+        }
       }
+      state = next;
+      render();
+      onDone(next);
+    } finally {
+      root.dataset.pending = --pending;
     }
-    state = next;
-    render();
-    onDone(next);
   });
   return queue;
 }

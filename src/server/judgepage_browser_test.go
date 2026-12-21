@@ -59,6 +59,14 @@ func newPhoneAt(t *testing.T, base string) phone {
 	return p
 }
 
+// click taps like a finger and waits until the page has done what the tap asked: a tap's action is saved before it is
+// shown, so what a check reads next would otherwise be the screen before the tap.
+func (p phone) click(selector string) {
+	p.t.Helper()
+	p.browserPage.click(selector)
+	p.waitFor(`!(+document.getElementById("app")?.dataset.pending > 0)`)
+}
+
 // keys taps digits on the keypad; "<" is the erase key.
 func (p phone) keys(digits string) {
 	p.t.Helper()
@@ -300,15 +308,20 @@ func TestJudgeFixesAndDeletesOwnFinishesAndWaitingTaps(t *testing.T) {
 	p.waitItem("1 ·", "envoyé")
 	first := judgeFinishes(deps)[0]
 
-	// The page renders a tap once the actions queued before it are saved: what it shows is waited for.
 	p.click(`[data-item] [data-act=fix]`)
-	p.waitFor(`document.querySelector("[data-display=number]")?.innerText === "1"`)
+	if shown := p.text("[data-display=number]"); shown != "1" {
+		t.Errorf("Corriger opened the pad with %q, want 1", shown)
+	}
 	p.keys("<3")
 	p.click(`[data-act="nav"][data-screen="back"]`)
-	p.waitFor(`document.querySelectorAll("[data-item]").length === 1`)
+	if n := eval[int](p.browserPage, `document.querySelectorAll("[data-item]").length`); n != 1 {
+		t.Errorf("‹ Retour from a fix left %d items, want 1", n)
+	}
 	p.click(`[data-item] [data-act=fix]`)
 	p.keys("<3")
-	p.waitFor(`document.querySelector(".confirm")?.innerText === "Enregistrer"`)
+	if label := p.text(".confirm"); label != "Enregistrer" {
+		t.Errorf("confirm key %q while fixing, want Enregistrer", label)
+	}
 	p.click(`[data-act=confirm_finish]`)
 	p.waitItem("3 ·", "envoyé")
 	p.waitItem("1 ·", "corrigé")
@@ -337,6 +350,9 @@ func TestJudgeFixesAndDeletesOwnFinishesAndWaitingTaps(t *testing.T) {
 		t.Errorf("Supprimer did not cancel %s on the laptop", fixed.FinishID)
 	}
 	p.tab("finish")
+	if tab := p.text(".tabs .on"); !strings.HasPrefix(tab, "Terminé") {
+		t.Fatalf("tab %q, want Terminé", tab)
+	}
 	if rows := eval[int](p.browserPage, `document.querySelectorAll(".row.waiting").length`); rows != 0 {
 		t.Errorf("%d waiting taps after Supprimer, want none", rows)
 	}

@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: done; depends on: none; every judge tap waits until the page has done its action
 Labels:
 
 # 19: Reads after a tap on the judge page
@@ -19,10 +19,14 @@ before the render. About 10 such reads remain (`grep` a `p.text(` or `eval[` lin
 screen's team name and derived pieces, the tap time on the pad, the waiting rows.
 
 ## State
-Not started.
+Done.
 
 ## Open questions
 -
 
 ## Outcome
-(filled when done)
+Instead of a `waitFor` at each read, `phone.click` (and so `keys`, `tab`, `recordFinish`) waits until the page has
+done the tap's action: `dispatch` in `web/static/judge/app.js` keeps the number of actions not yet done in `#app`'s
+`data-pending` (nothing in the app reads it; the judge sees no change). Task 18's waits in
+`judgepage_browser_test.go` are plain checks again. The no-waiting-taps check after `tab("finish")` passed on Ma
+liste too: the Terminé screen is now checked first. `./test.sh ./server/ -count=3` passes.
