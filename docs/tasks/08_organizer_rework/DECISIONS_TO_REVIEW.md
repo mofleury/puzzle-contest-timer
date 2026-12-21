@@ -173,3 +173,14 @@ Taken by the subagent within the decided approach, accepted by the orchestrator:
 - Small choices of the subagent, accepted: singular strings "Juges (1 connecté)" and "1 juge connecté : {names}";
 	a sign-in from the laptop itself records no route; the big screen's internet code shows only while the tunnel is
 	up.
+
+## 08_organizer_rework/05_in_round_redesign/06_retire_live
+
+- **What the walk found broken is fixed in a task of its own** (`05_in_round_redesign/07_fix_walk_findings`): the
+	log's layout (L12, L13), the French tunnel slot cut to "Tunnel : in…", the round start's empty sender in the log,
+	and a check of the judges table's clock gap. 06 closes after it.
+- **The tunnel slot's French text "reconnexion en cours" shortens to "reconnexion"**, so the three states fit; the
+	status keeps its fixed width, the slots sharing it differently.
+- **L8, not fixed, with the reason**: one note per decision panel, sent with whichever button is pressed, rather than
+	a note per button (one decision is taken per panel); "Add this team" stays a link to the setup's new team panel
+	(decided for 02: the team panel assigns existing participants).
