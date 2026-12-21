@@ -33,8 +33,15 @@ Kept from the prototype:
 - The open contest cannot be deleted; deleting another asks to type its name.
 - Creating a contest opens it on Setup.
 
-**Design (proposed 2026-12-21):**
+**Design (settled with the organizer, 2026-12-21):**
 - Layout: `data/contests/<folder>/` per contest; `data/contests.json` names the open one, so a restart reopens it.
+  The folder is named at creation from the contest's name plus a short random suffix (`entrainement-k3f9`) and never
+  renamed: a folder copied to a USB stick stays recognizable.
+- The judge PIN and the screen key stay per contest, as they are: nothing to build. After a switch, judges sign in
+  again and a big screen through the tunnel needs the new link; neither is expected to stay open across contests.
+- The judge page needs no change: the contest ID check (task 08) stays. Closing the tab does not clear the phone's
+  storage, and the rehearsal and the contest use the same phones at the same address: an unsent rehearsal finish
+  would otherwise be sent to the real contest, its number landing on a real team.
 - One storage package for that layout (list, create, open, delete, current); it reuses `eventlog` and `setupfile` on
   the contest's folder. Creating saves a first setup, so the contest ID exists from the start.
 - No "no contest open" state: the first launch creates an empty contest and opens it; the open contest cannot be
@@ -52,10 +59,7 @@ Kept from the prototype:
 Not started. The UI is chosen (prototype above); work happens on the branch `task-10-multiple-contests`.
 
 ## Open questions
-- Folder names: a slug of the name at creation plus a short random suffix (`entrainement-k3f9`), never renamed, so
-  the folder copied to a USB stick is recognizable (proposed), or the bare contest ID.
-- The judge PIN and screen key stay per contest (proposed): after a switch judges rescan and a big screen on the
-  tunnel needs the new key. Or the screen key becomes shared, so a big screen through the tunnel keeps working.
+(none)
 
 ## Outcome
 (filled when done)
