@@ -26,11 +26,11 @@ French, the whole contest day. Write this one first: the guide can start from it
 `release.sh` (the executable, `LICENSE`, `THIRD_PARTY_NOTICES.txt`): this task adds the demo CSVs to them.
 
 ## State
-Done, not committed: `docs/demo/rounds.csv` (Solo, Pairs, Teams) and `teams.csv` (12 teams), the test
+Done and released in v0.2.0 (its zips hold `demo/`): `docs/demo/rounds.csv` (Solo, Pairs, Teams) and `teams.csv` (12 teams), the test
 `TestTheQuickStartDemoFilesImport` in `src/server/importrounds_test.go`, `release.sh` zipping `docs/demo` as `demo/`,
 `README.md` with `docs/images/judge_phone.png` and `big_screen.png` (headless Chrome on the app running the demo data, the
 phone signed in as a judge and recording two of the finishes).
-Left: release a version with the demo CSVs, then the fresh-machine check by someone who did not build the app.
+Left: the fresh-machine check by someone who did not build the app, the macOS step included.
 
 ## Open questions
 - Whether an in-app "load demo teams" action later replaces the download (new UI, both languages): not for now, a
