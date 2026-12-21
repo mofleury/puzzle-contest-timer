@@ -49,15 +49,15 @@ func TestRoundsViewStartsARoundOnlyAfterItsConfirmation(t *testing.T) {
 	}
 	l.click(`#start-r1 button[formmethod="dialog"]`)
 	l.waitFor(`!document.getElementById("start-r1").open`)
-	if deps.Store.State().Rounds[0].Started() {
+	if deps.Contests.Current().State().Rounds[0].Started() {
 		t.Fatal("Don't start started the round")
 	}
 
 	l.click(`[data-open-dialog="start-r1"]`)
 	l.click(`#start-r1 button.primary`)
 	l.waitFor(`document.querySelector('.round-card[data-round="r1"]')?.classList.contains("stage-running") === true`)
-	if !deps.Store.State().Rounds[0].Started() || deps.Store.State().Rounds[1].Started() {
-		t.Errorf("rounds %+v", deps.Store.State().Rounds)
+	if !deps.Contests.Current().State().Rounds[0].Started() || deps.Contests.Current().State().Rounds[1].Started() {
+		t.Errorf("rounds %+v", deps.Contests.Current().State().Rounds)
 	}
 	l.waitFor(`document.querySelector('.round-card[data-round="r1"] [data-clock]').textContent !== "0:00:00"`)
 }
@@ -108,7 +108,7 @@ func TestARefusedDecisionKeepsWhatWasTypedAndSaysWhyBesideIt(t *testing.T) {
 	start := liveContest(t, deps)
 	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), Judge: "j1"})
 	l := openRoundsView(t, deps, "/?lang=fr")
-	before := len(deps.Store.Events())
+	before := len(deps.Contests.Current().Events())
 
 	l.click(`#todo-f1 [data-toggle]`)
 	l.typeInto(`#todo-f1 input[name=note]`, "à vérifier")
@@ -122,7 +122,7 @@ func TestARefusedDecisionKeepsWhatWasTypedAndSaysWhyBesideIt(t *testing.T) {
 	if !eval[bool](l.browserPage, kept) {
 		t.Error("the refused decision lost what was typed or closed its panel")
 	}
-	if after := len(deps.Store.Events()); after != before {
+	if after := len(deps.Contests.Current().Events()); after != before {
 		t.Errorf("a refused decision logged %d events", after-before)
 	}
 }
@@ -196,7 +196,7 @@ func TestABigRoundAtItsTimeLimitKeepsTheFlagsInView(t *testing.T) {
 			{ID: "r3", Name: "Équipes", PieceTotal: 2000, TimeLimitSeconds: 10800},
 		},
 	})
-	if _, err := deps.Store.ChangeSetup(func(setup contest.Setup) (contest.Setup, error) {
+	if _, err := deps.Contests.Current().ChangeSetup(func(setup contest.Setup) (contest.Setup, error) {
 		for n := 1; n <= 65; n++ {
 			setup = setup.WithTeam(n, "r1", fmt.Sprintf("Participante au nom assez long numéro %d", n))
 		}

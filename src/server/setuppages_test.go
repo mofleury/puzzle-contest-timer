@@ -6,14 +6,16 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/contests"
 	"github.com/mofleury/puzzle-contest-timer/server"
 )
 
 func addParticipant(t *testing.T, deps server.Deps, name string) {
 	t.Helper()
-	_, err := deps.Store.ChangeSetup(func(setup contest.Setup) (contest.Setup, error) {
+	_, err := deps.Contests.Current().ChangeSetup(func(setup contest.Setup) (contest.Setup, error) {
 		setup.Participants = append(setup.Participants, contest.Participant{ID: setup.NewParticipantID(), Name: name})
 		return setup, nil
 	})
@@ -24,7 +26,7 @@ func addParticipant(t *testing.T, deps server.Deps, name string) {
 
 func participantID(t *testing.T, deps server.Deps, name string) string {
 	t.Helper()
-	for _, p := range deps.Store.Setup().Participants {
+	for _, p := range deps.Contests.Current().Setup().Participants {
 		if p.Name == name {
 			return p.ID
 		}
@@ -62,12 +64,12 @@ func TestContestDateIsTypedDayFirstAndSpelledOut(t *testing.T) {
 	assertRefused(t, router, post(t, router, "/setup/contest", url.Values{"name": {"Puzzle day"}, "date": {"31.02.2027"}}), "Enter the date day first")
 	assertRefused(t, router, post(t, router, "/setup/contest", url.Values{"name": {"Puzzle day"}, "date": {"12/20/2026"}}), "Enter the date day first")
 	assertRefused(t, router, post(t, router, "/setup/contest", url.Values{"name": {" "}, "date": {"20.12.2026"}}), "Enter a contest name.")
-	if deps.Store.State().Contest.Name != "" {
+	if deps.Contests.Current().State().Contest.Name != "" {
 		t.Fatal("a refused contest was created")
 	}
 
 	assertRedirect(t, post(t, router, "/setup/contest", url.Values{"name": {"Puzzle day"}, "date": {"20.12.2026"}}), "/setup?undo=1")
-	if got := deps.Store.State().Contest; got.Date != "2026-12-20" || deps.Store.State().JudgePin == "" {
+	if got := deps.Contests.Current().State().Contest; got.Date != "2026-12-20" || deps.Contests.Current().State().JudgePin == "" {
 		t.Fatalf("contest %+v", got)
 	}
 	assertPage(t, get(t, router, "/setup?undo=1"), http.StatusOK, `value="20.12.2026"`, "Sunday 20 December 2026", "Contest created.")
@@ -76,7 +78,7 @@ func TestContestDateIsTypedDayFirstAndSpelledOut(t *testing.T) {
 	for i, typed := range []string{"7/3/2027", "07-03-2027"} {
 		undo := strconv.Itoa(i + 2)
 		assertRedirect(t, post(t, router, "/setup/contest", url.Values{"name": {"Puzzle day"}, "date": {typed}, "back": {"/setup"}}), "/setup?undo="+undo)
-		if got := deps.Store.State().Contest.Date; got != "2027-03-07" {
+		if got := deps.Contests.Current().State().Contest.Date; got != "2027-03-07" {
 			t.Errorf("%s: date %s", typed, got)
 		}
 		assertRedirect(t, post(t, router, "/setup/undo", url.Values{"id": {undo}}), "/setup?undone=1")
@@ -92,7 +94,7 @@ func TestRoundFieldsSaveAndLockOnceTheRoundStarted(t *testing.T) {
 	assertRefused(t, router, post(t, router, "/setup/rounds", url.Values{"name": {"solo"}, "piece_total": {"5"}, "time_limit_minutes": {"5"}}), "A round with this name already exists.")
 	assertRefused(t, router, post(t, router, "/setup/rounds", url.Values{"name": {"Quad"}, "piece_total": {"x"}, "time_limit_minutes": {"5"}}), "The number of pieces")
 	assertRedirect(t, post(t, router, "/setup/rounds/r1", url.Values{"name": {"Solo A"}, "piece_total": {"600"}, "time_limit_minutes": {"80"}}), "/setup?undo=2")
-	if round := deps.Store.Setup().Rounds[0]; round.Name != "Solo A" || round.PieceTotal != 600 || round.TimeLimitSeconds != 4800 {
+	if round := deps.Contests.Current().Setup().Rounds[0]; round.Name != "Solo A" || round.PieceTotal != 600 || round.TimeLimitSeconds != 4800 {
 		t.Errorf("round %+v", round)
 	}
 
@@ -104,7 +106,7 @@ func TestRoundFieldsSaveAndLockOnceTheRoundStarted(t *testing.T) {
 		t.Error("a started round can be deleted")
 	}
 	assertRedirect(t, post(t, router, "/setup/rounds/r1", url.Values{"name": {"Solo"}}), "/setup?undo=3")
-	if round := deps.Store.Setup().Rounds[0]; round.Name != "Solo" || round.PieceTotal != 600 {
+	if round := deps.Contests.Current().Setup().Rounds[0]; round.Name != "Solo" || round.PieceTotal != 600 {
 		t.Errorf("round %+v", round)
 	}
 	assertRefused(t, router, post(t, router, "/setup/rounds/r1", url.Values{"name": {"Solo"}, "piece_total": {"700"}}), "Round Solo has started")
@@ -121,7 +123,7 @@ func TestDeletingARoundDeletesItsTeamsButNotItsParticipants(t *testing.T) {
 
 	assertRedirect(t, post(t, router, "/setup/rounds/r2/delete", url.Values{}), "/setup?undo=1")
 	assertTeams(t, deps, `101 r1: Anna ["Anna"]`)
-	if got := len(deps.Store.Setup().Participants); got != 3 {
+	if got := len(deps.Contests.Current().Setup().Participants); got != 3 {
 		t.Errorf("%d participants left", got)
 	}
 }
@@ -145,7 +147,7 @@ func TestParticipantsAreAddedRenamedAndDeletedOnlyWhenInNoTeam(t *testing.T) {
 	assertRefused(t, router, post(t, router, "/setup/participants/"+anna+"/delete", url.Values{}), "Anna is in a team")
 
 	assertRedirect(t, post(t, router, "/setup/participants/"+paul+"/delete", url.Values{"back": {"/setup/participants?p=" + paul}}), "/setup/participants?undo=3")
-	if got := len(deps.Store.Setup().Participants); got != 1 {
+	if got := len(deps.Contests.Current().Setup().Participants); got != 1 {
 		t.Errorf("%d participants", got)
 	}
 }
@@ -224,7 +226,7 @@ func TestUndoPutsBackTheSetupBeforeTheLastSave(t *testing.T) {
 	assertRedirect(t, post(t, router, "/setup/rounds/r2", url.Values{"name": {"Duos"}}), "/setup?undo=2")
 	addTeam(t, deps, 102, "r1", "Paul")
 	assertRefused(t, router, post(t, router, "/setup/undo", url.Values{"id": {"2"}}), "the setup has changed since")
-	if got := deps.Store.Setup().Rounds[1].Name; got != "Duos" {
+	if got := deps.Contests.Current().Setup().Rounds[1].Name; got != "Duos" {
 		t.Errorf("round %q", got)
 	}
 }
@@ -253,11 +255,64 @@ func TestSetupTabsAskForAContestAndARoundFirst(t *testing.T) {
 
 func setContestOnly(t *testing.T, deps server.Deps) {
 	t.Helper()
-	_, err := deps.Store.ChangeSetup(func(setup contest.Setup) (contest.Setup, error) {
+	_, err := deps.Contests.Current().ChangeSetup(func(setup contest.Setup) (contest.Setup, error) {
 		setup.Contest = contest.Contest{Name: "Puzzle day", Date: "2026-12-20"}
 		return setup, nil
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestAnUndoNeverCrossesToAnotherContest(t *testing.T) {
+	all, err := contests.Open(t.TempDir(), time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { all.Close() })
+	deps := newDeps(t)
+	deps.Contests = all
+	router := server.NewLocalhostRouter(deps)
+	assertRedirect(t, post(t, router, "/setup/contest", url.Values{"name": {"Puzzle day"}, "date": {"20.12.2026"}}), "/setup?undo=1")
+	other, err := all.Create("Other")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := all.Switch(other); err != nil {
+		t.Fatal(err)
+	}
+	sameAsSaved := func(s contest.Setup) (contest.Setup, error) {
+		s.Contest = contest.Contest{Name: "Puzzle day", Date: "2026-12-20"}
+		return s, nil
+	}
+	if _, err := all.Current().ChangeSetup(sameAsSaved); err != nil {
+		t.Fatal(err)
+	}
+	before := all.Current().Setup()
+	assertRefused(t, router, post(t, router, "/setup/undo", url.Values{"id": {"1"}}), "Nothing was undone")
+	if after := all.Current().Setup(); after.Contest != before.Contest || len(after.Rounds) != len(before.Rounds) {
+		t.Errorf("the other contest changed: %+v, was %+v", after, before)
+	}
+}
+
+func TestSetupPagesShowTheContestOpenNow(t *testing.T) {
+	all, err := contests.Open(t.TempDir(), time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { all.Close() })
+	deps := newDeps(t)
+	deps.Contests = all
+	router := server.NewLocalhostRouter(deps)
+	assertRedirect(t, post(t, router, "/setup/contest", url.Values{"name": {"Rehearsal"}, "date": {"20.12.2026"}}), "/setup?undo=1")
+	other, err := all.Create("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := all.Switch(other); err != nil {
+		t.Fatal(err)
+	}
+	if page := get(t, router, "/setup").Body.String(); strings.Contains(page, "Rehearsal") {
+		t.Error("the setup page still shows the contest open before the switch")
 	}
 }

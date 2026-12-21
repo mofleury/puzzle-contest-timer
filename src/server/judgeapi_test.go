@@ -45,7 +45,7 @@ func openDeps(t *testing.T, dir string) (server.Deps, *eventlog.Log) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return server.Deps{Store: store, Web: w, Log: testlog.New(t), TunnelURL: func() string { return "" }, Timings: server.DefaultTimings()}, log
+	return server.Deps{Contests: fixedContest{store}, Web: w, Log: testlog.New(t), TunnelURL: func() string { return "" }, Timings: server.DefaultTimings()}, log
 }
 
 // judgeContest is the setup contest with the PIN and round r1 started; numbers 1-3 are in r1, 4 in r2.
@@ -217,7 +217,7 @@ func assertStatuses(t *testing.T, reply batchReply, want map[string]string) {
 func after(start time.Time, d time.Duration) time.Time { return start.Add(d + time.Millisecond) }
 
 func startOf(deps server.Deps, roundID string) time.Time {
-	for _, r := range deps.Store.State().Rounds {
+	for _, r := range deps.Contests.Current().State().Rounds {
 		if r.ID == roundID {
 			return r.Start()
 		}
@@ -243,7 +243,7 @@ func TestCreatingTheContestMakesASixDigitPinShownOnTheJudgesView(t *testing.T) {
 	deps := newDeps(t)
 	router := server.NewLocalhostRouter(deps)
 	assertRedirect(t, post(t, router, "/setup/contest", url.Values{"name": {"Puzzle day"}, "date": {"20.12.2026"}}), "/setup?undo=1")
-	pin := deps.Store.State().JudgePin
+	pin := deps.Contests.Current().State().JudgePin
 	if !regexp.MustCompile(`^\d{6}$`).MatchString(pin) {
 		t.Fatalf("PIN %q is not 6 digits", pin)
 	}
@@ -260,7 +260,7 @@ func TestNewPinReplacesThePinForNewSignInsOnly(t *testing.T) {
 	before := signedIn(t, router, "Léa")
 
 	assertRedirect(t, post(t, router, "/judges/pin", nil), "/judges")
-	pin := deps.Store.State().JudgePin
+	pin := deps.Contests.Current().State().JudgePin
 	if pin == testPin || !regexp.MustCompile(`^\d{6}$`).MatchString(pin) {
 		t.Fatalf("new PIN %q", pin)
 	}
@@ -281,7 +281,7 @@ func TestSignInReturnsATokenAndRecordsTheSignIn(t *testing.T) {
 		t.Fatalf("reply %+v", reply)
 	}
 	assertRecentLaptopTime(t, reply.LaptopTime)
-	judge := deps.Store.State().Judges[reply.JudgeID]
+	judge := deps.Contests.Current().State().Judges[reply.JudgeID]
 	sum := sha256.Sum256([]byte(reply.Token))
 	if judge.Name != "Léa" || judge.TokenHash != hex.EncodeToString(sum[:]) || time.Since(judge.SignedInAt) > 5*time.Second {
 		t.Errorf("sign-in event gave %+v", judge)
@@ -337,7 +337,7 @@ func TestAdminSignsOutAJudgeWhoseItemsThenGetSignedOut(t *testing.T) {
 	phone := server.NewTunnelRouter(deps)
 	lea := signedIn(t, phone, "Judith")
 	paul := signedIn(t, phone, "Paul")
-	signInTime := deps.Store.State().Judges[lea.JudgeID].SignedInAt.Local().Format(time.TimeOnly)
+	signInTime := deps.Contests.Current().State().Judges[lea.JudgeID].SignedInAt.Local().Format(time.TimeOnly)
 	assertPage(t, get(t, admin, "/judges"), http.StatusOK, "Judith", "Paul", "signed in at "+signInTime, "over the internet", "/judges/"+lea.JudgeID+"/sign-out")
 
 	assertRedirect(t, post(t, admin, "/judges/"+lea.JudgeID+"/sign-out", nil), "/judges")
@@ -348,12 +348,12 @@ func TestAdminSignsOutAJudgeWhoseItemsThenGetSignedOut(t *testing.T) {
 	assertPage(t, page, http.StatusOK, "Paul")
 	assertRefused(t, admin, post(t, admin, "/judges/"+lea.JudgeID+"/sign-out", nil), "This judge is not signed in.")
 
-	before := len(deps.Store.State().Messages)
+	before := len(deps.Contests.Current().State().Messages)
 	start := startOf(deps, "r1")
 	reply := batched(t, phone, lea.Token, finishItem("f1", 1, start.Add(time.Hour)), countItem("n1", 2, 10, "placed", start.Add(2*time.Hour)), item{"id": "x", "kind": "nope"})
 	assertStatuses(t, reply, map[string]string{"f1": "signed_out", "n1": "signed_out", "x": "signed_out"})
 	assertRecentLaptopTime(t, reply.LaptopTime)
-	if after := len(deps.Store.State().Messages); after != before {
+	if after := len(deps.Contests.Current().State().Messages); after != before {
 		t.Errorf("a signed-out judge's items were logged: %d messages, want %d", after, before)
 	}
 	if got := decode[errorReply](t, sendJSON(t, phone, http.MethodGet, "/api/judge/contest", lea.Token, nil), http.StatusUnauthorized); got.Error != "signed_out" {
@@ -380,7 +380,7 @@ func TestBatchLogsEachItemWithTheSignInAsTheJudge(t *testing.T) {
 	assertStatuses(t, reply, map[string]string{"f1": "sent", "f2": "sent", "c1": "sent", "n1": "sent"})
 	assertRecentLaptopTime(t, reply.LaptopTime)
 
-	state := deps.Store.State()
+	state := deps.Contests.Current().State()
 	want := map[string]contest.Payload{
 		"f1": contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(30 * time.Minute).UTC().Truncate(time.Millisecond), ClockGapMS: 120, Judge: lea.JudgeID},
 		"f2": contest.FinishRecorded{FinishID: "f2", Number: 2, TapTime: start.Add(40 * time.Minute).UTC().Truncate(time.Millisecond), AdjustedTime: start.Add(39 * time.Minute).UTC().Truncate(time.Second), ClockGapMS: 120, Judge: lea.JudgeID},
@@ -449,7 +449,7 @@ func TestKnownIDIsAcknowledgedAgainWithTheSameBodyAndAnErrorWithAnother(t *testi
 	n1 := countItem("n1", 2, 10, "placed", start.Add(91*time.Minute))
 	c1 := cancelItem("c1", "f9")
 	assertStatuses(t, batched(t, router, lea.Token, f1, n1, c1), map[string]string{"f1": "sent", "n1": "sent", "c1": "sent"})
-	events := len(deps.Store.State().Messages)
+	events := len(deps.Contests.Current().State().Messages)
 
 	changed := finishItem("f1", 3, start.Add(30*time.Minute))
 	reply := batched(t, router, lea.Token, f1, n1, c1, changed, cancelItem("n1", "f1"), f1)
@@ -459,10 +459,10 @@ func TestKnownIDIsAcknowledgedAgainWithTheSameBodyAndAnErrorWithAnother(t *testi
 
 	twice := finishItem("f2", 2, start.Add(31*time.Minute))
 	assertStatuses(t, batched(t, router, lea.Token, twice, twice), map[string]string{"f2": "sent"})
-	if got := len(deps.Store.State().Messages); got != events+1 {
+	if got := len(deps.Contests.Current().State().Messages); got != events+1 {
 		t.Errorf("%d messages, want %d: a resent item was logged again", got, events+1)
 	}
-	if got := deps.Store.State().Finishes["f1"].Number; got != 1 {
+	if got := deps.Contests.Current().State().Finishes["f1"].Number; got != 1 {
 		t.Errorf("f1 number %d after a different body, want 1", got)
 	}
 }
@@ -507,7 +507,7 @@ func TestInvalidItemsAreAnsweredInvalidAndNotLogged(t *testing.T) {
 		want[id] = "invalid"
 	}
 	assertStatuses(t, reply, want)
-	if got := len(deps.Store.State().Messages); got != 1 {
+	if got := len(deps.Contests.Current().State().Messages); got != 1 {
 		t.Errorf("%d messages logged, want only the valid one", got)
 	}
 }
@@ -540,7 +540,7 @@ func TestAcknowledgedItemsAreInTheLogAfterARestart(t *testing.T) {
 
 	reopened, log := openDeps(t, dir)
 	defer log.Close()
-	if _, ok := reopened.Store.State().Messages["f1"]; !ok {
+	if _, ok := reopened.Contests.Current().State().Messages["f1"]; !ok {
 		t.Fatal("acknowledged finish lost on restart")
 	}
 	assertStatuses(t, batched(t, server.NewLocalNetworkRouter(reopened), lea.Token, f1), map[string]string{"f1": "sent"})
@@ -577,7 +577,7 @@ func TestNothingIsAcknowledgedWhenTheItemsCannotBeLogged(t *testing.T) {
 		t.Fatal(err)
 	}
 	var logged bytes.Buffer
-	deps := server.Deps{Store: store, Web: w, Log: testlogToBuffer(&logged), TunnelURL: func() string { return "" }, Timings: server.DefaultTimings()}
+	deps := server.Deps{Contests: fixedContest{store}, Web: w, Log: testlogToBuffer(&logged), TunnelURL: func() string { return "" }, Timings: server.DefaultTimings()}
 	judgeContest(t, deps)
 	router := server.NewTunnelRouter(deps)
 	lea := signedIn(t, router, "Léa")
@@ -619,7 +619,7 @@ func TestBatchCarriesTheContestDataWhenItsVersionDiffers(t *testing.T) {
 	assertRecentLaptopTime(t, same.LaptopTime)
 
 	changeSetup := func(change func(*contest.Setup)) {
-		_, err := deps.Store.ChangeSetup(func(setup contest.Setup) (contest.Setup, error) { change(&setup); return setup, nil })
+		_, err := deps.Contests.Current().ChangeSetup(func(setup contest.Setup) (contest.Setup, error) { change(&setup); return setup, nil })
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -668,7 +668,7 @@ func TestContestDataAndBatchRefuseAMissingOrUnknownToken(t *testing.T) {
 			t.Errorf("batch with token %q: error %q, want %q", token, got.Error, code)
 		}
 	}
-	if len(deps.Store.State().Messages) != 0 {
+	if len(deps.Contests.Current().State().Messages) != 0 {
 		t.Error("an item without a valid token was logged")
 	}
 }
@@ -710,3 +710,7 @@ func TestEveryResponseCarriesTheAppHeader(t *testing.T) {
 		}
 	}
 }
+
+type fixedContest struct{ store *contest.Store }
+
+func (f fixedContest) Current() *contest.Store { return f.store }

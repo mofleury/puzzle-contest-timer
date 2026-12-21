@@ -28,8 +28,9 @@ func tapTimeIfChanged(state contest.State, round contest.Round, finishID string)
 
 // exportRound is the round's ranking as a CSV file Excel opens in a French locale: UTF-8 with a BOM, semicolons.
 func (h handlers) exportRound(w http.ResponseWriter, r *http.Request) {
+	store := h.Contests.Current()
 	lang := pickLang(w, r, "en")
-	state := h.Store.State()
+	state := store.State()
 	roundID, ok := strings.CutSuffix(r.PathValue("file"), ".csv")
 	if !ok || findRound(state, roundID) == nil {
 		http.NotFound(w, r)

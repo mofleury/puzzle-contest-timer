@@ -34,7 +34,7 @@ func historyContest(t *testing.T, deps server.Deps) {
 
 func eventIndex(t *testing.T, deps server.Deps, match func(contest.Payload) bool) int {
 	t.Helper()
-	for i, e := range deps.Store.Events() {
+	for i, e := range deps.Contests.Current().Events() {
 		if match(e.Payload) {
 			return i
 		}
@@ -56,7 +56,7 @@ func TestEachRoundTabListsItsEventsNewestFirstAndTheLastTabWhatHasNoRound(t *tes
 	router := server.NewLocalhostRouter(deps)
 
 	r1, r2, none := rowCount(t, router, "/log?round=r1"), rowCount(t, router, "/log?round=r2"), rowCount(t, router, "/log?round=none")
-	if total := len(deps.Store.Events()); r1+r2+none != total {
+	if total := len(deps.Contests.Current().Events()); r1+r2+none != total {
 		t.Errorf("tabs hold %d + %d + %d events, the log %d", r1, r2, none, total)
 	}
 	if r1 != 10 || r2 != 0 || none < 2 {

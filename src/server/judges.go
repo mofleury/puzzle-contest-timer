@@ -24,7 +24,8 @@ func (h handlers) newPin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) doNewPin() error {
-	state := h.Store.State()
+	store := h.Contests.Current()
+	state := store.State()
 	if state.Contest.Name == "" {
 		return refuse("no_contest")
 	}
@@ -32,7 +33,7 @@ func (h handlers) doNewPin() error {
 	for pin == state.JudgePin {
 		pin = newJudgePin()
 	}
-	_, err := h.Store.Record(contest.JudgePinSet{Pin: pin})
+	_, err := store.Record(contest.JudgePinSet{Pin: pin})
 	return err
 }
 
@@ -41,10 +42,11 @@ func (h handlers) signOutJudge(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) doSignOutJudge(id string) error {
-	judge, ok := h.Store.State().Judges[id]
+	store := h.Contests.Current()
+	judge, ok := store.State().Judges[id]
 	if !ok || judge.SignedOut {
 		return refuse("judge_unknown")
 	}
-	_, err := h.Store.Record(contest.JudgeSignedOut{JudgeID: id})
+	_, err := store.Record(contest.JudgeSignedOut{JudgeID: id})
 	return err
 }

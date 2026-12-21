@@ -40,7 +40,7 @@ const measureHeader = `(() => {
 func TestHeaderKeepsOneRowAndItsStatusKeepsItsSize(t *testing.T) {
 	deps := newDeps(t)
 	start := liveContest(t, deps)
-	setup := deps.Store.Setup()
+	setup := deps.Contests.Current().Setup()
 	setup.Contest.Name = "Championnat romand de puzzle par équipes et en solo, édition de printemps 2027"
 	apptest.SetSetup(t, deps, setup)
 	base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)

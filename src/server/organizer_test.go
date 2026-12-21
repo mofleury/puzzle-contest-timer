@@ -30,14 +30,14 @@ func liveContest(t *testing.T, deps server.Deps) time.Time {
 
 func openFlags(deps server.Deps) map[string]string {
 	codes := map[string]string{}
-	for id, f := range contest.FlagByItem(deps.Store.State()) {
+	for id, f := range contest.FlagByItem(deps.Contests.Current().State()) {
 		codes[id] = f.Code
 	}
 	return codes
 }
 
 func lastEvent(deps server.Deps) contest.Event {
-	events := deps.Store.Events()
+	events := deps.Contests.Current().Events()
 	return events[len(events)-1]
 }
 
@@ -227,7 +227,7 @@ func TestOrganizerFormMistakesAreShownTranslatedNotAsErrors(t *testing.T) {
 		contest.CountRecorded{ID: "c1", Number: 2, Pieces: 5, Mode: contest.CountPlaced, Judge: "j1", CountedAt: start.Add(100 * time.Minute)},
 	)
 	router := server.NewLocalhostRouter(deps)
-	before := len(deps.Store.Events())
+	before := len(deps.Contests.Current().Events())
 
 	assertRefused(t, router, post(t, router, "/items/nope/discard", nil), "This finish or count does not exist.")
 	assertRefused(t, router, post(t, router, "/items/f1/explode", nil), "This finish or count does not exist.")
@@ -239,7 +239,7 @@ func TestOrganizerFormMistakesAreShownTranslatedNotAsErrors(t *testing.T) {
 	assertRefused(t, router, post(t, router, "/add/count", url.Values{"number": {"1"}, "pieces": {"-3"}, "mode": {"placed"}}), "Enter the pieces")
 	assertRefused(t, router, post(t, router, "/add/count", url.Values{"number": {"1"}, "pieces": {"3"}, "mode": {"some"}}), "Choose whether the pieces")
 	assertPage(t, get(t, router, "/?error=add_mode", "Accept-Language", "fr"), http.StatusOK, "Choisissez si les pièces")
-	if after := len(deps.Store.Events()); after != before {
+	if after := len(deps.Contests.Current().Events()); after != before {
 		t.Errorf("refused forms logged %d events", after-before)
 	}
 }

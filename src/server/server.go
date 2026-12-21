@@ -17,9 +17,9 @@ import (
 )
 
 type Deps struct {
-	Store *contest.Store
-	Web   *web.Web
-	Log   *slog.Logger
+	Contests Contests
+	Web      *web.Web
+	Log      *slog.Logger
 	// TunnelURL gives the tunnel's public address, or "" while none is known.
 	TunnelURL func() string
 	Tunnel    TunnelSetup
@@ -169,4 +169,8 @@ func (h handlers) write(w http.ResponseWriter, status int, page string, render f
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	body.WriteTo(w)
+}
+
+type Contests interface {
+	Current() *contest.Store
 }

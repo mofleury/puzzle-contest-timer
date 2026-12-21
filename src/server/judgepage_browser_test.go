@@ -130,7 +130,7 @@ func (p phone) fitsPhone(screen string) {
 
 func judgeFinishes(deps server.Deps) []contest.Finish {
 	var finishes []contest.Finish
-	for _, f := range deps.Store.State().Finishes {
+	for _, f := range deps.Contests.Current().State().Finishes {
 		if f.Judge != "j-other" {
 			finishes = append(finishes, f)
 		}
@@ -161,7 +161,7 @@ func TestJudgeJoinsFromTheQRCodeAndKeepsTheSignInWhenReopeningIt(t *testing.T) {
 	if href := eval[string](p.browserPage, `location.href`); strings.Contains(href, "#") || strings.Contains(href, judgePin) {
 		t.Errorf("the address bar still shows the fragment: %s", href)
 	}
-	judges := contest.SignedInJudges(deps.Store.State())
+	judges := contest.SignedInJudges(deps.Contests.Current().State())
 	if len(judges) != 1 || judges[0].Name != "Léa" {
 		t.Fatalf("signed-in judges %+v, want Léa", judges)
 	}
@@ -177,7 +177,7 @@ func TestJudgeJoinsFromTheQRCodeAndKeepsTheSignInWhenReopeningIt(t *testing.T) {
 	if href := eval[string](p.browserPage, `location.href`); strings.Contains(href, "#") {
 		t.Errorf("the address bar still shows the fragment after reopening: %s", href)
 	}
-	if n := len(contest.SignedInJudges(deps.Store.State())); n != 1 {
+	if n := len(contest.SignedInJudges(deps.Contests.Current().State())); n != 1 {
 		t.Errorf("%d sign-ins after reopening the QR URL, want the first one kept", n)
 	}
 	if rows := eval[int](p.browserPage, `document.querySelectorAll(".row.waiting").length`); rows != 1 {
@@ -203,7 +203,7 @@ func TestJudgeWithoutTheQRCodeTypesThePin(t *testing.T) {
 	p.do(chromedp.SendKeys(chromedp.CSS("#signin-pin"), judgePin))
 	p.click(`.signin button[type=submit]`)
 	p.waitFor(`document.querySelector(".tabs") !== null`)
-	if n := len(contest.SignedInJudges(deps.Store.State())); n != 1 {
+	if n := len(contest.SignedInJudges(deps.Contests.Current().State())); n != 1 {
 		t.Errorf("%d sign-ins, want 1", n)
 	}
 }
@@ -317,7 +317,7 @@ func TestJudgeFixesAndDeletesOwnFinishesAndWaitingTaps(t *testing.T) {
 	p.click(`[data-act=confirm_finish]`)
 	p.waitItem("3 ·", "envoyé")
 	p.waitItem("1 ·", "corrigé")
-	state := deps.Store.State()
+	state := deps.Contests.Current().State()
 	if _, cancelled := cancelledFinishes(state)[first.FinishID]; !cancelled {
 		t.Errorf("the fixed finish %s is not cancelled on the laptop", first.FinishID)
 	}
@@ -338,7 +338,7 @@ func TestJudgeFixesAndDeletesOwnFinishesAndWaitingTaps(t *testing.T) {
 	p.click(`[data-item] [data-act=cancel]`)
 	p.waitItem("3 ·", "supprimé")
 	p.waitFor(`document.querySelector(".pill.ok") !== null`)
-	if _, cancelled := cancelledFinishes(deps.Store.State())[fixed.FinishID]; !cancelled {
+	if _, cancelled := cancelledFinishes(deps.Contests.Current().State())[fixed.FinishID]; !cancelled {
 		t.Errorf("Supprimer did not cancel %s on the laptop", fixed.FinishID)
 	}
 	p.tab("finish")
@@ -356,7 +356,7 @@ func TestJudgeFixesAndDeletesOwnFinishesAndWaitingTaps(t *testing.T) {
 	p.click(`.row.waiting [data-act=delete_waiting]`)
 	p.click(`.row.waiting [data-act=delete_waiting]`)
 	p.waitFor(`document.querySelectorAll(".row.waiting").length === 0`)
-	if n := len(deps.Store.State().Messages); n != 4 {
+	if n := len(deps.Contests.Current().State().Messages); n != 4 {
 		t.Errorf("%d judge messages on the laptop, want 4 (a waiting tap is never sent)", n)
 	}
 }
@@ -408,7 +408,7 @@ func TestJudgeCountsPiecesPlacedOrRemaining(t *testing.T) {
 	p.waitItem("Comptage 2 · 120 restantes", "remplacé")
 
 	counts := map[string]contest.Count{}
-	for _, c := range deps.Store.State().Counts {
+	for _, c := range deps.Contests.Current().State().Counts {
 		counts[c.Mode] = c
 	}
 	if c := counts[contest.CountRemaining]; c.Number != 2 || c.Pieces != 120 {
@@ -422,7 +422,7 @@ func TestJudgeCountsPiecesPlacedOrRemaining(t *testing.T) {
 func TestFlagIsWordedUnderItsItemInMaListe(t *testing.T) {
 	deps := newDeps(t)
 	judgePageContest(t, deps)
-	start := deps.Store.State().Rounds[0].Start()
+	start := deps.Contests.Current().State().Rounds[0].Start()
 	otherAt := start
 	record(t, deps,
 		contest.JudgeSignedIn{JudgeID: "j-other", Name: "Anna", TokenHash: "x"},

@@ -51,11 +51,12 @@ func (h handlers) addRounds(mux *http.ServeMux) {
 }
 
 func (h handlers) roundsPage(w http.ResponseWriter, r *http.Request) {
+	store := h.Contests.Current()
 	lang := pickLang(w, r, "en")
-	state := h.Store.State()
+	state := store.State()
 	now := time.Now()
 	page := roundsPage{
-		Header:     h.header(lang, r, viewRounds),
+		Header:     h.header(lang, r, store, viewRounds),
 		HasContest: state.Contest.Name != "",
 		Error:      h.errorMessage(lang, r),
 		Cards:      newRoundCards(state, now),
@@ -68,18 +69,21 @@ func (h handlers) roundsPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) roundCardsPart(w http.ResponseWriter, r *http.Request) {
+	store := h.Contests.Current()
 	lang := pickLang(w, r, "en")
-	h.renderPart(w, lang, "rounds", "round_cards", newRoundCards(h.Store.State(), time.Now()))
+	h.renderPart(w, lang, "rounds", "round_cards", newRoundCards(store.State(), time.Now()))
 }
 
 func (h handlers) toDoPart(w http.ResponseWriter, r *http.Request) {
+	store := h.Contests.Current()
 	lang := pickLang(w, r, "en")
-	h.renderPart(w, lang, "rounds", "todo", h.newToDoView(lang, h.Store.State(), time.Now()))
+	h.renderPart(w, lang, "rounds", "todo", h.newToDoView(lang, store.State(), time.Now()))
 }
 
 func (h handlers) rankingPart(w http.ResponseWriter, r *http.Request) {
+	store := h.Contests.Current()
 	lang := pickLang(w, r, "en")
-	state := h.Store.State()
+	state := store.State()
 	round := findRound(state, r.PathValue("id"))
 	if round == nil {
 		http.NotFound(w, r)

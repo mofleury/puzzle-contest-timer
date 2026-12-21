@@ -27,7 +27,7 @@ func TestAnOutboxOfAnotherContestIsDeletedAtSignInAndNeverSent(t *testing.T) {
 	depsB := apptest.NewDepsIn(t, t.TempDir())
 	depsB.Timings = fastTimings()
 	judgePageContest(t, depsB)
-	if depsA.Store.State().ContestID == depsB.Store.State().ContestID {
+	if depsA.Contests.Current().State().ContestID == depsB.Contests.Current().State().ContestID {
 		t.Fatal("the two contests share an ID")
 	}
 	laptop.Start(server.NewLocalNetworkRouter(depsB), depsB.Log)

@@ -174,14 +174,15 @@ func (h handlers) startRound(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) doStartRound(id string) error {
-	round := findRound(h.Store.State(), id)
+	store := h.Contests.Current()
+	round := findRound(store.State(), id)
 	if round == nil {
 		return refuse("round_unknown")
 	}
 	if round.Started() {
 		return nil
 	}
-	_, err := h.Store.Record(contest.RoundStarted{RoundID: id})
+	_, err := store.Record(contest.RoundStarted{RoundID: id})
 	return err
 }
 
@@ -191,7 +192,8 @@ func (h handlers) correctStart(w http.ResponseWriter, r *http.Request) {
 
 // doCorrectStart reads the time of day on the date of the round's current start, in the zone of that start.
 func (h handlers) doCorrectStart(r *http.Request) error {
-	round := findRound(h.Store.State(), r.PathValue("id"))
+	store := h.Contests.Current()
+	round := findRound(store.State(), r.PathValue("id"))
 	if round == nil {
 		return refuse("round_unknown")
 	}
@@ -202,7 +204,7 @@ func (h handlers) doCorrectStart(r *http.Request) error {
 	if !ok {
 		return refuse("start_time")
 	}
-	_, err := h.Store.Record(contest.RoundStartCorrected{
+	_, err := store.Record(contest.RoundStartCorrected{
 		RoundID:   round.ID,
 		StartedAt: corrected,
 		Note:      strings.TrimSpace(r.FormValue("note")),

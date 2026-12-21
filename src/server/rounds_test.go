@@ -59,7 +59,7 @@ func TestEachDecisionSaysWhatWasDecidedAndItsUndoPutsItBack(t *testing.T) {
 		contest.FinishRecorded{FinishID: "f2", Number: 9, TapTime: start.Add(10 * time.Minute), Judge: "j1"},
 	)
 	router := server.NewLocalhostRouter(deps)
-	before := deps.Store.State()
+	before := deps.Contests.Current().State()
 
 	code, answer := fetch(t, router, "/items/f1/accept", url.Values{"note": {"ok"}})
 	if code != http.StatusOK || answer.Done != "Accepted" {
@@ -75,7 +75,7 @@ func TestEachDecisionSaysWhatWasDecidedAndItsUndoPutsItBack(t *testing.T) {
 		t.Errorf("time correction says %q", answer.Done)
 	}
 	undoIt(t, router, answer)
-	if got := deps.Store.State().Finishes["f1"]; !got.Time().Equal(before.Finishes["f1"].Time()) {
+	if got := deps.Contests.Current().State().Finishes["f1"]; !got.Time().Equal(before.Finishes["f1"].Time()) {
 		t.Errorf("Undo put the time back to %v, want %v", got.Time(), before.Finishes["f1"].Time())
 	}
 
@@ -84,7 +84,7 @@ func TestEachDecisionSaysWhatWasDecidedAndItsUndoPutsItBack(t *testing.T) {
 		t.Errorf("number correction says %q", answer.Done)
 	}
 	undoIt(t, router, answer)
-	if got := deps.Store.State().Finishes["f2"].CurrentNumber(); got != 9 {
+	if got := deps.Contests.Current().State().Finishes["f2"].CurrentNumber(); got != 9 {
 		t.Errorf("Undo put the number back to %d", got)
 	}
 
@@ -121,7 +121,7 @@ func TestARefusedFetchAnswersWithItsMessageAndLogsNothing(t *testing.T) {
 	start := liveContest(t, deps)
 	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), Judge: "j1"})
 	router := server.NewLocalhostRouter(deps)
-	before := len(deps.Store.Events())
+	before := len(deps.Contests.Current().Events())
 	code, answer := fetch(t, router, "/items/f1/correct-time?lang=fr", url.Values{"time": {"midi"}})
 	if code != http.StatusUnprocessableEntity || answer.Error != "Saisissez l'heure au format HH:MM:SS." {
 		t.Errorf("answered %d %+v", code, answer)
@@ -129,7 +129,7 @@ func TestARefusedFetchAnswersWithItsMessageAndLogsNothing(t *testing.T) {
 	if code, answer = fetch(t, router, "/rounds/r1/start-correction", url.Values{"time": {"late"}}); code != http.StatusUnprocessableEntity || answer.Error == "" {
 		t.Errorf("start correction answered %d %+v", code, answer)
 	}
-	if after := len(deps.Store.Events()); after != before {
+	if after := len(deps.Contests.Current().Events()); after != before {
 		t.Errorf("refused fetches logged %d events", after-before)
 	}
 }

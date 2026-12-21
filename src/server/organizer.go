@@ -85,7 +85,8 @@ func (h handlers) decideItem(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) doDecide(r *http.Request, lang string) (decided, error) {
-	state := h.Store.State()
+	store := h.Contests.Current()
+	state := store.State()
 	id := r.PathValue("id")
 	finish, isFinish := state.Finishes[id]
 	_, isCount := state.Counts[id]
@@ -156,7 +157,7 @@ func (h handlers) doDecide(r *http.Request, lang string) (decided, error) {
 	default:
 		return decided{}, refuse("item_unknown")
 	}
-	_, err := h.Store.Record(payload)
+	_, err := store.Record(payload)
 	return result, err
 }
 
@@ -176,6 +177,7 @@ func (h handlers) addFinish(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) doAddFinish(r *http.Request, lang string) (decided, error) {
+	store := h.Contests.Current()
 	number, err := strconv.Atoi(strings.TrimSpace(r.FormValue("number")))
 	if err != nil || number <= 0 {
 		return decided{}, refuse("add_number")
@@ -185,7 +187,7 @@ func (h handlers) doAddFinish(r *http.Request, lang string) (decided, error) {
 		return decided{}, refuse("add_time")
 	}
 	id := rand.Text()
-	_, err = h.Store.Record(contest.FinishAdded{
+	_, err = store.Record(contest.FinishAdded{
 		FinishID: id, Number: number, Time: at, Note: strings.TrimSpace(r.FormValue("note")),
 	})
 	return decided{Done: h.tr(lang, "todo.done.finish_added"), Undo: undoBy("/items/" + id + "/discard")}, err
@@ -198,6 +200,7 @@ func (h handlers) addCount(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) doAddCount(r *http.Request, lang string) (decided, error) {
+	store := h.Contests.Current()
 	number, err := strconv.Atoi(strings.TrimSpace(r.FormValue("number")))
 	if err != nil || number <= 0 {
 		return decided{}, refuse("add_number")
@@ -211,7 +214,7 @@ func (h handlers) doAddCount(r *http.Request, lang string) (decided, error) {
 		return decided{}, refuse("add_mode")
 	}
 	id := rand.Text()
-	_, err = h.Store.Record(contest.CountAdded{
+	_, err = store.Record(contest.CountAdded{
 		ID: id, Number: number, Pieces: pieces, Mode: mode, Note: strings.TrimSpace(r.FormValue("note")),
 	})
 	return decided{Done: h.tr(lang, "todo.done.count_added"), Undo: undoBy("/items/" + id + "/discard")}, err

@@ -103,13 +103,14 @@ type signInReply struct {
 }
 
 func (h handlers) signIn(w http.ResponseWriter, r *http.Request) {
+	store := h.Contests.Current()
 	var req signInRequest
 	if !readJSON(w, r, 64<<10, &req) {
 		h.writeError(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	name := strings.TrimSpace(req.Name)
-	pin := h.Store.State().JudgePin
+	pin := store.State().JudgePin
 	switch {
 	case name == "":
 		h.refuseSignIn(w, "name_missing")
@@ -119,12 +120,12 @@ func (h handlers) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token, judgeID := rand.Text(), rand.Text()
-	if _, err := h.Store.Record(contest.JudgeSignedIn{JudgeID: judgeID, Name: name, TokenHash: tokenHash(token), Route: h.route}); err != nil {
+	if _, err := store.Record(contest.JudgeSignedIn{JudgeID: judgeID, Name: name, TokenHash: tokenHash(token), Route: h.route}); err != nil {
 		h.Log.Error("cannot record the sign-in", "err", err)
 		h.writeError(w, http.StatusInternalServerError, "server_error")
 		return
 	}
-	h.writeJSON(w, http.StatusOK, signInReply{ContestID: h.Store.State().ContestID, Token: token, JudgeID: judgeID, Name: name, LaptopTime: laptopTime()})
+	h.writeJSON(w, http.StatusOK, signInReply{ContestID: store.State().ContestID, Token: token, JudgeID: judgeID, Name: name, LaptopTime: laptopTime()})
 }
 
 func (h handlers) refuseSignIn(w http.ResponseWriter, code string) {
@@ -207,7 +208,8 @@ type contestReply struct {
 }
 
 func (h handlers) judgeContest(w http.ResponseWriter, r *http.Request) {
-	state := h.Store.State()
+	store := h.Contests.Current()
+	state := store.State()
 	if _, refused := authenticate(state, bearerToken(r)); refused != "" {
 		h.writeError(w, http.StatusUnauthorized, refused)
 		return
@@ -254,6 +256,7 @@ type message struct {
 
 // batch logs the new items of one request with a single sync before replying, so an acknowledged item is on disk.
 func (h handlers) batch(w http.ResponseWriter, r *http.Request) {
+	store := h.Contests.Current()
 	var req batchRequest
 	if !readJSON(w, r, 8<<20, &req) {
 		h.writeError(w, http.StatusBadRequest, "bad_request")
@@ -269,7 +272,7 @@ func (h handlers) batch(w http.ResponseWriter, r *http.Request) {
 	results := map[string]itemResult{}
 	known := map[string]bool{}
 	conflicting := map[string]bool{}
-	state, err := h.Store.RecordFrom(func(state contest.State) []contest.Payload {
+	state, err := store.RecordFrom(func(state contest.State) []contest.Payload {
 		if judge, refused = authenticate(state, token); refused != "" {
 			return nil
 		}

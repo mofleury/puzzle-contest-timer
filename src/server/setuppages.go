@@ -65,26 +65,27 @@ func notice(key string, args ...any) setupNotice { return setupNotice{key: key, 
 
 // setupUndo is the last save: the setup before it, and after it to tell whether anything changed since.
 type setupUndo struct {
-	mu     sync.Mutex
-	id     int
-	valid  bool
-	before contest.Setup
-	after  contest.Setup
-	notice setupNotice
+	mu        sync.Mutex
+	id        int
+	valid     bool
+	contestID string
+	before    contest.Setup
+	after     contest.Setup
+	notice    setupNotice
 }
 
-func (u *setupUndo) remember(before, after contest.Setup, n setupNotice) int {
+func (u *setupUndo) remember(contestID string, before, after contest.Setup, n setupNotice) int {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.id++
-	u.valid, u.before, u.after, u.notice = true, before, after, n
+	u.valid, u.contestID, u.before, u.after, u.notice = true, contestID, before, after, n
 	return u.id
 }
 
-func (u *setupUndo) noticeFor(id int) (setupNotice, bool) {
+func (u *setupUndo) noticeFor(id int, contestID string) (setupNotice, bool) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	return u.notice, u.valid && id == u.id
+	return u.notice, u.valid && id == u.id && contestID == u.contestID
 }
 
 func (u *setupUndo) apply(id int, store *contest.Store) error {
@@ -94,7 +95,7 @@ func (u *setupUndo) apply(id int, store *contest.Store) error {
 		return refuse("undo_stale")
 	}
 	_, err := store.ChangeSetup(func(current contest.Setup) (contest.Setup, error) {
-		if !sameSetup(current, u.after) {
+		if current.ContestID != u.contestID || !sameSetup(current, u.after) {
 			return current, refuse("undo_stale")
 		}
 		return u.before.Clone(), nil
@@ -114,10 +115,10 @@ func sameSetup(a, b contest.Setup) bool {
 }
 
 // saveSetup saves what change makes of the setup and keeps the setup before it for Undo, giving the Undo's ID.
-func (h handlers) saveSetup(change func(contest.Setup) (contest.Setup, setupNotice, error)) (int, error) {
+func (h handlers) saveSetup(store *contest.Store, change func(contest.Setup) (contest.Setup, setupNotice, error)) (int, error) {
 	var before, after contest.Setup
 	var n setupNotice
-	_, err := h.Store.ChangeSetup(func(current contest.Setup) (contest.Setup, error) {
+	_, err := store.ChangeSetup(func(current contest.Setup) (contest.Setup, error) {
 		before = current.Clone()
 		next, saved, err := change(current)
 		after, n = next.Clone(), saved
@@ -126,7 +127,7 @@ func (h handlers) saveSetup(change func(contest.Setup) (contest.Setup, setupNoti
 	if err != nil {
 		return 0, err
 	}
-	return h.undo.remember(before, after, n), nil
+	return h.undo.remember(store.State().ContestID, before, after, n), nil
 }
 
 // setupBack is where a setup form comes back to: the page it was sent from, else the first tab.
@@ -310,18 +311,18 @@ type teamDraft struct {
 
 func (h handlers) setupTab(tab string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		h.renderSetup(w, r, tab, nil, nil, http.StatusOK)
+		h.renderSetup(w, r, h.Contests.Current(), tab, nil, nil, http.StatusOK)
 	}
 }
 
-func (h handlers) renderSetup(w http.ResponseWriter, r *http.Request, tab string, draft *teamDraft, refused error, status int) {
-	h.renderSetupWith(w, r, tab, draft, refused, status, nil)
+func (h handlers) renderSetup(w http.ResponseWriter, r *http.Request, store *contest.Store, tab string, draft *teamDraft, refused error, status int) {
+	h.renderSetupWith(w, r, store, tab, draft, refused, status, nil)
 }
 
-func (h handlers) renderSetupWith(w http.ResponseWriter, r *http.Request, tab string, draft *teamDraft, refused error, status int, preview *importPreview) {
+func (h handlers) renderSetupWith(w http.ResponseWriter, r *http.Request, store *contest.Store, tab string, draft *teamDraft, refused error, status int, preview *importPreview) {
 	lang := pickLang(w, r, "en")
-	setup := h.Store.Setup()
-	state := h.Store.State()
+	setup := store.Setup()
+	state := store.State()
 	query := r.URL.Query()
 	back := setupBack(r.URL.RequestURI())
 	if r.Method == http.MethodPost {
@@ -329,7 +330,7 @@ func (h handlers) renderSetupWith(w http.ResponseWriter, r *http.Request, tab st
 		query = back.Query()
 	}
 	view := setupView{
-		Header:     h.header(lang, r, viewSetup),
+		Header:     h.header(lang, r, store, viewSetup),
 		Tab:        tab,
 		Back:       back.String(),
 		HasContest: setup.Contest.Name != "",
@@ -368,7 +369,7 @@ func (h handlers) renderSetupWith(w http.ResponseWriter, r *http.Request, tab st
 		view.Error = h.errorText(lang, query, errorArgPrefix)
 	}
 	if id, err := strconv.Atoi(query.Get("undo")); err == nil {
-		if n, ok := h.undo.noticeFor(id); ok {
+		if n, ok := h.undo.noticeFor(id, store.State().ContestID); ok {
 			view.Toast = &setupToast{Text: h.tr(lang, "setup.saved."+n.key, n.args...), UndoID: id, Back: view.Back}
 		}
 	} else if query.Get("undone") != "" {
@@ -656,6 +657,7 @@ func (h handlers) saveContest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) doSaveContest(r *http.Request) (int, error) {
+	store := h.Contests.Current()
 	name := strings.TrimSpace(r.FormValue("name"))
 	if name == "" {
 		return 0, refuse("contest_name")
@@ -664,9 +666,9 @@ func (h handlers) doSaveContest(r *http.Request) (int, error) {
 	if !ok {
 		return 0, refuse("contest_date")
 	}
-	if h.Store.State().Contest.Name == "" {
+	if store.State().Contest.Name == "" {
 		// Logged before the setup is saved, so a contest never exists without them; a retry after a crash keeps them.
-		_, err := h.Store.RecordFrom(func(state contest.State) []contest.Payload {
+		_, err := store.RecordFrom(func(state contest.State) []contest.Payload {
 			var missing []contest.Payload
 			if state.ScreenKey == "" {
 				missing = append(missing, contest.ScreenKeyCreated{Key: newScreenKey()})
@@ -680,7 +682,7 @@ func (h handlers) doSaveContest(r *http.Request) (int, error) {
 			return 0, err
 		}
 	}
-	return h.saveSetup(func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+	return h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
 		key := "contest"
 		if setup.Contest.Name == "" {
 			key = "contest_created"
@@ -697,8 +699,9 @@ func formInt(r *http.Request, name string) int {
 }
 
 func (h handlers) addRound(w http.ResponseWriter, r *http.Request) {
+	store := h.Contests.Current()
 	name := strings.TrimSpace(r.FormValue("name"))
-	id, err := h.saveSetup(func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
 		if setup.Contest.Name == "" {
 			return setup, setupNotice{}, refuse("no_contest")
 		}
@@ -723,8 +726,9 @@ func roundIndex(setup contest.Setup, id string) (int, error) {
 
 // saveRound keeps the pieces and the time limit when the page left them out, as it does once the round started.
 func (h handlers) saveRound(w http.ResponseWriter, r *http.Request) {
+	store := h.Contests.Current()
 	r.ParseForm()
-	id, err := h.saveSetup(func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
 		i, err := roundIndex(setup, r.PathValue("id"))
 		if err != nil {
 			return setup, setupNotice{}, err
@@ -743,7 +747,8 @@ func (h handlers) saveRound(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) deleteRound(w http.ResponseWriter, r *http.Request) {
-	id, err := h.saveSetup(func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+	store := h.Contests.Current()
+	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
 		i, err := roundIndex(setup, r.PathValue("id"))
 		if err != nil {
 			return setup, setupNotice{}, err
@@ -757,8 +762,9 @@ func (h handlers) deleteRound(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) addParticipant(w http.ResponseWriter, r *http.Request) {
+	store := h.Contests.Current()
 	name := strings.Join(strings.Fields(r.FormValue("name")), " ")
-	id, err := h.saveSetup(func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
 		if setup.Contest.Name == "" {
 			return setup, setupNotice{}, refuse("no_contest")
 		}
@@ -777,8 +783,9 @@ func participantIndex(setup contest.Setup, id string) (int, error) {
 }
 
 func (h handlers) renameParticipant(w http.ResponseWriter, r *http.Request) {
+	store := h.Contests.Current()
 	name := strings.Join(strings.Fields(r.FormValue("name")), " ")
-	id, err := h.saveSetup(func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
 		i, err := participantIndex(setup, r.PathValue("id"))
 		if err != nil {
 			return setup, setupNotice{}, err
@@ -790,7 +797,8 @@ func (h handlers) renameParticipant(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) deleteParticipant(w http.ResponseWriter, r *http.Request) {
-	id, err := h.saveSetup(func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+	store := h.Contests.Current()
+	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
 		i, err := participantIndex(setup, r.PathValue("id"))
 		if err != nil {
 			return setup, setupNotice{}, err
@@ -810,6 +818,7 @@ func (h handlers) deleteParticipant(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) saveTeam(w http.ResponseWriter, r *http.Request) {
+	store := h.Contests.Current()
 	r.ParseForm()
 	draft := teamDraft{
 		Number:    strings.TrimSpace(r.FormValue("number")),
@@ -822,7 +831,7 @@ func (h handlers) saveTeam(w http.ResponseWriter, r *http.Request) {
 	draft.Orig, _ = strconv.Atoi(r.FormValue("orig"))
 	number, id, err := h.doSaveTeam(draft)
 	if _, refused := err.(formError); refused {
-		h.renderSetup(w, r, tabTeams, &draft, err, http.StatusUnprocessableEntity)
+		h.renderSetup(w, r, store, tabTeams, &draft, err, http.StatusUnprocessableEntity)
 		return
 	}
 	back := setupBack(withParams(backTo(r, "/setup/teams"), "team", strconv.Itoa(number), "number", ""))
@@ -837,8 +846,9 @@ func (h handlers) saveTeam(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) doSaveTeam(d teamDraft) (int, int, error) {
+	store := h.Contests.Current()
 	var number int
-	id, err := h.saveSetup(func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
 		i := -1
 		var team contest.TeamSetup
 		if d.Orig != 0 {
@@ -882,7 +892,8 @@ func (h handlers) doSaveTeam(d teamDraft) (int, int, error) {
 }
 
 func (h handlers) deleteTeam(w http.ResponseWriter, r *http.Request) {
-	id, err := h.saveSetup(func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+	store := h.Contests.Current()
+	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
 		i := slices.IndexFunc(setup.Teams, func(t contest.TeamSetup) bool { return strconv.Itoa(t.Number) == r.PathValue("number") })
 		if i < 0 {
 			return setup, setupNotice{}, refuse("team_unknown")
@@ -899,9 +910,10 @@ func (h handlers) deleteTeam(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) undoSetup(w http.ResponseWriter, r *http.Request) {
+	store := h.Contests.Current()
 	id, _ := strconv.Atoi(r.FormValue("id"))
 	back := setupBack(r.FormValue("back"))
-	err := h.undo.apply(id, h.Store)
+	err := h.undo.apply(id, store)
 	if err == nil {
 		http.Redirect(w, r, withParams(back, "undone", "1"), http.StatusSeeOther)
 		return

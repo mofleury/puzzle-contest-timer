@@ -419,8 +419,9 @@ func itemNumbers(state contest.State, id string, numbers []int) []int {
 }
 
 func (h handlers) logPage(w http.ResponseWriter, r *http.Request) {
+	store := h.Contests.Current()
 	lang := pickLang(w, r, "en")
-	state, events := h.Store.State(), h.Store.Events()
+	state, events := store.State(), store.Events()
 	query := r.URL.Query()
 	q := logQuery{
 		Round: query.Get("round"), Mark: query.Get("number"), Only: strings.TrimSpace(query.Get("only")),
@@ -464,7 +465,7 @@ func (h handlers) logPage(w http.ResponseWriter, r *http.Request) {
 		counts[roundOf(i)]++
 	}
 
-	page := logPage{Header: h.header(lang, r, viewLog), BackURL: q.Back, ClearURL: logQuery{Round: q.Round, Mark: q.Mark, Back: q.Back}.URL()}
+	page := logPage{Header: h.header(lang, r, store, viewLog), BackURL: q.Back, ClearURL: logQuery{Round: q.Round, Mark: q.Mark, Back: q.Back}.URL()}
 	addTab := func(id, label string) {
 		page.Tabs = append(page.Tabs, logTab{
 			Label: label, Count: counts[id], Current: id == q.Round, URL: logQuery{Round: id, Mark: q.Mark, Back: q.Back}.URL(),

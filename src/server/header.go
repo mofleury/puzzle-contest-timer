@@ -60,9 +60,9 @@ func (h handlers) addHeader(mux *http.ServeMux) {
 	mux.HandleFunc("GET /header/status", h.headerStatusPart)
 }
 
-func (h handlers) header(lang string, r *http.Request, current string) headerView {
-	state := h.Store.State()
-	view := headerView{Contest: h.tr(lang, "admin.title"), Status: h.headerStatus(lang, state), RefreshMS: h.Timings.OrganizerRefresh.Milliseconds()}
+func (h handlers) header(lang string, r *http.Request, store *contest.Store, current string) headerView {
+	state := store.State()
+	view := headerView{Contest: h.tr(lang, "admin.title"), Status: h.headerStatus(lang, store, state), RefreshMS: h.Timings.OrganizerRefresh.Milliseconds()}
 	view.ContestFull = view.Contest
 	if state.Contest.Name != "" {
 		view.Contest = state.Contest.Name
@@ -80,7 +80,7 @@ func (h handlers) header(lang string, r *http.Request, current string) headerVie
 	return view
 }
 
-func (h handlers) headerStatus(lang string, state contest.State) headerStatus {
+func (h handlers) headerStatus(lang string, store *contest.Store, state contest.State) headerStatus {
 	status := headerStatus{
 		ToDo:       openToDo(state, time.Now()),
 		Tunnel:     string(h.Tunnel.Runner.State().Status),
@@ -89,7 +89,7 @@ func (h handlers) headerStatus(lang string, state contest.State) headerStatus {
 	}
 	status.TunnelText = h.tr(lang, "tunnel.status."+status.Tunnel)
 	var off []judgeRow
-	for _, row := range h.newJudgesView(lang, state, h.Store.Events(), time.Now()).Rows {
+	for _, row := range h.newJudgesView(lang, state, store.Events(), time.Now()).Rows {
 		if row.ClockGapBad {
 			off = append(off, row)
 		}
@@ -105,6 +105,7 @@ func (h handlers) headerStatus(lang string, state contest.State) headerStatus {
 func judgeRowID(id string) string { return "judge-" + id }
 
 func (h handlers) headerStatusPart(w http.ResponseWriter, r *http.Request) {
+	store := h.Contests.Current()
 	lang := pickLang(w, r, "en")
-	h.renderPart(w, lang, "rounds", "header_status", h.headerStatus(lang, h.Store.State()))
+	h.renderPart(w, lang, "rounds", "header_status", h.headerStatus(lang, store, store.State()))
 }

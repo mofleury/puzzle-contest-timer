@@ -21,38 +21,41 @@ const maxImportBytes = 5 << 20
 var csvHeader = []string{"number", "round", "team name", "participant"}
 
 func (h handlers) exportTeams(w http.ResponseWriter, r *http.Request) {
+	store := h.Contests.Current()
 	var body bytes.Buffer
 	body.WriteString("\xef\xbb\xbf")
 	writer := csv.NewWriter(&body)
 	writer.Comma = ';'
 	writer.UseCRLF = true
 	writer.Write(csvHeader)
-	writer.WriteAll(h.Store.Setup().ExportRows())
+	writer.WriteAll(store.Setup().ExportRows())
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="teams.csv"`)
 	w.Write(body.Bytes())
 }
 
 func (h handlers) previewImport(w http.ResponseWriter, r *http.Request) {
+	store := h.Contests.Current()
 	r.Body = http.MaxBytesReader(w, r.Body, maxImportBytes+1<<20)
 	data, err := uploadedCSV(r)
 	preview := &importPreview{CSV: string(data)}
 	if err == nil {
 		var plan contest.ImportPlan
-		plan, err = h.planImport(h.Store.Setup(), h.Store.State(), data)
+		plan, err = h.planImport(store.Setup(), store.State(), data)
 		preview.fill(plan)
 	}
 	if refusal, ok := err.(formError); ok {
 		preview.Refused = append(preview.Refused, refusal)
 	}
-	h.renderSetupWith(w, r, tabImport, nil, nil, http.StatusOK, preview)
+	h.renderSetupWith(w, r, store, tabImport, nil, nil, http.StatusOK, preview)
 }
 
 func (h handlers) confirmImport(w http.ResponseWriter, r *http.Request) {
+	store := h.Contests.Current()
 	r.Body = http.MaxBytesReader(w, r.Body, maxImportBytes+1<<20)
 	data := []byte(r.FormValue("csv"))
-	state := h.Store.State()
-	id, err := h.saveSetup(func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+	state := store.State()
+	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
 		plan, err := h.planImport(setup, state, data)
 		if err == nil && len(plan.Refused) > 0 {
 			err = plan.Refused[0]

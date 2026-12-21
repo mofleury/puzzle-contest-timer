@@ -17,7 +17,7 @@ func TestASignInKeepsTheRouteItCameByAndTheTableShowsIt(t *testing.T) {
 	judgeContest(t, deps)
 	lea := signedIn(t, server.NewTunnelRouter(deps), "Léa")
 	paul := signedIn(t, server.NewLocalNetworkRouter(deps), "Paul")
-	state := deps.Store.State()
+	state := deps.Contests.Current().State()
 	if got := state.Judges[lea.JudgeID].Route; got != contest.RouteInternet {
 		t.Errorf("Léa's route %q, want internet", got)
 	}

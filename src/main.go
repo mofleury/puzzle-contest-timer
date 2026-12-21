@@ -17,10 +17,8 @@ import (
 	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/config"
-	"github.com/mofleury/puzzle-contest-timer/contest"
-	"github.com/mofleury/puzzle-contest-timer/eventlog"
+	"github.com/mofleury/puzzle-contest-timer/contests"
 	"github.com/mofleury/puzzle-contest-timer/server"
-	"github.com/mofleury/puzzle-contest-timer/setupfile"
 	"github.com/mofleury/puzzle-contest-timer/tunnel"
 	"github.com/mofleury/puzzle-contest-timer/web"
 )
@@ -48,20 +46,11 @@ func run(dev bool, log *slog.Logger) error {
 	if err != nil {
 		log.Error("cannot read the config: the app runs without the tunnel", "err", err)
 	}
-	dataDir := filepath.Join(dir, "data")
-	events, lines, err := eventlog.Open(dataDir)
+	allContests, err := contests.Open(filepath.Join(dir, "data"), time.Now)
 	if err != nil {
 		return err
 	}
-	defer events.Close()
-	setup, setupDoc, err := setupfile.Open(dataDir)
-	if err != nil {
-		return err
-	}
-	store, err := contest.Open(events, lines, setup, setupDoc, time.Now)
-	if err != nil {
-		return err
-	}
+	defer allContests.Close()
 
 	files, reload := web.Embedded, false
 	if dev {
@@ -72,7 +61,7 @@ func run(dev bool, log *slog.Logger) error {
 		return err
 	}
 
-	deps := server.Deps{Store: store, Web: pages, Log: log, Screens: server.NewScreenSightings(), Timings: server.DefaultTimings()}
+	deps := server.Deps{Contests: allContests, Web: pages, Log: log, Screens: server.NewScreenSightings(), Timings: server.DefaultTimings()}
 	tunnelRouter := http.NotFoundHandler()
 	runner := tunnel.NewRunner(func(ctx context.Context, listener net.Listener) error {
 		return server.Serve(ctx, listener, tunnelRouter, log)

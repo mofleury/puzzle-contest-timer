@@ -19,7 +19,7 @@ func TestBigScreenShowsANewFinishWithoutAReload(t *testing.T) {
 	p := openPage(t, 1920, 1080)
 	p.do(chromedp.Navigate(base+"/screen/"), chromedp.WaitVisible(".screen-table"))
 	p.run(`window.notReloaded = true`)
-	start := deps.Store.State().Rounds[0].Start()
+	start := deps.Contests.Current().State().Rounds[0].Start()
 	record(t, deps, contest.FinishRecorded{FinishID: "f3", Number: 3, TapTime: start.Add(20 * time.Minute), Judge: "j1"})
 
 	p.waitFor(`document.getElementById("screen-ranking").textContent.includes("Zoé")`)

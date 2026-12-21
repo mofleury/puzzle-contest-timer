@@ -286,7 +286,7 @@ func TestSimulatedJudgesGetEveryItemLoggedExactlyOnce(t *testing.T) {
 			}
 		}
 	}
-	final := live.deps.Store.State()
+	final := live.deps.Contests.Current().State()
 	live.close()
 
 	log, lines, err := eventlog.Open(dir)
@@ -329,7 +329,7 @@ func TestSimulatedJudgesGetEveryItemLoggedExactlyOnce(t *testing.T) {
 		t.Errorf("only %d items made", made)
 	}
 
-	want := contest.Build(live.deps.Store.Setup(), reference)
+	want := contest.Build(live.deps.Contests.Current().Setup(), reference)
 	for _, roundID := range []string{"r1", "r2"} {
 		if got, want := contest.Ranking(final, roundID), contest.Ranking(want, roundID); !reflect.DeepEqual(got, want) {
 			t.Errorf("ranking of %s\n got %+v\nwant %+v", roundID, got, want)

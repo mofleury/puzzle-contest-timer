@@ -47,7 +47,7 @@ func TestBrowserAddsAParticipantAndWarnsOfATakenName(t *testing.T) {
 	p.waitFor(`document.getElementById("name-taken").hidden && !document.querySelector("#new-participant button").disabled`)
 	p.do(chromedp.Click("#new-participant button"))
 	p.waitFor(toast("Participant added: Anna Martin (Lyon)."))
-	if got := len(deps.Store.Setup().Participants); got != 2 {
+	if got := len(deps.Contests.Current().Setup().Participants); got != 2 {
 		t.Fatalf("%d participants", got)
 	}
 	if !eval[bool](p, `document.getElementById("participants-list").textContent.includes("Anna Martin (Lyon)")`) {
@@ -111,7 +111,7 @@ func TestBrowserShowsWhatAStartedRoundLocksAndSavesFieldsAsTheyAreLeft(t *testin
 	}
 	p.do(chromedp.SetValue("#round-r1-name", ""), chromedp.SendKeys("#round-r1-name", "Solo final"), chromedp.Focus("#contest-name"))
 	p.waitFor(toast("Round Solo final saved."))
-	if got := deps.Store.Setup().Rounds[0].Name; got != "Solo final" {
+	if got := deps.Contests.Current().Setup().Rounds[0].Name; got != "Solo final" {
 		t.Errorf("round %q", got)
 	}
 
@@ -123,7 +123,7 @@ func TestBrowserShowsWhatAStartedRoundLocksAndSavesFieldsAsTheyAreLeft(t *testin
 
 	p.do(chromedp.SetValue("#round-r2-name", ""), chromedp.SendKeys("#round-r2-name", "Solo final"), chromedp.Focus("#round-r2-pieces"))
 	p.waitFor(`document.getElementById("setup-message").textContent.includes("A round with this name already exists.")`)
-	if got := deps.Store.Setup().Rounds[1].Name; got != "Duo" {
+	if got := deps.Contests.Current().Setup().Rounds[1].Name; got != "Duo" {
 		t.Errorf("refused round name saved: %q", got)
 	}
 }

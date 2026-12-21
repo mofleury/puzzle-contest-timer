@@ -76,7 +76,7 @@ func addTeam(t *testing.T, deps server.Deps, number int, roundID string, members
 	change := func(setup contest.Setup) (contest.Setup, error) {
 		return setup.WithTeam(number, roundID, members...), nil
 	}
-	if _, err := deps.Store.ChangeSetup(change); err != nil {
+	if _, err := deps.Contests.Current().ChangeSetup(change); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -84,7 +84,7 @@ func addTeam(t *testing.T, deps server.Deps, number int, roundID string, members
 // teamsOf describes each team as "number round: name [members]".
 func teamsOf(deps server.Deps) []string {
 	var teams []string
-	for _, team := range deps.Store.State().Teams {
+	for _, team := range deps.Contests.Current().State().Teams {
 		teams = append(teams, fmt.Sprintf("%d %s: %s %q", team.Number, team.RoundID, team.Name, team.Members))
 	}
 	return teams
@@ -249,15 +249,15 @@ func TestStartLogsTheLaptopTimeAndASecondStartChangesNothing(t *testing.T) {
 
 	before := time.Now()
 	assertRedirect(t, post(t, router, "/rounds/r1/start", url.Values{}), "/")
-	started := deps.Store.State().Rounds[0].StartedAt
+	started := deps.Contests.Current().State().Rounds[0].StartedAt
 	if started.Before(before) || started.After(time.Now()) {
 		t.Errorf("start %v not stamped by the laptop clock", started)
 	}
-	if !deps.Store.State().Rounds[1].StartedAt.IsZero() {
+	if !deps.Contests.Current().State().Rounds[1].StartedAt.IsZero() {
 		t.Error("the other round started")
 	}
 	assertRedirect(t, post(t, router, "/rounds/r1/start", url.Values{}), "/")
-	if !deps.Store.State().Rounds[0].StartedAt.Equal(started) {
+	if !deps.Contests.Current().State().Rounds[0].StartedAt.Equal(started) {
 		t.Error("a second Start moved the start")
 	}
 	assertRefused(t, router, post(t, router, "/rounds/r9/start", url.Values{}), "This round does not exist.")
@@ -271,10 +271,10 @@ func TestStartCorrectionSetsTheTimeOfDayOnTheStartDate(t *testing.T) {
 
 	assertRefused(t, router, post(t, router, "/rounds/r1/start-correction", url.Values{"time": {"09:00:00"}}), "The round has not started yet.")
 	assertRedirect(t, post(t, router, "/rounds/r1/start", url.Values{}), "/")
-	started := deps.Store.State().Rounds[0].StartedAt
+	started := deps.Contests.Current().State().Rounds[0].StartedAt
 
 	assertRedirect(t, post(t, router, "/rounds/r1/start-correction", url.Values{"time": {"09:15:30"}, "note": {"pressed late"}}), "/")
-	round := deps.Store.State().Rounds[0]
+	round := deps.Contests.Current().State().Rounds[0]
 	year, month, day := started.Date()
 	if want := time.Date(year, month, day, 9, 15, 30, 0, started.Location()); !round.StartedAt.Equal(want) {
 		t.Errorf("start %v, want %v", round.StartedAt, want)
@@ -285,7 +285,7 @@ func TestStartCorrectionSetsTheTimeOfDayOnTheStartDate(t *testing.T) {
 	assertPage(t, get(t, router, "/"), http.StatusOK, "09:15:30", "Start corrected.", "pressed late")
 
 	assertRedirect(t, post(t, router, "/rounds/r1/start-correction", url.Values{"time": {"09:20"}}), "/")
-	if got := deps.Store.State().Rounds[0].StartedAt; got.Hour() != 9 || got.Minute() != 20 {
+	if got := deps.Contests.Current().State().Rounds[0].StartedAt; got.Hour() != 9 || got.Minute() != 20 {
 		t.Errorf("start %v", got)
 	}
 	assertRefused(t, router, post(t, router, "/rounds/r1/start-correction", url.Values{"time": {"late"}}), "Enter the time as HH:MM:SS.")

@@ -12,10 +12,9 @@ import (
 
 	"github.com/mofleury/puzzle-contest-timer/config"
 	"github.com/mofleury/puzzle-contest-timer/contest"
-	"github.com/mofleury/puzzle-contest-timer/eventlog"
+	"github.com/mofleury/puzzle-contest-timer/contests"
 	"github.com/mofleury/puzzle-contest-timer/internal/testlog"
 	"github.com/mofleury/puzzle-contest-timer/server"
-	"github.com/mofleury/puzzle-contest-timer/setupfile"
 	"github.com/mofleury/puzzle-contest-timer/tunnel"
 	"github.com/mofleury/puzzle-contest-timer/web"
 )
@@ -32,24 +31,16 @@ func NewDeps(t *testing.T) server.Deps {
 // folder is a laptop restart.
 func NewDepsIn(t *testing.T, dataDir string) server.Deps {
 	t.Helper()
-	log, lines, err := eventlog.Open(dataDir)
+	all, err := contests.Open(dataDir, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { log.Close() })
-	setup, setupDoc, err := setupfile.Open(dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	store, err := contest.Open(log, lines, setup, setupDoc, time.Now)
-	if err != nil {
-		t.Fatal(err)
-	}
+	t.Cleanup(func() { all.Close() })
 	pages, err := web.New(web.Embedded, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	deps := server.Deps{Store: store, Web: pages, Log: testlog.New(t), Screens: server.NewScreenSightings(), Timings: server.DefaultTimings()}
+	deps := server.Deps{Contests: all, Web: pages, Log: testlog.New(t), Screens: server.NewScreenSightings(), Timings: server.DefaultTimings()}
 	tunnelRouter := http.NotFoundHandler()
 	runner := tunnel.NewRunner(func(ctx context.Context, listener net.Listener) error {
 		return server.Serve(ctx, listener, tunnelRouter, deps.Log)
@@ -75,7 +66,7 @@ func NewDepsIn(t *testing.T, dataDir string) server.Deps {
 // SetSetup replaces the contest's setup, as the setup pages do.
 func SetSetup(t *testing.T, deps server.Deps, setup contest.Setup) {
 	t.Helper()
-	if _, err := deps.Store.ChangeSetup(func(contest.Setup) (contest.Setup, error) { return setup, nil }); err != nil {
+	if _, err := deps.Contests.Current().ChangeSetup(func(contest.Setup) (contest.Setup, error) { return setup, nil }); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -84,7 +75,7 @@ func SetSetup(t *testing.T, deps server.Deps, setup contest.Setup) {
 func Record(t *testing.T, deps server.Deps, payloads ...contest.Payload) {
 	t.Helper()
 	for _, p := range payloads {
-		if _, err := deps.Store.Record(p); err != nil {
+		if _, err := deps.Contests.Current().Record(p); err != nil {
 			t.Fatal(err)
 		}
 	}

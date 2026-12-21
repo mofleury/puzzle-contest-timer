@@ -96,7 +96,8 @@ func (h handlers) tunnelDialogPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) renderJudges(w http.ResponseWriter, r *http.Request, lang string, form tunnelForm) {
-	state := h.Store.State()
+	store := h.Contests.Current()
+	state := store.State()
 	cfg := h.loadConfig()
 	form.AuthtokenSet = cfg.Authtoken != ""
 	if form.Address == "" {
@@ -104,7 +105,7 @@ func (h handlers) renderJudges(w http.ResponseWriter, r *http.Request, lang stri
 	}
 	now := time.Now()
 	page := judgesPage{
-		Header:     h.header(lang, r, viewJudges),
+		Header:     h.header(lang, r, store, viewJudges),
 		HasContest: state.Contest.Name != "",
 		Error:      h.errorMessage(lang, r),
 		Tiles:      h.judgesTiles(lang, r, now),
@@ -122,20 +123,21 @@ func (h handlers) renderJudges(w http.ResponseWriter, r *http.Request, lang stri
 			return
 		}
 	}
-	page.Judges = h.newJudgesView(lang, state, h.Store.Events(), now)
+	page.Judges = h.newJudgesView(lang, state, store.Events(), now)
 	page.Joined = newJoinedView(state)
 	h.render(w, lang, "judges", page)
 }
 
 func (h handlers) judgesPart(w http.ResponseWriter, r *http.Request) {
+	store := h.Contests.Current()
 	lang := pickLang(w, r, "en")
-	state := h.Store.State()
+	state := store.State()
 	now := time.Now()
 	switch r.PathValue("part") {
 	case "tiles":
 		h.renderPart(w, lang, "judges", "judges_tiles", h.judgesTiles(lang, r, now))
 	case "table":
-		h.renderPart(w, lang, "judges", "judges_table", h.newJudgesView(lang, state, h.Store.Events(), now))
+		h.renderPart(w, lang, "judges", "judges_table", h.newJudgesView(lang, state, store.Events(), now))
 	case "joined":
 		h.renderPart(w, lang, "judges", "judges_joined", newJoinedView(state))
 	default:
@@ -144,7 +146,8 @@ func (h handlers) judgesPart(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) judgesTiles(lang string, r *http.Request, now time.Time) judgesTiles {
-	tiles := judgesTiles{Tunnel: h.tunnelState(lang), LocalLinks: localJudgeAddresses(r), HasContest: h.Store.State().Contest.Name != ""}
+	store := h.Contests.Current()
+	tiles := judgesTiles{Tunnel: h.tunnelState(lang), LocalLinks: localJudgeAddresses(r), HasContest: store.State().Contest.Name != ""}
 	if tiles.Tunnel.Up {
 		tiles.TunnelURL = h.TunnelURL()
 	}

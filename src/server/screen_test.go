@@ -26,7 +26,7 @@ func runningContest(t *testing.T, deps server.Deps) {
 		contest.ScreenKeyCreated{Key: screenKey},
 		contest.RoundStarted{RoundID: "r1"},
 	)
-	start := deps.Store.State().Rounds[0].Start()
+	start := deps.Contests.Current().State().Rounds[0].Start()
 	record(t, deps,
 		contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(12*time.Minute + 34*time.Second), Judge: "j1"},
 		contest.CountRecorded{ID: "c1", Number: 2, Pieces: 312, Mode: contest.CountPlaced, Judge: "j1", CountedAt: start.Add(time.Hour)},
@@ -79,7 +79,7 @@ func TestScreenKeyIsRandomPerContestAndUnlikeAPIN(t *testing.T) {
 	for range 2 {
 		deps := newDeps(t)
 		post(t, server.NewLocalhostRouter(deps), "/setup/contest", url.Values{"name": {"Puzzle day"}, "date": {"20.12.2026"}})
-		keys = append(keys, deps.Store.State().ScreenKey)
+		keys = append(keys, deps.Contests.Current().State().ScreenKey)
 	}
 	if keys[0] == keys[1] {
 		t.Errorf("two contests got the same screen key %q", keys[0])

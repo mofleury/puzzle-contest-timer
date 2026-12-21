@@ -11,7 +11,7 @@ func TestSignInAndContestDataCarryTheContestID(t *testing.T) {
 	deps := newDeps(t)
 	judgeContest(t, deps)
 	router := server.NewLocalNetworkRouter(deps)
-	id := deps.Store.State().ContestID
+	id := deps.Contests.Current().State().ContestID
 	if id == "" {
 		t.Fatal("the contest has no ID")
 	}

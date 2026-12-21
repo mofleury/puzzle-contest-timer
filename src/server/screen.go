@@ -103,10 +103,11 @@ type screenRow struct {
 
 // allowed answers 403 when this listener needs the screen key and the request lacks the right one.
 func (h handlers) allowed(w http.ResponseWriter, r *http.Request, lang string) bool {
+	store := h.Contests.Current()
 	if !h.screen.keyRequired {
 		return true
 	}
-	key := h.Store.State().ScreenKey
+	key := store.State().ScreenKey
 	given := r.URL.Query().Get("key")
 	if key != "" && subtle.ConstantTimeCompare([]byte(given), []byte(key)) == 1 {
 		return true
@@ -116,6 +117,7 @@ func (h handlers) allowed(w http.ResponseWriter, r *http.Request, lang string) b
 }
 
 func (h handlers) screenPage(w http.ResponseWriter, r *http.Request) {
+	store := h.Contests.Current()
 	lang := pickLang(w, r, "en")
 	if !h.allowed(w, r, lang) {
 		return
@@ -128,17 +130,18 @@ func (h handlers) screenPage(w http.ResponseWriter, r *http.Request) {
 	h.render(w, lang, "screen", screenView{
 		RefreshURL: "/screen/ranking?" + query.Encode(),
 		RefreshMS:  h.screenRefresh().Milliseconds(),
-		Ranking:    newScreenRanking(h.Store.State(), time.Now()),
+		Ranking:    newScreenRanking(store.State(), time.Now()),
 	})
 }
 
 func (h handlers) screenRankingPart(w http.ResponseWriter, r *http.Request) {
+	store := h.Contests.Current()
 	lang := pickLang(w, r, "en")
 	if !h.allowed(w, r, lang) {
 		return
 	}
 	h.Screens.seen(h.route, time.Now())
-	h.renderPart(w, lang, "screen", "ranking", newScreenRanking(h.Store.State(), time.Now()))
+	h.renderPart(w, lang, "screen", "ranking", newScreenRanking(store.State(), time.Now()))
 }
 
 // newScreenRanking shows the started rounds only, and in each only the teams with a time or a count.

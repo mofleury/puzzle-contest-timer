@@ -98,7 +98,7 @@ func (p phone) assertCacheHoldsOnlyTheApp() {
 // judgeMessagesLogged counts the judges' finishes, cancels and counts in the log by their ID.
 func judgeMessagesLogged(deps server.Deps) map[string]int {
 	logged := map[string]int{}
-	for _, event := range deps.Store.Events() {
+	for _, event := range deps.Contests.Current().Events() {
 		switch m := event.Payload.(type) {
 		case contest.FinishRecorded:
 			logged[m.FinishID]++
@@ -199,7 +199,7 @@ func TestRevokedJudgeKeepsItemsQueuedUntilSigningInAgain(t *testing.T) {
 	judgePageContest(t, deps)
 	p := newPhone(t, deps)
 	p.signIn("Léa")
-	first := contest.SignedInJudges(deps.Store.State())[0]
+	first := contest.SignedInJudges(deps.Contests.Current().State())[0]
 	record(t, deps, contest.JudgeSignedOut{JudgeID: first.ID})
 
 	p.recordFinish("2")

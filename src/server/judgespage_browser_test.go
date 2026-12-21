@@ -61,7 +61,7 @@ func TestSigningOutAJudgeNeedsItsConfirmation(t *testing.T) {
 	l.waitFor(`document.getElementById("sign-out-j1").open`)
 	l.click(`#sign-out-j1 form[method="dialog"] button`)
 	l.waitFor(`!document.getElementById("sign-out-j1").open`)
-	if deps.Store.State().Judges["j1"].SignedOut {
+	if deps.Contests.Current().State().Judges["j1"].SignedOut {
 		t.Fatal("Keep signed in signed the judge out")
 	}
 
@@ -69,7 +69,7 @@ func TestSigningOutAJudgeNeedsItsConfirmation(t *testing.T) {
 	l.waitFor(`document.getElementById("sign-out-j1").open`)
 	l.click(`#sign-out-j1 button.danger`)
 	l.waitFor(`location.pathname === "/judges" && document.readyState === "complete" && !document.getElementById("judge-j1")`)
-	if !deps.Store.State().Judges["j1"].SignedOut {
+	if !deps.Contests.Current().State().Judges["j1"].SignedOut {
 		t.Error("the confirmed sign-out did not sign the judge out")
 	}
 }
