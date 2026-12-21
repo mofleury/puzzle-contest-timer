@@ -577,6 +577,16 @@ func TestJudgeReducerInTheBrowser(t *testing.T) {
 			{type: "key", key: "5"}, {type: "confirm_count", id: "k2", at: 2000});
 		check("counts keep their mode", s.outbox.map(i => [i.number, i.pieces, i.mode]), [[7, 40, "remaining"], [7, 5, "remaining"]]);
 		check("a recount replaces the earlier count", s.outbox.map(i => J.isReplaced(s, i)), [true, false]);
+
+		const fresh = run(J.initial({clockGap: 300}), {type: "contest_seen", contestId: "A"});
+		check("a phone with no contest takes the laptop's", [fresh.contestId, J.foreignCount(J.initial(), "A")], ["A", 0]);
+		const unstamped = run(J.initial({clockGap: 300}), {type: "tap", id: "w", at: 1});
+		check("records of no known contest are another contest's", J.foreignCount(unstamped, "A"), 1);
+		const seen = run(unstamped, {type: "contest_seen", contestId: "A"});
+		check("seeing a contest deletes records of no known contest, keeps the clock gap",
+			[seen.contestId, seen.waiting.length, seen.outbox.length, seen.clockGap], ["A", 0, 0, 300]);
+		const switched = run(seen, {type: "tap", id: "w2", at: 3}, {type: "contest_seen", contestId: "B"});
+		check("another contest deletes the records", [switched.contestId, switched.waiting.length], ["B", 0]);
 		return failures;
 	})()`)
 	for _, f := range failures {

@@ -22,10 +22,9 @@ export const persisted = s => ({ waiting: s.waiting, outbox: s.outbox, clockGap:
 export const persistedChanged = (a, b) =>
   a.waiting !== b.waiting || a.outbox !== b.outbox || a.clockGap !== b.clockGap || a.contestId !== b.contestId;
 
-// What the phone holds of another contest: it can never be sent, and sent to this one its numbers would land on
-// other teams. A phone that knows no contest yet (kept before contests had an ID) adopts this one and keeps its items.
-export const foreignCount = (s, contestId) =>
-  s.contestId !== null && s.contestId !== contestId ? s.waiting.length + s.outbox.length : 0;
+// What the phone holds of another contest, or of none it knows: sent to this one, its numbers would land on other
+// teams.
+export const foreignCount = (s, contestId) => s.contestId !== contestId ? s.waiting.length + s.outbox.length : 0;
 
 const unsentStatuses = ["not_sent", "signed_out"];
 export const unsent = s => s.outbox.filter(i => unsentStatuses.includes(i.status));
@@ -53,7 +52,6 @@ export function reduce(s, a) {
   switch (a.type) {
     case "contest_seen":
       if (s.contestId === a.contestId) return s;
-      if (s.contestId === null) return { ...s, contestId: a.contestId };
       return { ...initial({ clockGap: s.clockGap }), contestId: a.contestId, lastFailAt: s.lastFailAt };
     case "tap":
       return { ...s, waiting: [...s.waiting, { id: a.id, tapTime: a.at, adjustedTime: null }] };
