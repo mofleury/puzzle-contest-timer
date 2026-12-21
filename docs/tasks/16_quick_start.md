@@ -1,4 +1,4 @@
-Status: active; depends on: none
+Status: done; README quick start with screenshots, demo CSVs shipped in the release zips since v0.2.0
 Labels:
 
 # 16: Quick start and demo CSV
@@ -26,11 +26,7 @@ French, the whole contest day. Write this one first: the guide can start from it
 `release.sh` (the executable, `LICENSE`, `THIRD_PARTY_NOTICES.txt`): this task adds the demo CSVs to them.
 
 ## State
-Done and released in v0.2.0 (its zips hold `demo/`): `docs/demo/rounds.csv` (Solo, Pairs, Teams) and `teams.csv` (12 teams), the test
-`TestTheQuickStartDemoFilesImport` in `src/server/importrounds_test.go`, `release.sh` zipping `docs/demo` as `demo/`,
-`README.md` with `docs/images/judge_phone.png` and `big_screen.png` (headless Chrome on the app running the demo data, the
-phone signed in as a judge and recording two of the finishes).
-Left: the fresh-machine check by someone who did not build the app, the macOS step included.
+Done. The fresh-machine check is left to the user, who reopens the work as a new task if it shows gaps.
 
 ## Open questions
 - Whether an in-app "load demo teams" action later replaces the download (new UI, both languages): not for now, a
@@ -38,4 +34,13 @@ Left: the fresh-machine check by someone who did not build the app, the macOS st
 - Whether the README needs a French version: no, the organizer guide (task 06) is the French document.
 
 ## Outcome
-(filled when done)
+- `README.md`: what the app is, a judge's phone (`docs/images/judge_phone.png`) next to the big screen
+  (`docs/images/big_screen.png`), then eight quick start steps, the unsigned-app warnings and the Windows firewall
+  prompt, the tunnel only for phones on another network.
+- `docs/demo/rounds.csv` (Solo, Pairs, Teams) and `teams.csv` (12 teams); `release.sh` ships them as `demo/` in each
+  zip, first in v0.2.0.
+- `TestTheQuickStartDemoFilesImport` (`src/server/importrounds_test.go`) imports both through the server's routes, CSV
+  parsing included, which a test in `contest` could not cover.
+- The screenshots came from the app running the demo data, driven by headless Chrome (chromedp): the judge page opens
+  in French, so switch it to English first; headless Chrome here lacks an emoji font, so keep emoji buttons (the
+  waiting tap's 🗑) out of the shot.
