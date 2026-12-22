@@ -378,33 +378,6 @@ func TestRoundFlagsListsOneRoundsFlags(t *testing.T) {
 	}
 }
 
-func TestDecisionEventsSurviveTheLog(t *testing.T) {
-	for _, p := range []contest.Payload{
-		contest.FinishDiscarded{FinishID: "f1", Note: "double tap"},
-		contest.FinishRestored{FinishID: "f1"},
-		contest.CountDiscarded{CountID: "k1", Note: "n"},
-		contest.CountRestored{CountID: "k1"},
-		contest.FinishNumberCorrected{ID: "n1", FinishID: "f1", Corrects: "f1", Number: 7, Note: "n"},
-		contest.FinishTimeCorrected{ID: "t1", FinishID: "f1", Corrects: "n1", Time: at(300), Note: "n"},
-		contest.ReportAccepted{ReportID: "k1", Version: "k1", Note: "n"},
-		contest.ReportAcceptanceWithdrawn{ReportID: "k1", Version: "k1", Note: "n"},
-		contest.FinishAdded{FinishID: "o1", Number: 3, Time: at(400), Note: "paper list"},
-		contest.CountAdded{ID: "o2", Number: 3, Pieces: 20, Mode: "remaining", Note: "n"},
-	} {
-		line, err := contest.Encode(contest.Event{At: at(1), Payload: p})
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := contest.Decode(line)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got.Payload != p {
-			t.Errorf("%s: got %+v, want %+v", line, got.Payload, p)
-		}
-	}
-}
-
 func TestShuffledMessagesAndDecisionsGiveTheSameRankingAndFlags(t *testing.T) {
 	adjusted := fin("f5", 5, 1000)
 	adjusted.AdjustedTime = at(354)

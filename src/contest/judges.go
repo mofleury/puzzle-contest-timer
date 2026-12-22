@@ -16,6 +16,10 @@ type JudgePinSet struct {
 
 func (JudgePinSet) Kind() string { return "judge_pin_set" }
 
+func (JudgePinSet) Facts() Facts {
+	return Facts{Author: Organizer}
+}
+
 func (p JudgePinSet) apply(state *State, _ time.Time) {
 	state.JudgePin = p.Pin
 }
@@ -37,6 +41,10 @@ type JudgeSignedIn struct {
 
 func (JudgeSignedIn) Kind() string { return "judge_signed_in" }
 
+func (p JudgeSignedIn) Facts() Facts {
+	return Facts{Author: p.JudgeID}
+}
+
 func (p JudgeSignedIn) apply(state *State, at time.Time) {
 	if state.Judges == nil {
 		state.Judges = map[string]Judge{}
@@ -49,6 +57,10 @@ type JudgeSignedOut struct {
 }
 
 func (JudgeSignedOut) Kind() string { return "judge_signed_out" }
+
+func (p JudgeSignedOut) Facts() Facts {
+	return Facts{Author: p.JudgeID}
+}
 
 func (p JudgeSignedOut) apply(state *State, _ time.Time) {
 	judge, ok := state.Judges[p.JudgeID]

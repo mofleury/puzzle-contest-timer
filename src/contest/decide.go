@@ -60,7 +60,7 @@ func (s *Store) Decide(reportID string, d Decision) (Decided, error) {
 	if err != nil {
 		return Decided{}, err
 	}
-	if DecisionKind(payload) != DecisionDiscard && d.Version != report.Version {
+	if payload.Facts().Decision != DecisionDiscard && d.Version != report.Version {
 		return Decided{}, refuse(RefusedStale)
 	}
 	return s.recordDecided(report.ID, payload, undo)

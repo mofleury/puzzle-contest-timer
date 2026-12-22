@@ -3,12 +3,16 @@ package server_test
 import (
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/internal/apptest"
 	"github.com/mofleury/puzzle-contest-timer/server"
 )
 
@@ -246,7 +250,7 @@ func TestTheDetailPanelCorrectsAnyFinishOrCountFlaggedOrNot(t *testing.T) {
 	)
 	router := server.NewLocalhostRouter(deps)
 	eventOf := func(id string) string {
-		return strconv.Itoa(eventIndex(t, deps, func(p contest.Payload) bool { report, ok := contest.ReportOf(p); return ok && report == id }))
+		return strconv.Itoa(eventIndex(t, deps, func(p contest.Payload) bool { return p.Facts().ReportID == id }))
 	}
 
 	res := get(t, router, "/log?round=r1&event="+eventOf("plain"))
@@ -286,4 +290,95 @@ func TestATeamWithoutAResultIsOfferedAFinishOrACountToAdd(t *testing.T) {
 	}
 	assertPage(t, get(t, router, "/log?round=r1&number=1&only=3"), http.StatusOK, "Team 3, Zoé")
 	assertPage(t, get(t, router, "/log?round=r1&only=3&lang=fr"), http.StatusOK, "Aucun événement pour l&#39;équipe 3 pour l&#39;instant.", "Ajouter une arrivée…")
+}
+
+// correctedTwice is f1 of number 81 corrected to 18, then to 2, then its time.
+func correctedTwice(start time.Time) []contest.Payload {
+	return []contest.Payload{
+		contest.FinishRecorded{FinishID: "f1", Number: 81, TapTime: start.Add(40 * time.Minute), Judge: "j1"},
+		contest.FinishNumberCorrected{ID: "n1", FinishID: "f1", Corrects: "f1", Number: 18},
+		contest.FinishNumberCorrected{ID: "n2", FinishID: "f1", Corrects: "n1", Number: 2},
+		contest.FinishTimeCorrected{ID: "t1", FinishID: "f1", Corrects: "n2", Time: start.Add(30 * time.Minute)},
+	}
+}
+
+// assertChanges checks the before and after of each correction of correctedTwice, and that they stand in this order.
+func assertChanges(t *testing.T, page, class string, inOrder ...string) {
+	t.Helper()
+	table := between(page, `class="`+class+`"`, "</table>")
+	last := -1
+	for _, change := range inOrder {
+		i := strings.Index(table, change)
+		if i < 0 {
+			t.Errorf("%q is not in the table:\n%s", change, pageInfo(t, table))
+		} else if i < last {
+			t.Errorf("%q is not in laptop-time order", change)
+		}
+		last = i
+	}
+}
+
+func TestCorrectionsMadeWhileTheLaptopClockMovedBackSayTheValuesTheyReplaced(t *testing.T) {
+	clock := time.Now()
+	deps := apptest.NewDepsAt(t, func() time.Time { return clock })
+	start := liveContest(t, deps)
+	clock = clock.Add(time.Hour)
+	for i, p := range correctedTwice(start) {
+		if i > 1 {
+			clock = clock.Add(-time.Minute)
+		} else {
+			clock = clock.Add(10 * time.Minute)
+		}
+		record(t, deps, p)
+	}
+	f1 := eventIndex(t, deps, func(p contest.Payload) bool { return p.Kind() == "finish_recorded" })
+	page := get(t, server.NewLocalhostRouter(deps), "/log?round=r1&event="+strconv.Itoa(f1)).Body.String()
+
+	t.Run("list", func(t *testing.T) {
+		assertChanges(t, page, "log-table", "number 81 → 18", "number 18 → 2", "time 09:40:00 → 09:30:00")
+	})
+	t.Run("detail", func(t *testing.T) {
+		assertChanges(t, page, "history-table", "time 09:40:00 → 09:30:00", "number 18 → 2", "number 81 → 18")
+	})
+}
+
+func TestCorrectionsSayTheValuesTheyReplacedWhateverTheirPositionInTheLog(t *testing.T) {
+	dir := t.TempDir()
+	deps := apptest.NewDepsIn(t, dir)
+	record(t, deps, correctedTwice(liveContest(t, deps))...)
+	files, err := filepath.Glob(filepath.Join(dir, "contests", "*", "events.jsonl"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("logs %v, %v", files, err)
+	}
+	log, err := os.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(log)), "\n")
+	slices.Reverse(lines)
+	if err := os.WriteFile(files[0], []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened := apptest.NewDepsIn(t, dir)
+	f1 := eventIndex(t, reopened, func(p contest.Payload) bool { return p.Kind() == "finish_recorded" })
+	page := get(t, server.NewLocalhostRouter(reopened), "/log?round=r1&event="+strconv.Itoa(f1)).Body.String()
+	t.Run("list", func(t *testing.T) {
+		assertChanges(t, page, "log-table", "time 09:40:00 → 09:30:00", "number 18 → 2", "number 81 → 18")
+	})
+	t.Run("detail", func(t *testing.T) {
+		assertChanges(t, page, "history-table", "number 81 → 18", "number 18 → 2", "time 09:40:00 → 09:30:00")
+	})
+}
+
+func TestAJudgePinIsSentByTheOrganizer(t *testing.T) {
+	deps := newDeps(t)
+	setupContest(t, deps)
+	router := server.NewLocalhostRouter(deps)
+	atCreation := strings.Count(between(get(t, router, "/log?round=none&sender=organizer&kind=judge_pin_set").Body.String(), "<tbody>", "</tbody>"), `title="Organizer"`)
+	record(t, deps, contest.JudgePinSet{Pin: "123456"})
+	after := strings.Count(between(get(t, router, "/log?round=none&sender=organizer&kind=judge_pin_set").Body.String(), "<tbody>", "</tbody>"), `title="Organizer"`)
+	if atCreation != 1 || after != 2 {
+		t.Errorf("%d PINs by the organizer in a new contest, then %d, want 1 then 2", atCreation, after)
+	}
 }

@@ -62,25 +62,6 @@ func assertInts(t *testing.T, name string, got, want []int) {
 	}
 }
 
-func TestJudgeEventsSurviveTheLog(t *testing.T) {
-	adjusted := fin("f1", 1, 70)
-	adjusted.AdjustedTime = at(65)
-	for _, p := range []contest.Payload{adjusted, fin("f2", 2, 80), contest.FinishCancelled{ID: "c1", FinishID: "f1", Judge: "j1"}, count("k1", 2, 40, "placed", 90)} {
-		e := contest.Event{At: at(1), Payload: p}
-		line, err := contest.Encode(e)
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := contest.Decode(line)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got.Payload != p {
-			t.Errorf("%s: got %+v, want %+v", line, got.Payload, p)
-		}
-	}
-}
-
 func TestFinishersRankByElapsedTimeFastestFirst(t *testing.T) {
 	rows := rank(withTeams(0, fin("f1", 1, 304), fin("f2", 2, 204)))
 	numbers, rankValues := ranks(rows)

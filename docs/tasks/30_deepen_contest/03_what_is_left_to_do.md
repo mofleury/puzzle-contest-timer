@@ -1,4 +1,4 @@
-Status: todo; depends on: 30_deepen_contest/07_open_points, 30_deepen_contest/02_decisions_in_contest
+Status: active; depends on: 30_deepen_contest/07_open_points, 30_deepen_contest/02_decisions_in_contest
 Labels:
 
 # 03: What is left to do, as a contest result

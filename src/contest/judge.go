@@ -28,14 +28,23 @@ type FinishRecorded struct {
 
 func (FinishRecorded) Kind() string { return "finish_recorded" }
 
+func (p FinishRecorded) Facts() Facts {
+	return Facts{ReportID: p.FinishID, Author: p.Judge}
+}
+
+// FinishTime is the finish time as recorded: the one the judge adjusted, else the tap.
+func (p FinishRecorded) FinishTime() time.Time {
+	if p.AdjustedTime.IsZero() {
+		return p.TapTime
+	}
+	return p.AdjustedTime
+}
+
 func (p FinishRecorded) apply(state *State, at time.Time) {
-	finish := Report{
-		ID: p.FinishID, Kind: ReportFinish, Judge: p.Judge, Number: p.Number, Time: p.TapTime, TapTime: p.TapTime, RecordedAt: at,
-	}
-	if !p.AdjustedTime.IsZero() {
-		finish.Time, finish.TimeChanged = p.AdjustedTime, true
-	}
-	state.storeReport(finish)
+	state.storeReport(Report{
+		ID: p.FinishID, Kind: ReportFinish, Judge: p.Judge, Number: p.Number, Time: p.FinishTime(), TapTime: p.TapTime,
+		TimeChanged: !p.AdjustedTime.IsZero(), RecordedAt: at,
+	})
 	storeMessage(state, p.FinishID, p)
 }
 
@@ -46,6 +55,10 @@ type FinishCancelled struct {
 }
 
 func (FinishCancelled) Kind() string { return "finish_cancelled" }
+
+func (p FinishCancelled) Facts() Facts {
+	return Facts{ReportID: p.FinishID, Author: p.Judge}
+}
 
 func (p FinishCancelled) apply(state *State, _ time.Time) {
 	if state.Cancels == nil {
@@ -65,6 +78,10 @@ type CountRecorded struct {
 }
 
 func (CountRecorded) Kind() string { return "count_recorded" }
+
+func (p CountRecorded) Facts() Facts {
+	return Facts{ReportID: p.ID, Author: p.Judge}
+}
 
 func (p CountRecorded) apply(state *State, at time.Time) {
 	state.storeReport(Report{

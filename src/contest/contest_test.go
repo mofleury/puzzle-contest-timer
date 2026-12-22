@@ -68,22 +68,6 @@ func TestSecondStartDoesNotMoveTheStart(t *testing.T) {
 	assertState(t, contest.Build(testSetup(), events), setupState())
 }
 
-func TestEveryEventKindSurvivesTheLog(t *testing.T) {
-	for _, e := range startEvents() {
-		line, err := contest.Encode(e)
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := contest.Decode(line)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !got.At.Equal(e.At) || got.Payload != e.Payload {
-			t.Errorf("%s: got %+v, want %+v", line, got, e)
-		}
-	}
-}
-
 func TestDecodeRefusesAnUnknownKind(t *testing.T) {
 	if _, err := contest.Decode(json.RawMessage(`{"at":"2026-12-20T09:00:00Z","kind":"nope","data":{}}`)); err == nil {
 		t.Fatal("unknown kind decoded")
@@ -208,4 +192,35 @@ func TestRecordAllChangesNothingWhenTheBatchCannotBeLogged(t *testing.T) {
 		t.Fatal("RecordAll succeeded without logging")
 	}
 	assertState(t, store.State(), contest.State{})
+}
+
+// unlistedPayload is a kind added to the code but not to those that can be read back.
+type unlistedPayload struct{ contest.JudgePinSet }
+
+func (unlistedPayload) Kind() string { return "unlisted" }
+
+func TestAnEventThatCouldNotBeReadBackIsRefusedAndNothingIsWritten(t *testing.T) {
+	good := contest.JudgePinSet{Pin: "123456"}
+	for name, record := range map[string]func(*contest.Store, contest.Payload) error{
+		"Record":    func(s *contest.Store, p contest.Payload) error { _, err := s.Record(p); return err },
+		"RecordAll": func(s *contest.Store, p contest.Payload) error { _, err := s.RecordAll(good, p); return err },
+		"RecordFrom": func(s *contest.Store, p contest.Payload) error {
+			_, err := s.RecordFrom(func(contest.State) []contest.Payload { return []contest.Payload{good, p} })
+			return err
+		},
+	} {
+		for what, payload := range map[string]contest.Payload{"unknown kind": unlistedPayload{good}, "pointer": &good} {
+			t.Run(name+", "+what, func(t *testing.T) {
+				dir := t.TempDir()
+				store := openStore(t, dir, func() time.Time { return t0 })
+				if err := record(store, payload); err == nil {
+					t.Error("recorded")
+				}
+				assertState(t, store.State(), contest.State{})
+				if events := openStore(t, dir, func() time.Time { return t0 }).Events(); len(events) != 0 || len(store.Events()) != 0 {
+					t.Errorf("%d events in memory, %d on disk", len(store.Events()), len(events))
+				}
+			})
+		}
+	}
 }

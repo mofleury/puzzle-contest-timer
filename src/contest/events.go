@@ -14,10 +14,25 @@ type Event struct {
 	Payload Payload
 }
 
-// Payload is what one kind of event says. Each kind is a struct with JSON tags, a Kind and its effect on the state.
+// Payload is what one kind of event says. Each kind is a struct with JSON tags, a Kind, its Facts and its effect on the
+// state.
 type Payload interface {
 	Kind() string
+	Facts() Facts
 	apply(state *State, at time.Time)
+}
+
+// Facts are what every event can be asked, whatever its kind; empty where it has none.
+type Facts struct {
+	// ReportID is the finish or count the event is about: the one it records, cancels or decides on.
+	ReportID string
+	// RoundID is the round the event itself names; the round of a report follows from its number.
+	RoundID string
+	// Author is who made the event: a judge's ID, or Organizer.
+	Author string
+	Note   string
+	// Decision is the kind of decision the event makes about its report.
+	Decision string
 }
 
 // payloadKinds lists every kind of event that can be read back from the log.
@@ -50,6 +65,10 @@ type RoundStarted struct {
 
 func (RoundStarted) Kind() string { return "round_started" }
 
+func (p RoundStarted) Facts() Facts {
+	return Facts{RoundID: p.RoundID, Author: Organizer}
+}
+
 func (p RoundStarted) apply(state *State, at time.Time) {
 	for i := range state.Rounds {
 		if state.Rounds[i].ID == p.RoundID && state.Rounds[i].StartedAt.IsZero() {
@@ -67,6 +86,10 @@ type RoundStartCorrected struct {
 
 func (RoundStartCorrected) Kind() string { return "round_start_corrected" }
 
+func (p RoundStartCorrected) Facts() Facts {
+	return Facts{RoundID: p.RoundID, Author: Organizer, Note: p.Note}
+}
+
 func (p RoundStartCorrected) apply(state *State, _ time.Time) {
 	for i := range state.Rounds {
 		if state.Rounds[i].ID == p.RoundID && state.Rounds[i].Started() {
@@ -83,13 +106,18 @@ type envelope struct {
 	Data json.RawMessage `json:"data"`
 }
 
-// Encode gives an event's line in the log: {"at": laptop time, "kind": ..., "data": the payload}.
+// Encode gives an event's line in the log: {"at": laptop time, "kind": ..., "data": the payload}. It refuses a payload
+// that Decode could not read back: once written, it would keep the contest from opening.
 func Encode(event Event) (json.RawMessage, error) {
+	kind := event.Payload.Kind()
+	if reflect.TypeOf(payloadKinds[kind]) != reflect.TypeOf(event.Payload) {
+		return nil, fmt.Errorf("event kind %q (%T) cannot be read back", kind, event.Payload)
+	}
 	data, err := json.Marshal(event.Payload)
 	if err != nil {
 		return nil, err
 	}
-	return json.Marshal(envelope{At: event.At, Kind: event.Payload.Kind(), Data: data})
+	return json.Marshal(envelope{At: event.At, Kind: kind, Data: data})
 }
 
 func Decode(line json.RawMessage) (Event, error) {

@@ -9,6 +9,10 @@ type ScreenKeyCreated struct {
 
 func (ScreenKeyCreated) Kind() string { return "screen_key_created" }
 
+func (ScreenKeyCreated) Facts() Facts {
+	return Facts{}
+}
+
 func (p ScreenKeyCreated) apply(state *State, _ time.Time) {
 	if state.ScreenKey == "" {
 		state.ScreenKey = p.Key

@@ -110,7 +110,7 @@ func TestReportHistoryShowsTheDecisionsTheStateApplies(t *testing.T) {
 	)
 	assertCodes(t, events, nil)
 	inEffect := map[contest.Payload]bool{retime("t2", "t1", 5480): true, accept("f1", "t2"): true}
-	for _, entry := range contest.ReportHistory(events.events, "f1") {
+	for _, entry := range contest.ReportHistories(events.events)["f1"] {
 		if entry.Decision == "" {
 			continue
 		}

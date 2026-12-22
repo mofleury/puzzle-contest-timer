@@ -1,8 +1,12 @@
 package contest
 
-import "slices"
+import (
+	"slices"
+	"time"
+)
 
-// Read-only views of the log for one finish or count: which events touch it and which decisions are in effect.
+// Read-only views of the log for one finish or count: which events touch it, which decisions are in effect and what each
+// correction changed.
 
 const (
 	DecisionDiscard  = "discard"
@@ -11,88 +15,125 @@ const (
 	DecisionAccepted = "accepted"
 )
 
-// ReportOf is the finish or count an event is about: the judge's message that creates it, its cancel, or a decision.
-func ReportOf(p Payload) (string, bool) {
-	switch p := p.(type) {
-	case FinishRecorded:
-		return p.FinishID, true
-	case FinishAdded:
-		return p.FinishID, true
-	case FinishCancelled:
-		return p.FinishID, true
-	case CountRecorded:
-		return p.ID, true
-	case CountAdded:
-		return p.ID, true
-	case FinishDiscarded:
-		return p.FinishID, true
-	case FinishRestored:
-		return p.FinishID, true
-	case CountDiscarded:
-		return p.CountID, true
-	case CountRestored:
-		return p.CountID, true
-	case FinishNumberCorrected:
-		return p.FinishID, true
-	case FinishTimeCorrected:
-		return p.FinishID, true
-	case ReportAccepted:
-		return p.ReportID, true
-	case ReportAcceptanceWithdrawn:
-		return p.ReportID, true
-	}
-	return "", false
-}
-
-// DecisionKind is the kind of decision an event makes, or "" for any other event.
-func DecisionKind(p Payload) string {
-	switch p.(type) {
-	case FinishDiscarded, FinishRestored, CountDiscarded, CountRestored:
-		return DecisionDiscard
-	case FinishNumberCorrected:
-		return DecisionNumber
-	case FinishTimeCorrected:
-		return DecisionTime
-	case ReportAccepted, ReportAcceptanceWithdrawn:
-		return DecisionAccepted
-	}
-	return ""
-}
-
 // ReportEntry is one event about a report. Current is set on the decision in effect for its kind; a decision that is
 // not current has no effect: a later decision of its kind replaced it, it accepts a version corrected since, or the
 // judge cancelled the finish, which wins over every decision.
 type ReportEntry struct {
-	Event    Event
+	Event Event
+	// Index is the event's position in the log.
+	Index    int
 	Decision string
 	Current  bool
+	// Before and After are a correction's only: the values of the version it names, and of the one it makes.
+	Before, After Values
+}
+
+// Values are what corrections change in a finish, at one of its versions; zero where the log does not say.
+type Values struct {
+	Number int
+	Time   time.Time
 }
 
 func (e ReportEntry) NoEffect() bool { return e.Decision != "" && !e.Current }
 
-// ReportHistory lists the events about one report by laptop time, ties in log order, with the decisions that the rebuild
-// puts in effect.
-func ReportHistory(events []Event, reportID string) []ReportEntry {
-	var entries []ReportEntry
-	cancelled := false
-	for _, e := range events {
-		if id, ok := ReportOf(e.Payload); ok && id == reportID {
-			entries = append(entries, ReportEntry{Event: e, Decision: DecisionKind(e.Payload)})
-			_, isCancel := e.Payload.(FinishCancelled)
-			cancelled = cancelled || isCancel
+// ReportHistories lists, by report ID, the events about each report by laptop time, ties in log order, with the decisions
+// that the rebuild puts in effect. An event about no report is in none.
+func ReportHistories(events []Event) map[string][]ReportEntry {
+	histories := map[string][]ReportEntry{}
+	for i, e := range events {
+		if facts := e.Payload.Facts(); facts.ReportID != "" {
+			histories[facts.ReportID] = append(histories[facts.ReportID], ReportEntry{Event: e, Index: i, Decision: facts.Decision})
 		}
 	}
-	slices.SortStableFunc(entries, func(a, b ReportEntry) int { return a.Event.At.Compare(b.Event.At) })
-	if cancelled {
-		return entries
+	for id, entries := range histories {
+		slices.SortStableFunc(entries, func(a, b ReportEntry) int { return a.Event.At.Compare(b.Event.At) })
+		markInEffect(id, entries)
+		setValues(id, entries)
 	}
+	return histories
+}
+
+func markInEffect(reportID string, entries []ReportEntry) {
 	ordered := make([]Event, len(entries))
+	isCount, cancelled := false, false
 	for i, entry := range entries {
 		ordered[i] = entry.Event
+		switch entry.Event.Payload.(type) {
+		case FinishRecorded, FinishAdded:
+			isCount = false
+		case CountRecorded, CountAdded:
+			isCount = true
+		case FinishCancelled:
+			cancelled = true
+		}
+	}
+	if cancelled && !isCount {
+		return
 	}
 	_, inEffect := decisionsInEffect(reportID, ordered)
 	for _, i := range inEffect {
 		entries[i].Current = true
 	}
-	return entries
+}
+
+// setValues gives each correction its values along the chain of versions, whatever the laptop times.
+func setValues(reportID string, entries []ReportEntry) {
+	var recorded Values
+	correctionMaking := map[string]int{}
+	for i, entry := range entries {
+		switch p := entry.Event.Payload.(type) {
+		case FinishRecorded:
+			recorded = Values{Number: p.Number, Time: p.FinishTime()}
+		case FinishAdded:
+			recorded = Values{Number: p.Number, Time: p.Time}
+		}
+		// Corrections logged before versions existed have no ID, so none of them can be the one a version names.
+		if creates, _, ok := correctionLink(entry.Event.Payload); ok && creates != "" {
+			correctionMaking[creates] = i
+		}
+	}
+	valuesBefore := func(correction int) Values {
+		var before Values
+		_, version, _ := correctionLink(entries[correction].Event.Payload)
+		// Each correction is followed once, so that a damaged log whose corrections loop still opens.
+		followed := map[int]bool{correction: true}
+		for version != reportID {
+			i, known := correctionMaking[version]
+			if !known || followed[i] {
+				return before
+			}
+			followed[i] = true
+			before = before.or(correctedValues(entries[i].Event.Payload))
+			_, version, _ = correctionLink(entries[i].Event.Payload)
+		}
+		return before.or(recorded)
+	}
+	for i := range entries {
+		if _, _, ok := correctionLink(entries[i].Event.Payload); ok {
+			entries[i].Before = valuesBefore(i)
+			entries[i].After = correctedValues(entries[i].Event.Payload).or(entries[i].Before)
+		}
+	}
+}
+
+// correctedValues are the values a correction sets, the others zero.
+func correctedValues(p Payload) Values {
+	switch p := p.(type) {
+	case FinishNumberCorrected:
+		return Values{Number: p.Number}
+	case FinishTimeCorrected:
+		return Values{Time: p.Time}
+	}
+	return Values{}
+}
+
+// or takes from other the values that v lacks.
+func (v Values) or(other Values) Values {
+	if v.Number == 0 {
+		v.Number = other.Number
+	}
+	if v.Time.IsZero() {
+		v.Time = other.Time
+	}
+	return v
 }
