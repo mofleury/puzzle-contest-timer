@@ -399,6 +399,7 @@
   "judge.recorded_title": "Recorded ({n})",
   "judge.list_empty": "Nothing yet. Your finishes and counts will show here.",
   "judge.toast_tap": "Tap saved at {time}",
+  "judge.toast_unreadable_time": "Time not changed: enter it as HH:MM:SS.",
   "judge.toast_deleted": "Tap deleted",
   "judge.toast_finish": "{number} · {elapsed} recorded",
   "judge.toast_fixed": "{number} · {elapsed} fixed",

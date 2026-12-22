@@ -399,6 +399,7 @@
   "judge.recorded_title": "Enregistrés ({n})",
   "judge.list_empty": "Rien pour l'instant. Vos arrivées et comptages apparaîtront ici.",
   "judge.toast_tap": "Temps pris à {time}",
+  "judge.toast_unreadable_time": "Heure inchangée : saisissez-la au format HH:MM:SS.",
   "judge.toast_deleted": "Temps supprimé",
   "judge.toast_finish": "{number} · {elapsed} enregistré",
   "judge.toast_fixed": "{number} · {elapsed} corrigé",

@@ -15,6 +15,28 @@ import (
 	"github.com/mofleury/puzzle-contest-timer/internal/apptest"
 )
 
+func TestAnUnreadableTypedTimeTellsTheJudgeItIsNotChanged(t *testing.T) {
+	deps := newDeps(t)
+	judgePageContest(t, deps)
+	p := newPhone(t, deps)
+	p.signIn("Judith")
+	p.click(`[data-act=tap]`)
+	p.click(`.row.waiting button[data-act=open]`)
+	refused := `!document.getElementById("toast").hidden && document.getElementById("toast").innerText === "Heure inchangée : saisissez-la au format HH:MM:SS."`
+
+	p.run(`window.prompt = () => null`)
+	p.click(`[data-act=set_time]`)
+	if eval[bool](p.browserPage, refused) {
+		t.Error("closing the prompt says the time is unreadable")
+	}
+	for _, typed := range []string{"25:99", "midi"} {
+		p.run(fmt.Sprintf(`document.getElementById("toast").hidden = true; window.prompt = () => %q`, typed))
+		p.click(`[data-act=set_time]`)
+		p.waitFor(refused)
+		p.assertFits("#toast")
+	}
+}
+
 func TestTheJudgesTypedTimeIsOnTheDayClosestToTheTap(t *testing.T) {
 	zurich, err := time.LoadLocation("Europe/Zurich")
 	if err != nil {

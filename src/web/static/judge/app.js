@@ -325,7 +325,7 @@ async function switchLang() {
 // The day is the one that puts the typed time closest to near, else near's own: a round may run past midnight. The
 // laptop has the same rule.
 function parseTimeOfDay(text, near) {
-  const m = text?.trim().match(/^(\d{1,2})[:h](\d{2})(?::(\d{2}))?$/);
+  const m = text.trim().match(/^(\d{1,2})[:h](\d{2})(?::(\d{2}))?$/);
   if (!m || +m[1] > 23 || +m[2] > 59 || +(m[3] ?? 0) > 59) return null;
   const day = new Date(near);
   const onDay = shift =>
@@ -360,8 +360,11 @@ root.addEventListener("click", event => {
     case "set_time": {
       const w = Judge.current(state);
       if (!w) break;
-      const time = parseTimeOfDay(prompt(t("time_prompt"), timeOfDay(Judge.timeOf(w))), w.tapTime);
-      if (time != null) dispatch({ type: "set_time", time });
+      const typed = prompt(t("time_prompt"), timeOfDay(Judge.timeOf(w)));
+      if (typed === null) break;
+      const time = parseTimeOfDay(typed, w.tapTime);
+      if (time === null) toast(t("toast_unreadable_time"));
+      else dispatch({ type: "set_time", time });
       break;
     }
     case "key": dispatch({ type: "key", key: el.dataset.key }); break;
