@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/kb"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
 	"github.com/mofleury/puzzle-contest-timer/internal/apptest"
@@ -325,5 +326,91 @@ func TestARoundsClockStopsAtItsLimitAndItsCardCalmsDownOnceEveryTeamHasAResult(t
 	l.waitFor(card + `.classList.contains("over-done")`)
 	if text := eval[string](l.browserPage, card+`.querySelector(".round-stage").textContent`); !strings.HasPrefix(text, "Terminée · démarrée à ") {
 		t.Errorf("the calm line says %q", text)
+	}
+}
+
+func TestEnterInAToDoPanelsFieldActsWithThatFieldsButton(t *testing.T) {
+	finish := func(id string, number int, at time.Time) contest.Payload {
+		return contest.FinishRecorded{FinishID: id, Number: number, TapTime: at, Judge: "j1"}
+	}
+	count := func(id string, at time.Time) contest.Payload {
+		return contest.CountRecorded{ID: id, Number: 1, Pieces: 100, Mode: contest.CountPlaced, CountedAt: at, Judge: "j1"}
+	}
+	for _, c := range []struct {
+		name  string
+		items func(start time.Time) []contest.Payload
+		field string
+		typed string
+		check func(start time.Time, got contest.Payload) bool
+	}{
+		{"late, new time", func(start time.Time) []contest.Payload {
+			return []contest.Payload{finish("i1", 1, start.Add(100*time.Minute))}
+		}, "time", "10:20:00", func(start time.Time, got contest.Payload) bool {
+			p, ok := got.(contest.FinishTimeCorrected)
+			return ok && p.FinishID == "i1" && p.Time.Equal(start.Add(80*time.Minute))
+		}},
+		{"late, note", func(start time.Time) []contest.Payload {
+			return []contest.Payload{finish("i1", 1, start.Add(100*time.Minute))}
+		}, "note", "seen", func(_ time.Time, got contest.Payload) bool {
+			return got == contest.ItemAccepted{ItemID: "i1", Note: "seen"}
+		}},
+		{"unknown, new number", func(start time.Time) []contest.Payload {
+			return []contest.Payload{finish("i1", 99, start.Add(time.Hour))}
+		}, "number", "2", func(_ time.Time, got contest.Payload) bool {
+			return got == contest.FinishNumberCorrected{FinishID: "i1", Number: 2}
+		}},
+		{"counted, pieces", func(start time.Time) []contest.Payload {
+			return []contest.Payload{count("i1", start.Add(91*time.Minute)), count("i2", start.Add(92*time.Minute))}
+		}, "pieces", "120", func(_ time.Time, got contest.Payload) bool {
+			p, ok := got.(contest.CountAdded)
+			return ok && p.Number == 1 && p.Pieces == 120
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			deps := newDeps(t)
+			start := liveContest(t, deps)
+			record(t, deps, c.items(start)...)
+			l := openRoundsView(t, deps, "/")
+
+			l.click(`#todo-i1 [data-toggle]`)
+			l.typeInto(`#todo-i1 input[name=`+c.field+`]`, c.typed+kb.Enter)
+			l.waitFor(`document.getElementById("todo-i1").classList.contains("decided")`)
+			if got := lastEvent(deps).Payload; !c.check(start, got) {
+				t.Errorf("Enter logged %#v", got)
+			}
+		})
+	}
+}
+
+func TestEnterInTheNoteOfAPanelWithNothingToAcceptDoesNothing(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		item func(start time.Time) contest.Payload
+	}{
+		{"before the start", func(start time.Time) contest.Payload {
+			return contest.FinishRecorded{FinishID: "i1", Number: 1, TapTime: start.Add(-5 * time.Minute), Judge: "j1"}
+		}},
+		{"unknown finish", func(start time.Time) contest.Payload {
+			return contest.FinishRecorded{FinishID: "i1", Number: 99, TapTime: start.Add(time.Hour), Judge: "j1"}
+		}},
+		{"unknown count", func(start time.Time) contest.Payload {
+			return contest.CountRecorded{ID: "i1", Number: 99, Pieces: 100, Mode: contest.CountPlaced, CountedAt: start.Add(91 * time.Minute), Judge: "j1"}
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			deps := newDeps(t)
+			record(t, deps, c.item(liveContest(t, deps)))
+			l := openRoundsView(t, deps, "/")
+			l.run(`window.posts = 0; const send = window.fetch; window.fetch = (url, options) => { if (options?.method === "POST") window.posts++; return send(url, options); }`)
+
+			l.click(`#todo-i1 [data-toggle]`)
+			l.typeInto(`#todo-i1 input[name=note]`, "to check"+kb.Enter)
+			if posts := eval[int](l.browserPage, `window.posts`); posts != 0 {
+				t.Errorf("Enter sent %d decisions", posts)
+			}
+
+			l.click(`#todo-i1 .todo-actions > button.danger`)
+			l.waitFor(`document.getElementById("todo-i1").classList.contains("decided")`)
+		})
 	}
 }

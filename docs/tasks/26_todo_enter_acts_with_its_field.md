@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: done; depends on: none; Enter acts with the field's own button, and never discards
 Labels:
 
 # 26: Enter in a to-do panel's field acts with that field's button
@@ -40,11 +40,12 @@ panel's first button.
 	request.
 
 ## State
-Not started. Found from task 24's lesson; the organizer recalls a corrected time seemingly ignored, then Enter seemingly
-accepted, which fits. Reproduced in Chrome. The "seemingly ignored" part is task 27: a time still past the limit greys the
-line while the finish stays flagged.
+Done.
 
 ## Open questions
 
 ## Outcome
-(filled when done)
+`decidingButton` in `src/web/static/rounds.js` picks the button when a field has the focus: the one in the field's own
+`.todo-field`, else the panel's primary button, else none. Repeated rather than shared with `log.js`, which posts by page
+load. Browser tests in `src/server/organizer_browser_test.go`. The log's folds still discard on Enter in the note, whose
+row holds Discard.

@@ -207,11 +207,21 @@ document.addEventListener("click", (event) => {
   }
 });
 
+// The browser submits Enter in a field with the form's first button, whatever the field. Without a button of its own, a
+// field acts only with the panel's primary one: a stray Enter must not discard or correct.
+function decidingButton(form, submitter) {
+  const field = document.activeElement;
+  if (!field?.matches("input") || !form.contains(field)) return submitter;
+  const ownRow = field.closest(".todo-field");
+  return ownRow ? ownRow.querySelector("button") : form.querySelector("button.primary");
+}
+
 document.addEventListener("submit", (event) => {
   const form = event.target;
   if (!form.matches("[data-decide], [data-inline]")) return;
   event.preventDefault();
-  submit(form, event.submitter);
+  const button = form.matches("[data-decide]") ? decidingButton(form, event.submitter) : event.submitter;
+  if (button) submit(form, button);
 });
 
 tickClocks();
