@@ -286,15 +286,15 @@ type judgeRow struct {
 	ClockGap    string
 	ClockGapBad bool
 	HasGap      bool
-	Items       int
+	Reports     int
 }
 
 func (h handlers) newJudgesView(lang string, state contest.State, events []contest.Event, now time.Time) judgesView {
 	type seen struct {
-		last   time.Time
-		items  int
-		gapMS  int
-		hasGap bool
+		last    time.Time
+		reports int
+		gapMS   int
+		hasGap  bool
 	}
 	byJudge := map[string]*seen{}
 	touch := func(judge string, at time.Time) *seen {
@@ -303,7 +303,7 @@ func (h handlers) newJudgesView(lang string, state contest.State, events []conte
 			s = &seen{}
 			byJudge[judge] = s
 		}
-		s.items++
+		s.reports++
 		if at.After(s.last) {
 			s.last = at
 		}
@@ -327,7 +327,7 @@ func (h handlers) newJudgesView(lang string, state contest.State, events []conte
 			row.Route = h.tr(lang, "judges.route_"+judge.Route)
 		}
 		if s := byJudge[judge.ID]; s != nil {
-			row.Items = s.items
+			row.Reports = s.reports
 			row.LastMessage = h.ago(lang, now.Sub(s.last))
 			if s.hasGap {
 				row.HasGap = true

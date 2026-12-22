@@ -317,7 +317,7 @@ func (h handlers) batch(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusOK, batchReply{Results: results, LaptopTime: laptopTime()})
 		return
 	}
-	flags := contest.FlagByItem(state)
+	flags := contest.FlagByReport(state)
 	for id := range conflicting {
 		results[id] = itemResult{Status: statusError}
 	}
@@ -413,11 +413,11 @@ func sameMessage(a, b contest.Payload) bool {
 	return errA == nil && errB == nil && string(lineA) == string(lineB)
 }
 
-// flagData is what the phone needs to word a flag. RoundID is empty for an unknown number; Time is the item's finish
+// flagData is what the phone needs to word a flag. RoundID is empty for an unknown number; Time is the report's finish
 // time or count time; Start and LimitEnd are null while the round is not started.
 type flagData struct {
 	Code             string         `json:"code"`
-	Item             string         `json:"item"`
+	ReportKind       string         `json:"item"`
 	RoundID          string         `json:"round_id"`
 	Number           int            `json:"number"`
 	Time             *string        `json:"time"`
@@ -429,8 +429,8 @@ type flagData struct {
 }
 
 type flagOtherData struct {
-	Item           string  `json:"item"`
-	ItemID         string  `json:"item_id"`
+	ReportKind     string  `json:"item"`
+	ReportID       string  `json:"item_id"`
 	JudgeName      string  `json:"judge_name"`
 	ByOrganizer    bool    `json:"by_organizer"`
 	Mine           bool    `json:"mine"`
@@ -443,7 +443,7 @@ type flagOtherData struct {
 func newFlagData(state contest.State, flag contest.Flag, judgeID string) *flagData {
 	data := &flagData{
 		Code:             flag.Code,
-		Item:             flag.Item,
+		ReportKind:       flag.ReportKind,
 		RoundID:          flag.RoundID,
 		Number:           flag.Number,
 		Time:             optionalAPITime(flag.Time),
@@ -452,10 +452,10 @@ func newFlagData(state contest.State, flag contest.Flag, judgeID string) *flagDa
 		Start:            optionalAPITime(flag.Start),
 		LimitEnd:         optionalAPITime(flag.LimitEnd),
 	}
-	if other := flag.Other; other.ItemID != "" {
+	if other := flag.Other; other.ReportID != "" {
 		data.Other = &flagOtherData{
-			Item:           other.Item,
-			ItemID:         other.ItemID,
+			ReportKind:     other.ReportKind,
+			ReportID:       other.ReportID,
 			JudgeName:      state.Judges[other.Judge].Name,
 			ByOrganizer:    other.Judge == contest.Organizer,
 			Mine:           other.Judge == judgeID,

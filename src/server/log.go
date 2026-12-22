@@ -69,21 +69,21 @@ type logRow struct {
 }
 
 type logDetail struct {
-	Event    *logEventView
-	Team     *logTeamView
-	ItemName string
-	Item     []entryView
+	Event      *logEventView
+	Team       *logTeamView
+	ReportName string
+	Report     []entryView
 }
 
 type logEventView struct {
 	Title string
 	Raw   string
-	Fix   *itemFix
+	Fix   *reportFix
 }
 
-// itemFix is what the correction fold of a finish or count shows: its current state, and where its forms post and
+// reportFix is what the correction fold of a finish or count shows: its current state, and where its forms post and
 // come back to. Action ends with "/", the decision's name follows it.
-type itemFix struct {
+type reportFix struct {
 	Action    string
 	Version   string
 	Back      string
@@ -95,24 +95,24 @@ type itemFix struct {
 }
 
 type logTeamView struct {
-	Number int
-	Name   string
-	Round  string
-	Known  bool
-	Result string
-	ToDo   int
-	Items  []logTeamItem
+	Number  int
+	Name    string
+	Round   string
+	Known   bool
+	Result  string
+	ToDo    int
+	Reports []logTeamReport
 	// CanAdd offers a finish or count added by hand: only a known team without a result, whose fix is otherwise a
-	// correction of its item.
+	// correction of its report.
 	CanAdd bool
 	Back   string
 }
 
-type logTeamItem struct {
+type logTeamReport struct {
 	Label   string
 	URL     string
 	Entries []entryView
-	Fix     *itemFix
+	Fix     *reportFix
 }
 
 type entryView struct {
@@ -178,72 +178,51 @@ func findTeam(state contest.State, number int) *contest.Team {
 	return nil
 }
 
-func firstEventOf(events []contest.Event, itemID string) int {
+func firstEventOf(events []contest.Event, reportID string) int {
 	return slices.IndexFunc(events, func(e contest.Event) bool {
-		id, ok := contest.ItemOf(e.Payload)
-		return ok && id == itemID
+		id, ok := contest.ReportOf(e.Payload)
+		return ok && id == reportID
 	})
 }
 
-type itemEntries struct {
+type reportEntries struct {
 	id      string
-	entries []contest.ItemEntry
+	entries []contest.ReportEntry
 }
 
-func (h handlers) teamItems(state contest.State, events []contest.Event, number int) []itemEntries {
-	var ids []string
-	for id, f := range state.Finishes {
-		if f.Number == number || (state.Decisions[id].Number.Made && state.Decisions[id].Number.Value == number) {
-			ids = append(ids, id)
+func (h handlers) teamReports(state contest.State, events []contest.Event, number int) []reportEntries {
+	var reports []reportEntries
+	for _, r := range state.Reports() {
+		if r.Number == number || r.RecordedNumber == number {
+			reports = append(reports, reportEntries{r.ID, contest.ReportHistory(events, r.ID)})
 		}
 	}
-	for id, c := range state.Counts {
-		if c.Number == number {
-			ids = append(ids, id)
-		}
-	}
-	var items []itemEntries
-	for _, id := range ids {
-		items = append(items, itemEntries{id, contest.ItemHistory(events, id)})
-	}
-	slices.SortFunc(items, func(a, b itemEntries) int {
+	slices.SortFunc(reports, func(a, b reportEntries) int {
 		if c := a.entries[0].Event.At.Compare(b.entries[0].Event.At); c != 0 {
 			return c
 		}
 		return strings.Compare(a.id, b.id)
 	})
-	return items
+	return reports
 }
 
-func itemNumber(state contest.State, id string) int {
-	if f, ok := state.Finishes[id]; ok {
-		if d := state.Decisions[id]; d.Number.Made {
-			return d.Number.Value
-		}
-		return f.Number
+func (h handlers) reportLabel(lang string, state contest.State, id string) string {
+	report, ok := state.Report(id)
+	if !ok {
+		return h.tr(lang, "history.report_unknown")
 	}
-	return state.Counts[id].Number
+	return h.tr(lang, "history.report_"+report.Kind, "number", report.Number)
 }
 
-func (h handlers) itemLabel(lang string, state contest.State, id string) string {
-	if _, ok := state.Finishes[id]; ok {
-		return h.tr(lang, "history.item_finish", "number", itemNumber(state, id))
-	}
-	if c, ok := state.Counts[id]; ok {
-		return h.tr(lang, "history.item_count", "number", c.Number)
-	}
-	return h.tr(lang, "history.item_unknown")
-}
-
-// itemRun follows an item through its events in order, to say what each decision changed.
-type itemRun struct {
+// reportRun follows a report through its events in order, to say what each decision changed.
+type reportRun struct {
 	number int
 	time   string
 	known  bool
 }
 
-func (h handlers) entryViews(lang string, state contest.State, entries []contest.ItemEntry) []entryView {
-	var run itemRun
+func (h handlers) entryViews(lang string, state contest.State, entries []contest.ReportEntry) []entryView {
+	var run reportRun
 	var views []entryView
 	for _, entry := range entries {
 		status := ""
@@ -258,7 +237,7 @@ func (h handlers) entryViews(lang string, state contest.State, entries []contest
 	return views
 }
 
-func (h handlers) entryView(lang string, state contest.State, e contest.Event, status string, run *itemRun) entryView {
+func (h handlers) entryView(lang string, state contest.State, e contest.Event, status string, run *reportRun) entryView {
 	who := ""
 	if f := factsOf(state, e); f.Judge != "" {
 		who = h.judgeName(lang, state, f.Judge)
@@ -277,7 +256,7 @@ func (h handlers) kindName(lang, kind string) string { return h.tr(lang, "log.ki
 
 // filterKindName is a kind as the filter lists it: an acceptance covers finishes and counts alike.
 func (h handlers) filterKindName(lang, kind string) string {
-	if kind == (contest.ItemAccepted{}).Kind() {
+	if kind == (contest.ReportAccepted{}).Kind() {
 		return h.tr(lang, "log.filter.item_accepted")
 	}
 	return h.kindName(lang, kind)
@@ -297,9 +276,9 @@ func noteOf(p contest.Payload) string {
 		return p.Note
 	case contest.FinishTimeCorrected:
 		return p.Note
-	case contest.ItemAccepted:
+	case contest.ReportAccepted:
 		return p.Note
-	case contest.ItemAcceptanceWithdrawn:
+	case contest.ReportAcceptanceWithdrawn:
 		return p.Note
 	case contest.FinishAdded:
 		return p.Note
@@ -312,9 +291,9 @@ func noteOf(p contest.Payload) string {
 }
 
 // change says what an event does: with a run, a correction shows its before and after.
-func (h handlers) change(lang string, state contest.State, p contest.Payload, run *itemRun) string {
+func (h handlers) change(lang string, state contest.State, p contest.Payload, run *reportRun) string {
 	if run == nil {
-		run = &itemRun{}
+		run = &reportRun{}
 	}
 	switch p := p.(type) {
 	case contest.FinishRecorded:
@@ -322,10 +301,10 @@ func (h handlers) change(lang string, state contest.State, p contest.Payload, ru
 		if !p.AdjustedTime.IsZero() {
 			at = p.AdjustedTime
 		}
-		*run = itemRun{number: p.Number, time: laptopClock(at), known: true}
+		*run = reportRun{number: p.Number, time: laptopClock(at), known: true}
 		return h.tr(lang, "history.finish", "number", p.Number, "time", run.time)
 	case contest.FinishAdded:
-		*run = itemRun{number: p.Number, time: laptopClock(p.Time), known: true}
+		*run = reportRun{number: p.Number, time: laptopClock(p.Time), known: true}
 		return h.tr(lang, "history.finish", "number", p.Number, "time", run.time)
 	case contest.CountRecorded:
 		return h.countChange(lang, p.Number, p.Pieces, p.Mode)
@@ -337,9 +316,9 @@ func (h handlers) change(lang string, state contest.State, p contest.Payload, ru
 		return h.tr(lang, "history.discarded")
 	case contest.FinishRestored, contest.CountRestored:
 		return h.tr(lang, "history.restored")
-	case contest.ItemAccepted:
+	case contest.ReportAccepted:
 		return h.tr(lang, "history.accepted")
-	case contest.ItemAcceptanceWithdrawn:
+	case contest.ReportAcceptanceWithdrawn:
 		return h.tr(lang, "history.acceptance_withdrawn")
 	case contest.FinishNumberCorrected:
 		before := "?"
@@ -379,14 +358,14 @@ func findRoundName(state contest.State, id string) string {
 }
 
 type eventFacts struct {
-	Numbers []int
-	RoundID string
-	Judge   string
-	ItemID  string
+	Numbers  []int
+	RoundID  string
+	Judge    string
+	ReportID string
 }
 
-// factsOf is what the log's filters and columns read from an event: the numbers it concerns (the item's current
-// number first), its round, who made it and the item it targets.
+// factsOf is what the log's filters and columns read from an event: the numbers it concerns (the report's current
+// number first), its round, who made it and the report it targets.
 func factsOf(state contest.State, e contest.Event) eventFacts {
 	var f eventFacts
 	switch p := e.Payload.(type) {
@@ -407,9 +386,9 @@ func factsOf(state contest.State, e contest.Event) eventFacts {
 	case contest.JudgeSignedOut:
 		f.Judge = p.JudgeID
 	}
-	if id, ok := contest.ItemOf(e.Payload); ok {
-		f.ItemID = id
-		f.Numbers = itemNumbers(state, id, f.Numbers)
+	if id, ok := contest.ReportOf(e.Payload); ok {
+		f.ReportID = id
+		f.Numbers = reportNumbers(state, id, f.Numbers)
 		if contest.DecisionKind(e.Payload) != "" {
 			f.Judge = contest.Organizer
 		}
@@ -457,17 +436,15 @@ func numberTab(state contest.State, facts []eventFacts, number int, open string)
 	return open
 }
 
-func itemNumbers(state contest.State, id string, numbers []int) []int {
+func reportNumbers(state contest.State, id string, numbers []int) []int {
 	add := func(n int) {
 		if n > 0 && !slices.Contains(numbers, n) {
 			numbers = append(numbers, n)
 		}
 	}
-	if d := state.Decisions[id]; d.Number.Made {
-		add(d.Number.Value)
-	}
-	add(state.Finishes[id].Number)
-	add(state.Counts[id].Number)
+	report, _ := state.Report(id)
+	add(report.Number)
+	add(report.RecordedNumber)
 	return numbers
 }
 
@@ -546,14 +523,14 @@ func (h handlers) logPage(w http.ResponseWriter, r *http.Request) {
 	}
 	slices.SortFunc(page.Form.Kinds, func(a, b option) int { return strings.Compare(a.Label, b.Label) })
 
-	// What each event changed, read in log order so a correction knows its item's value before it.
+	// What each event changed, read in log order so a correction knows its report's value before it.
 	summaries := make([]string, len(events))
-	runs := map[string]*itemRun{}
+	runs := map[string]*reportRun{}
 	for i, e := range events {
-		var run *itemRun
-		if id := facts[i].ItemID; id != "" {
+		var run *reportRun
+		if id := facts[i].ReportID; id != "" {
 			if runs[id] == nil {
-				runs[id] = &itemRun{}
+				runs[id] = &reportRun{}
 			}
 			run = runs[id]
 		}
@@ -591,7 +568,7 @@ func (h handlers) logPage(w http.ResponseWriter, r *http.Request) {
 		page.Rows = append(page.Rows, row)
 	}
 
-	teamNumber, selectedItem := mark, ""
+	teamNumber, selectedReport := mark, ""
 	if onlyErr == nil && only > 0 {
 		teamNumber = only
 	}
@@ -599,14 +576,14 @@ func (h handlers) logPage(w http.ResponseWriter, r *http.Request) {
 		page.EmptyTeam = only
 	}
 	if selected >= 0 {
-		selectedItem, _ = contest.ItemOf(events[selected].Payload)
-		page.Detail.Event, page.Detail.ItemName, page.Detail.Item = h.eventDetail(lang, state, events, selected, q)
+		selectedReport, _ = contest.ReportOf(events[selected].Payload)
+		page.Detail.Event, page.Detail.ReportName, page.Detail.Report = h.eventDetail(lang, state, events, selected, q)
 		if len(facts[selected].Numbers) > 0 {
 			teamNumber = facts[selected].Numbers[0]
 		}
 	}
 	if teamNumber > 0 {
-		page.Detail.Team = h.teamDetail(lang, state, events, teamNumber, q, selectedItem)
+		page.Detail.Team = h.teamDetail(lang, state, events, teamNumber, q, selectedReport)
 	}
 	h.render(w, lang, "log", page)
 }
@@ -631,8 +608,8 @@ func (h handlers) senderOptions(lang string, state contest.State) []option {
 
 // eventKind names an event's kind; an acceptance names what it accepts.
 func (h handlers) eventKind(lang string, state contest.State, e contest.Event) string {
-	if p, ok := e.Payload.(contest.ItemAccepted); ok {
-		if _, isCount := state.Counts[p.ItemID]; isCount {
+	if p, ok := e.Payload.(contest.ReportAccepted); ok {
+		if report, _ := state.Report(p.ReportID); report.Kind == contest.ReportCount {
 			return h.tr(lang, "log.kind.item_accepted_count")
 		}
 	}
@@ -642,15 +619,15 @@ func (h handlers) eventKind(lang string, state contest.State, e contest.Event) s
 func (h handlers) eventDetail(lang string, state contest.State, events []contest.Event, index int, q logQuery) (*logEventView, string, []entryView) {
 	e := events[index]
 	view := &logEventView{Title: h.eventKind(lang, state, e), Raw: rawJSON(h, e)}
-	id, ok := contest.ItemOf(e.Payload)
+	id, ok := contest.ReportOf(e.Payload)
 	if !ok {
 		return view, "", nil
 	}
-	view.Fix = newItemFix(state, id, q.URL())
-	return view, h.itemLabel(lang, state, id), h.entryViews(lang, state, contest.ItemHistory(events, id))
+	view.Fix = newReportFix(state, id, q.URL())
+	return view, h.reportLabel(lang, state, id), h.entryViews(lang, state, contest.ReportHistory(events, id))
 }
 
-func (h handlers) teamDetail(lang string, state contest.State, events []contest.Event, number int, q logQuery, shownItem string) *logTeamView {
+func (h handlers) teamDetail(lang string, state contest.State, events []contest.Event, number int, q logQuery, shownReport string) *logTeamView {
 	view := &logTeamView{Number: number, Back: q.URL()}
 	if team := findTeam(state, number); team != nil {
 		view.Known, view.Name, view.Round = true, team.Name, findRoundName(state, team.RoundID)
@@ -670,13 +647,13 @@ func (h handlers) teamDetail(lang string, state contest.State, events []contest.
 			}
 		}
 	}
-	for _, item := range h.teamItems(state, events, number) {
-		if item.id == shownItem {
+	for _, report := range h.teamReports(state, events, number) {
+		if report.id == shownReport {
 			continue
 		}
-		view.Items = append(view.Items, logTeamItem{
-			Label: h.itemLabel(lang, state, item.id), Entries: h.entryViews(lang, state, item.entries),
-			URL: q.withEvent(firstEventOf(events, item.id)).URL(), Fix: newItemFix(state, item.id, q.URL()),
+		view.Reports = append(view.Reports, logTeamReport{
+			Label: h.reportLabel(lang, state, report.id), Entries: h.entryViews(lang, state, report.entries),
+			URL: q.withEvent(firstEventOf(events, report.id)).URL(), Fix: newReportFix(state, report.id, q.URL()),
 		})
 	}
 	return view
@@ -696,24 +673,15 @@ func rawJSON(h handlers, e contest.Event) string {
 	return pretty.String()
 }
 
-// newItemFix gives the fold of a finish or count by its ID, nil for any other ID.
-func newItemFix(state contest.State, id, back string) *itemFix {
-	d := state.Decisions[id]
-	fix := &itemFix{Action: "/items/" + url.PathEscape(id) + "/", Version: state.Version(id), Back: back, Discarded: d.Discarded}
-	if f, ok := state.Finishes[id]; ok {
-		if d.Time.Made {
-			f.CorrectedTime = d.Time.Value
-		}
-		fix.Finish, fix.Number, fix.Time = true, f.Number, laptopClock(f.Time())
-		if d.Number.Made {
-			fix.Number = d.Number.Value
-		}
-		_, fix.Cancelled = state.Cancels[id]
-		return fix
+// newReportFix gives the fold of a finish or count by its ID, nil for any other ID.
+func newReportFix(state contest.State, id, back string) *reportFix {
+	report, ok := state.Report(id)
+	if !ok {
+		return nil
 	}
-	if c, ok := state.Counts[id]; ok {
-		fix.Number = c.Number
-		return fix
+	return &reportFix{
+		Action: "/reports/" + url.PathEscape(id) + "/", Version: report.Version, Back: back,
+		Finish: report.Kind == contest.ReportFinish, Number: report.Number, Time: laptopClock(report.Time),
+		Discarded: report.Discarded, Cancelled: report.Cancelled,
 	}
-	return nil
 }

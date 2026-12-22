@@ -107,7 +107,7 @@ correction back, an acceptance withdrawn): the log never loses what was decided.
 - **A request about another version than the current one is refused and says so**, Undo included; the to-do line then
   shows the finish as it now is. Why names and not times: a page left open would otherwise accept a time nobody saw on
   it, and a laptop clock moved back would make an acceptance look older than the correction it accepts.
-- Discards and restores are about the whole item, whatever its version. Between them, between an acceptance and its
+- Discards and restores are about the whole report, whatever its version. Between them, between an acceptance and its
   withdrawal, and between corrections of a round's start, the latest by laptop time wins.
 
 ### Flags
@@ -132,7 +132,7 @@ with three variants.
 - **The list stays still under the finger**: a new line lands at the end of its round's flags, and a decided line
   stays greyed with Undo until the next reload. Newest first would push the line about to be tapped; removing a line
   at once makes a second tap hit the wrong one; an Undo in a passing message fades before it is read. A line whose
-  item is still flagged after a decision is not decided: it stays open where it was, even if its round changed, with
+  report is still flagged after a decision is not decided: it stays open where it was, even if its round changed, with
   its new reason and what was done.
 - **Teams with no result make one line per round**: a big round reaches its time limit with dozens of them at once,
   expected work that would bury the flags as separate lines. Such a line counts as one in the to-do counts, which
@@ -146,9 +146,9 @@ with three variants.
   send, so any threshold would alarm every round; a keep-alive was set aside (it spends tunnel traffic).
 - **Log**: a tab per round, the sender in a column of its own, since rounds drive an investigation and who sent an
   event is asked first.
-- **The organizer can fix any item, and give any team a finish or count, from the Log's detail panel**: flags miss a
+- **The organizer can fix any report, and give any team a finish or count, from the Log's detail panel**: flags miss a
   judge who tapped the wrong team or a phone that died. The fixes are the to-do list's decisions, folded beside each
-  item's history. Adding is offered only to a team without a result; otherwise its item is corrected.
+  report's history. Adding is offered only to a team without a result; otherwise its report is corrected.
 
 ## Judge page and offline
 

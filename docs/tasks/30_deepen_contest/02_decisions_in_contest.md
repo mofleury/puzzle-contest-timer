@@ -1,4 +1,4 @@
-Status: todo; depends on: 30_deepen_contest/07_open_points, 30_deepen_contest/01_item_as_it_stands
+Status: active; depends on: 30_deepen_contest/07_open_points, 30_deepen_contest/01_item_as_it_stands
 Labels:
 
 # 02: Deciding on a finish or count, inside contest

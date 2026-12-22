@@ -3,78 +3,57 @@ package contest
 import "time"
 
 // Organizer decisions act on one finish or count by its ID and are only stored by their apply; which ones are in effect
-// is worked out once all are known, and flags and rankings read that. An item's version is the ID of its last correction,
-// else its own ID. Each correction names the version it corrects, so an item's corrections form one chain and the last
+// is worked out once all are known, and flags and rankings read that. A report's version is the ID of its last correction,
+// else its own ID. Each correction names the version it corrects, so a report's corrections form one chain and the last
 // one gives the version, whatever the laptop's clock said. An acceptance or its withdrawal names the version it is about
 // and has no effect on any other.
 
 // Organizer is the judge of the finishes and counts the organizer adds by hand.
 const Organizer = "organizer"
 
-// Corrected is the organizer's value for a finish's number or time, if Made.
-type Corrected[T any] struct {
-	Made  bool
-	Value T
-}
-
-// ItemDecisions are the organizer decisions in effect on one finish or count.
-type ItemDecisions struct {
-	Version   string
-	Discarded bool
-	Accepted  bool
-	Number    Corrected[int]
-	Time      Corrected[time.Time]
-}
-
-// Version is what a decision about the item as it is now must name; the item's own ID while nothing corrected it.
-func (s State) Version(itemID string) string {
-	if d, ok := s.Decisions[itemID]; ok {
-		return d.Version
-	}
-	return itemID
-}
-
-func (s *State) storeDecision(itemID string, at time.Time, p Payload) {
+func (s *State) storeDecision(reportID string, at time.Time, p Payload) {
 	if s.decisionEvents == nil {
 		s.decisionEvents = map[string][]Event{}
 	}
-	s.decisionEvents[itemID] = append(s.decisionEvents[itemID], Event{At: at, Payload: p})
+	s.decisionEvents[reportID] = append(s.decisionEvents[reportID], Event{At: at, Payload: p})
 }
 
-func (s *State) applyDecisions() {
-	for itemID, events := range s.decisionEvents {
-		if s.Decisions == nil {
-			s.Decisions = map[string]ItemDecisions{}
-		}
-		version, inEffect := decisionsInEffect(itemID, events)
-		d := ItemDecisions{Version: version}
+// settleReports brings the stored reports to how they stand once every cancel and decision is known. A cancel is about a
+// finish: one that names a count has no effect.
+func (s *State) settleReports() {
+	for id, r := range s.reports {
+		_, cancelled := s.Cancels[id]
+		r.Cancelled = cancelled && r.Kind == ReportFinish
+		events := s.decisionEvents[id]
+		version, inEffect := decisionsInEffect(id, events)
+		r.Version = version
 		for _, i := range inEffect {
 			switch p := events[i].Payload.(type) {
 			case FinishDiscarded, CountDiscarded:
-				d.Discarded = true
-			case ItemAccepted:
-				d.Accepted = true
+				r.Discarded = true
+			case ReportAccepted:
+				r.Accepted = true
 			case FinishNumberCorrected:
-				d.Number = Corrected[int]{Made: true, Value: p.Number}
+				r.Number = p.Number
 			case FinishTimeCorrected:
-				d.Time = Corrected[time.Time]{Made: true, Value: p.Time}
+				r.Time, r.TimeChanged = p.Time, true
 			}
 		}
-		s.Decisions[itemID] = d
+		s.reports[id] = r
 	}
 }
 
-// decisionsInEffect reads an item's events, given by laptop time, and gives the item's version and the position of the
+// decisionsInEffect reads a report's events, given by laptop time, and gives the report's version and the position of the
 // event in effect for each kind of decision. Discards and restores, and the acceptances and withdrawals of the current
 // version, are settled by the latest.
-func decisionsInEffect(itemID string, events []Event) (version string, inEffect map[string]int) {
+func decisionsInEffect(reportID string, events []Event) (version string, inEffect map[string]int) {
 	correctionOf := map[string]int{}
 	for i, e := range events {
 		if _, corrects, ok := correctionLink(e.Payload); ok {
 			correctionOf[corrects] = i
 		}
 	}
-	version, inEffect = itemID, map[string]int{}
+	version, inEffect = reportID, map[string]int{}
 	for {
 		i, corrected := correctionOf[version]
 		if !corrected {
@@ -89,11 +68,11 @@ func decisionsInEffect(itemID string, events []Event) (version string, inEffect 
 		switch p := e.Payload.(type) {
 		case FinishDiscarded, FinishRestored, CountDiscarded, CountRestored:
 			inEffect[DecisionDiscard] = i
-		case ItemAccepted:
+		case ReportAccepted:
 			if p.Version == version {
 				inEffect[DecisionAccepted] = i
 			}
-		case ItemAcceptanceWithdrawn:
+		case ReportAcceptanceWithdrawn:
 			if p.Version == version {
 				inEffect[DecisionAccepted] = i
 			}
@@ -187,31 +166,31 @@ func (p FinishTimeCorrected) apply(state *State, at time.Time) {
 	state.storeDecision(p.FinishID, at, p)
 }
 
-// ItemAccepted accepts one version of a late finish or an early count.
-type ItemAccepted struct {
-	ItemID  string `json:"item_id"`
-	Version string `json:"version"`
-	Note    string `json:"note,omitempty"`
+// ReportAccepted accepts one version of a late finish or an early count.
+type ReportAccepted struct {
+	ReportID string `json:"item_id"`
+	Version  string `json:"version"`
+	Note     string `json:"note,omitempty"`
 }
 
-func (ItemAccepted) Kind() string { return "item_accepted" }
+func (ReportAccepted) Kind() string { return "item_accepted" }
 
-func (p ItemAccepted) apply(state *State, at time.Time) {
-	state.storeDecision(p.ItemID, at, p)
+func (p ReportAccepted) apply(state *State, at time.Time) {
+	state.storeDecision(p.ReportID, at, p)
 }
 
-// ItemAcceptanceWithdrawn takes back the acceptance of one version of a late finish or an early count: it is flagged
+// ReportAcceptanceWithdrawn takes back the acceptance of one version of a late finish or an early count: it is flagged
 // again.
-type ItemAcceptanceWithdrawn struct {
-	ItemID  string `json:"item_id"`
-	Version string `json:"version"`
-	Note    string `json:"note,omitempty"`
+type ReportAcceptanceWithdrawn struct {
+	ReportID string `json:"item_id"`
+	Version  string `json:"version"`
+	Note     string `json:"note,omitempty"`
 }
 
-func (ItemAcceptanceWithdrawn) Kind() string { return "item_acceptance_withdrawn" }
+func (ReportAcceptanceWithdrawn) Kind() string { return "item_acceptance_withdrawn" }
 
-func (p ItemAcceptanceWithdrawn) apply(state *State, at time.Time) {
-	state.storeDecision(p.ItemID, at, p)
+func (p ReportAcceptanceWithdrawn) apply(state *State, at time.Time) {
+	state.storeDecision(p.ReportID, at, p)
 }
 
 // FinishAdded is a finish the organizer records by hand; its finish ID is made by the caller.
@@ -224,11 +203,10 @@ type FinishAdded struct {
 
 func (FinishAdded) Kind() string { return "finish_added" }
 
-func (p FinishAdded) apply(state *State, _ time.Time) {
-	if state.Finishes == nil {
-		state.Finishes = map[string]Finish{}
-	}
-	state.Finishes[p.FinishID] = Finish{FinishID: p.FinishID, Number: p.Number, TapTime: p.Time, Judge: Organizer}
+func (p FinishAdded) apply(state *State, at time.Time) {
+	state.storeReport(Report{
+		ID: p.FinishID, Kind: ReportFinish, Judge: Organizer, Number: p.Number, Time: p.Time, TapTime: p.Time, RecordedAt: at,
+	})
 }
 
 // CountAdded is a count the organizer records by hand, counted at the event's laptop time; its ID is made by the caller.
@@ -243,8 +221,7 @@ type CountAdded struct {
 func (CountAdded) Kind() string { return "count_added" }
 
 func (p CountAdded) apply(state *State, at time.Time) {
-	if state.Counts == nil {
-		state.Counts = map[string]Count{}
-	}
-	state.Counts[p.ID] = Count{ID: p.ID, Number: p.Number, Pieces: p.Pieces, Mode: p.Mode, Judge: Organizer, CountedAt: at}
+	state.storeReport(Report{
+		ID: p.ID, Kind: ReportCount, Judge: Organizer, Number: p.Number, Time: at, RecordedAt: at, Pieces: p.Pieces, Mode: p.Mode,
+	})
 }

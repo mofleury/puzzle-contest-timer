@@ -60,36 +60,36 @@ func TestEachDecisionSaysWhatWasDecidedAndItsUndoPutsItBack(t *testing.T) {
 		contest.FinishRecorded{FinishID: "f2", Number: 9, TapTime: start.Add(10 * time.Minute), Judge: "j1"},
 	)
 	router := server.NewLocalhostRouter(deps)
-	before := deps.Contests.Current().State()
+	timeBefore := currentReport(deps, "f1").Time
 
-	code, answer := fetch(t, router, "/items/f1/accept", url.Values{"note": {"ok"}, "version": {"f1"}})
+	code, answer := fetch(t, router, "/reports/f1/accept", url.Values{"note": {"ok"}, "version": {"f1"}})
 	if code != http.StatusOK || answer.Done != "Accepted" {
 		t.Errorf("accept answered %d %+v", code, answer)
 	}
 	undoIt(t, router, answer)
-	if got := lastEvent(deps).Payload; got != (contest.ItemAcceptanceWithdrawn{ItemID: "f1", Version: "f1"}) {
+	if got := lastEvent(deps).Payload; got != (contest.ReportAcceptanceWithdrawn{ReportID: "f1", Version: "f1"}) {
 		t.Errorf("Undo of accept logged %#v", got)
 	}
 
-	_, answer = fetch(t, router, "/items/f1/correct-time", url.Values{"time": {start.Add(80 * time.Minute).Format(time.TimeOnly)}, "version": {"f1"}})
+	_, answer = fetch(t, router, "/reports/f1/correct-time", url.Values{"time": {start.Add(80 * time.Minute).Format(time.TimeOnly)}, "version": {"f1"}})
 	if answer.Done != "Time corrected: "+start.Add(80*time.Minute).Format(time.TimeOnly) {
 		t.Errorf("time correction says %q", answer.Done)
 	}
 	undoIt(t, router, answer)
-	if got := deps.Contests.Current().State().Finishes["f1"]; !got.Time().Equal(before.Finishes["f1"].Time()) {
-		t.Errorf("Undo put the time back to %v, want %v", got.Time(), before.Finishes["f1"].Time())
+	if got := currentReport(deps, "f1").Time; !got.Equal(timeBefore) {
+		t.Errorf("Undo put the time back to %v, want %v", got, timeBefore)
 	}
 
-	_, answer = fetch(t, router, "/items/f2/correct-number", url.Values{"number": {"2"}, "version": {"f2"}})
+	_, answer = fetch(t, router, "/reports/f2/correct-number", url.Values{"number": {"2"}, "version": {"f2"}})
 	if answer.Done != "Number corrected: 2" {
 		t.Errorf("number correction says %q", answer.Done)
 	}
 	undoIt(t, router, answer)
-	if got := deps.Contests.Current().State().Finishes["f2"].CurrentNumber(); got != 9 {
+	if got := currentReport(deps, "f2").Number; got != 9 {
 		t.Errorf("Undo put the number back to %d", got)
 	}
 
-	_, answer = fetch(t, router, "/items/f2/discard", url.Values{"as": {"earlier"}})
+	_, answer = fetch(t, router, "/reports/f2/discard", url.Values{"as": {"earlier"}})
 	if answer.Done != "Earlier finish discarded" {
 		t.Errorf("discard says %q", answer.Done)
 	}
@@ -123,7 +123,7 @@ func TestARefusedFetchAnswersWithItsMessageAndLogsNothing(t *testing.T) {
 	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), Judge: "j1"})
 	router := server.NewLocalhostRouter(deps)
 	before := len(deps.Contests.Current().Events())
-	code, answer := fetch(t, router, "/items/f1/correct-time?lang=fr", url.Values{"time": {"midi"}, "version": {"f1"}})
+	code, answer := fetch(t, router, "/reports/f1/correct-time?lang=fr", url.Values{"time": {"midi"}, "version": {"f1"}})
 	if code != http.StatusUnprocessableEntity || answer.Error != "Saisissez l'heure au format HH:MM:SS." {
 		t.Errorf("answered %d %+v", code, answer)
 	}
@@ -193,7 +193,7 @@ func TestAnOverRoundCardStopsAtItsLimitAndWarnsUntilEveryTeamHasAResultAndEveryF
 	record(t, deps, contest.CountRecorded{ID: "c3", Number: 3, Pieces: 200, Mode: contest.CountPlaced, Judge: "j1", CountedAt: time.Now()})
 	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, `class="round-card stage-over over-open"`, ">1 flag to decide<")
 
-	if code, answer := fetch(t, router, "/items/f1b/discard", url.Values{}); code != http.StatusOK {
+	if code, answer := fetch(t, router, "/reports/f1b/discard", url.Values{}); code != http.StatusOK {
 		t.Fatalf("discard answered %d %+v", code, answer)
 	}
 	assertPage(t, get(t, router, "/rounds/cards?lang=fr"), http.StatusOK, `class="round-card stage-over over-done"`, "1:30:00", "Terminée · démarrée à 09:00:00")

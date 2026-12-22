@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-func TestItemHistoryMarksTheDecisionInEffectPerKindAndNothingAfterACancel(t *testing.T) {
+func TestReportHistoryMarksTheDecisionInEffectPerKindAndNothingAfterACancel(t *testing.T) {
 	at := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
 	event := func(minutes int, p Payload) Event {
 		return Event{At: at.Add(time.Duration(minutes) * time.Minute), Payload: p}
@@ -17,7 +17,7 @@ func TestItemHistoryMarksTheDecisionInEffectPerKindAndNothingAfterACancel(t *tes
 		event(4, FinishDiscarded{FinishID: "f1"}),
 		event(1, FinishRecorded{FinishID: "other", Number: 4}),
 	}
-	got := ItemHistory(events, "f1")
+	got := ReportHistory(events, "f1")
 	wantCurrent := []bool{false, false, true, true}
 	if len(got) != len(wantCurrent) {
 		t.Fatalf("entries %+v", got)
@@ -31,7 +31,7 @@ func TestItemHistoryMarksTheDecisionInEffectPerKindAndNothingAfterACancel(t *tes
 		t.Errorf("no effect: %+v", got)
 	}
 
-	cancelled := ItemHistory(append(events, event(5, FinishCancelled{ID: "x", FinishID: "f1"})), "f1")
+	cancelled := ReportHistory(append(events, event(5, FinishCancelled{ID: "x", FinishID: "f1"})), "f1")
 	for _, entry := range cancelled {
 		if entry.Current {
 			t.Errorf("a decision is in effect after a cancel: %+v", entry)

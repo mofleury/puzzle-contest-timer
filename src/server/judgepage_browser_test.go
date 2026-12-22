@@ -136,10 +136,10 @@ func (p phone) fitsPhone(screen string) {
 	}
 }
 
-func judgeFinishes(deps server.Deps) []contest.Finish {
-	var finishes []contest.Finish
-	for _, f := range deps.Contests.Current().State().Finishes {
-		if f.Judge != "j-other" {
+func judgeFinishes(deps server.Deps) []contest.Report {
+	var finishes []contest.Report
+	for _, f := range deps.Contests.Current().State().Reports() {
+		if f.Kind == contest.ReportFinish && f.Judge != "j-other" {
 			finishes = append(finishes, f)
 		}
 	}
@@ -326,10 +326,10 @@ func TestJudgeFixesAndDeletesOwnFinishesAndWaitingTaps(t *testing.T) {
 	p.waitItem("3 ·", "envoyé")
 	p.waitItem("1 ·", "corrigé")
 	state := deps.Contests.Current().State()
-	if _, cancelled := cancelledFinishes(state)[first.FinishID]; !cancelled {
-		t.Errorf("the fixed finish %s is not cancelled on the laptop", first.FinishID)
+	if _, cancelled := cancelledFinishes(state)[first.ID]; !cancelled {
+		t.Errorf("the fixed finish %s is not cancelled on the laptop", first.ID)
 	}
-	var fixed *contest.Finish
+	var fixed *contest.Report
 	for _, f := range judgeFinishes(deps) {
 		if f.Number == 3 {
 			fixed = &f
@@ -346,8 +346,8 @@ func TestJudgeFixesAndDeletesOwnFinishesAndWaitingTaps(t *testing.T) {
 	p.click(`[data-item] [data-act=cancel]`)
 	p.waitItem("3 ·", "supprimé")
 	p.waitFor(`document.querySelector(".pill.ok") !== null`)
-	if _, cancelled := cancelledFinishes(deps.Contests.Current().State())[fixed.FinishID]; !cancelled {
-		t.Errorf("Supprimer did not cancel %s on the laptop", fixed.FinishID)
+	if _, cancelled := cancelledFinishes(deps.Contests.Current().State())[fixed.ID]; !cancelled {
+		t.Errorf("Supprimer did not cancel %s on the laptop", fixed.ID)
 	}
 	p.tab("finish")
 	if tab := p.text(".tabs .on"); !strings.HasPrefix(tab, "Terminé") {
@@ -418,8 +418,8 @@ func TestJudgeCountsPiecesPlacedOrRemaining(t *testing.T) {
 	p.waitItem("Comptage 2 · 400 posées", "envoyé")
 	p.waitItem("Comptage 2 · 120 restantes", "remplacé")
 
-	counts := map[string]contest.Count{}
-	for _, c := range deps.Contests.Current().State().Counts {
+	counts := map[string]contest.Report{}
+	for _, c := range contest.LiveCounts(deps.Contests.Current().State()) {
 		counts[c.Mode] = c
 	}
 	if c := counts[contest.CountRemaining]; c.Number != 2 || c.Pieces != 120 {

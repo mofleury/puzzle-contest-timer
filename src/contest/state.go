@@ -14,11 +14,9 @@ type State struct {
 	Rounds  []Round
 	Teams   []Team
 
-	Finishes map[string]Finish
-	Cancels  map[string]Cancel
-	Counts   map[string]Count
+	Cancels map[string]Cancel
 
-	Decisions      map[string]ItemDecisions
+	reports        map[string]Report
 	decisionEvents map[string][]Event
 
 	JudgePin string
@@ -64,6 +62,6 @@ func Build(setup Setup, events []Event) State {
 	for _, e := range ordered {
 		e.Payload.apply(&state, e.At)
 	}
-	state.applyDecisions()
+	state.settleReports()
 	return state
 }

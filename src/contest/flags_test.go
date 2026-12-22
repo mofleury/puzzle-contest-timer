@@ -24,7 +24,7 @@ func by(judge string, f contest.FinishRecorded) contest.FinishRecorded {
 func assertCodes(t *testing.T, events run, want map[string]string) {
 	t.Helper()
 	got := map[string]string{}
-	for id, f := range contest.FlagByItem(events.state()) {
+	for id, f := range contest.FlagByReport(events.state()) {
 		got[id] = f.Code
 	}
 	if len(want) == 0 && len(got) == 0 {
@@ -35,11 +35,11 @@ func assertCodes(t *testing.T, events run, want map[string]string) {
 	}
 }
 
-func flagOf(t *testing.T, events run, itemID string) contest.Flag {
+func flagOf(t *testing.T, events run, reportID string) contest.Flag {
 	t.Helper()
-	f, ok := contest.FlagByItem(events.state())[itemID]
+	f, ok := contest.FlagByReport(events.state())[reportID]
 	if !ok {
-		t.Fatalf("%s not flagged", itemID)
+		t.Fatalf("%s not flagged", reportID)
 	}
 	return f
 }
@@ -59,8 +59,8 @@ func TestDupKeepsTheEarliestFinishAndFlagsTheOthers(t *testing.T) {
 	events := withTeams(0, by("j2", fin("f2", 1, 304)), fin("f1", 1, 204))
 	assertCodes(t, events, map[string]string{"f2": contest.FlagDup})
 	flag := flagOf(t, events, "f2")
-	want := contest.FlagOther{Item: contest.ItemFinish, ItemID: "f1", Judge: "j1", Time: at(204).Add(250 * time.Millisecond), Elapsed: 200 * time.Second}
-	if flag.Number != 1 || flag.Item != contest.ItemFinish || flag.RoundID != "r1" || flag.Judge != "j2" || flag.Other != want {
+	want := contest.FlagOther{ReportKind: contest.ReportFinish, ReportID: "f1", Judge: "j1", Time: at(204).Add(250 * time.Millisecond), Elapsed: 200 * time.Second}
+	if flag.Number != 1 || flag.ReportKind != contest.ReportFinish || flag.RoundID != "r1" || flag.Judge != "j2" || flag.Other != want {
 		t.Errorf("flag %+v", flag)
 	}
 	if r := row(t, events, 1); r.FinishID != "f1" || r.Elapsed != 200*time.Second || r.Rank != 1 {
@@ -97,7 +97,7 @@ func TestLateFinishIsOutOfTheRankingAndItsCountIsNotFlagged(t *testing.T) {
 func TestFinishBeforeTheStartIsOutOfTheRankingAndItsCountIsNotFlagged(t *testing.T) {
 	events := withTeams(0, fin("f1", 1, 2), count("k1", 1, 100, "placed", 5600), fin("f2", 2, 304))
 	assertCodes(t, events, map[string]string{"f1": contest.FlagBeforeStart})
-	if flag := flagOf(t, events, "f1"); !flag.Start.Equal(at(4)) || flag.Item != contest.ItemFinish || flag.RoundID != "r1" {
+	if flag := flagOf(t, events, "f1"); !flag.Start.Equal(at(4)) || flag.ReportKind != contest.ReportFinish || flag.RoundID != "r1" {
 		t.Errorf("flag %+v", flag)
 	}
 	if r := row(t, events, 1); r.Finished || !r.Counted || r.CountID != "k1" || r.Rank != 2 {
@@ -111,7 +111,7 @@ func TestFinishBeforeTheStartIsOutOfTheRankingAndItsCountIsNotFlagged(t *testing
 func TestFinishesAfterTheStartCountWhateverTheFinishesBeforeIt(t *testing.T) {
 	events := withTeams(0, fin("f1", 1, 1), fin("f2", 1, 2), fin("f3", 1, 304), fin("f4", 1, 404))
 	assertCodes(t, events, map[string]string{"f1": contest.FlagBeforeStart, "f2": contest.FlagBeforeStart, "f4": contest.FlagDup})
-	if flag := flagOf(t, events, "f4"); flag.Other.ItemID != "f3" {
+	if flag := flagOf(t, events, "f4"); flag.Other.ReportID != "f3" {
 		t.Errorf("dup flag %+v", flag)
 	}
 	if r := row(t, events, 1); r.FinishID != "f3" || r.Elapsed != 300*time.Second {
@@ -141,7 +141,7 @@ func TestFinishBeforeTheStartClearsWithACorrection(t *testing.T) {
 func TestSeveralCountsKeepTheLatestByPhoneTime(t *testing.T) {
 	events := withTeams(0, count("k1", 1, 150, "placed", 5600), count("k2", 1, 100, "placed", 5500))
 	assertCodes(t, events, map[string]string{"k2": contest.FlagCounted})
-	want := contest.FlagOther{Item: contest.ItemCount, ItemID: "k1", Judge: "j1", Time: at(5600), Pieces: 150, Mode: "placed"}
+	want := contest.FlagOther{ReportKind: contest.ReportCount, ReportID: "k1", Judge: "j1", Time: at(5600), Pieces: 150, Mode: "placed"}
 	if flag := flagOf(t, events, "k2"); flag.Other != want {
 		t.Errorf("flag %+v", flag)
 	}
@@ -153,7 +153,7 @@ func TestSeveralCountsKeepTheLatestByPhoneTime(t *testing.T) {
 func TestCountForATeamWithAFinishIsIgnored(t *testing.T) {
 	events := withTeams(0, fin("f1", 1, 204), count("k1", 1, 100, "placed", 5500))
 	assertCodes(t, events, map[string]string{"k1": contest.FlagHasFinish})
-	if flag := flagOf(t, events, "k1"); flag.Other.ItemID != "f1" || flag.Other.Elapsed != 200*time.Second {
+	if flag := flagOf(t, events, "k1"); flag.Other.ReportID != "f1" || flag.Other.Elapsed != 200*time.Second {
 		t.Errorf("flag %+v", flag)
 	}
 	if r := row(t, events, 1); !r.Finished || r.Counted {
@@ -215,7 +215,7 @@ func TestTimeCorrectionReplacesTheAdjustedTime(t *testing.T) {
 		t.Errorf("row %+v", r)
 	}
 	finish := contest.LiveFinishes(events.state())[0]
-	if !finish.TapTime.Equal(late.TapTime) || !finish.AdjustedTime.Equal(at(5490)) || !finish.Time().Equal(at(1004)) {
+	if !finish.TapTime.Equal(late.TapTime) || !finish.TimeChanged || !finish.Time.Equal(at(1004)) {
 		t.Errorf("finish %+v", finish)
 	}
 }
@@ -225,7 +225,7 @@ func TestAcceptedLateFinishRanksAfterTheFinishersAndItsCountIsIgnored(t *testing
 		fin("f1", 1, 5500), count("k1", 1, 400, "placed", 5600),
 		fin("f2", 2, 5000),
 		count("k3", 3, 450, "placed", 5600),
-		contest.ItemAccepted{ItemID: "f1", Version: "f1", Note: "judge was late to tap"})
+		contest.ReportAccepted{ReportID: "f1", Version: "f1", Note: "judge was late to tap"})
 	assertCodes(t, events, nil)
 	rows := rank(events)
 	numbers, rankValues := ranks(rows)
@@ -237,19 +237,19 @@ func TestAcceptedLateFinishRanksAfterTheFinishersAndItsCountIsIgnored(t *testing
 }
 
 func TestAcceptedEarlyCountIsNoLongerFlagged(t *testing.T) {
-	events := withTeams(0, count("k1", 1, 100, "placed", 1000), contest.ItemAccepted{ItemID: "k1", Version: "k1"})
+	events := withTeams(0, count("k1", 1, 100, "placed", 1000), contest.ReportAccepted{ReportID: "k1", Version: "k1"})
 	assertCodes(t, events, nil)
 	if r := row(t, events, 1); r.PiecesPlaced != 100 {
 		t.Errorf("row %+v", r)
 	}
 }
 
-func TestWithdrawnAcceptanceFlagsTheItemAgain(t *testing.T) {
+func TestWithdrawnAcceptanceFlagsTheReportAgain(t *testing.T) {
 	events := withTeams(1, fin("f1", 1, 5500), count("k2", 2, 100, "placed", 1000)).then(
-		ev(6000, contest.ItemAccepted{ItemID: "f1", Version: "f1"}),
-		ev(6001, contest.ItemAccepted{ItemID: "k2", Version: "k2"}),
-		ev(6100, contest.ItemAcceptanceWithdrawn{ItemID: "f1", Version: "f1", Note: "undo"}),
-		ev(6101, contest.ItemAcceptanceWithdrawn{ItemID: "k2", Version: "k2"}),
+		ev(6000, contest.ReportAccepted{ReportID: "f1", Version: "f1"}),
+		ev(6001, contest.ReportAccepted{ReportID: "k2", Version: "k2"}),
+		ev(6100, contest.ReportAcceptanceWithdrawn{ReportID: "f1", Version: "f1", Note: "undo"}),
+		ev(6101, contest.ReportAcceptanceWithdrawn{ReportID: "k2", Version: "k2"}),
 	)
 	assertCodes(t, events, map[string]string{"f1": contest.FlagLate, "k2": contest.FlagEarly})
 	if r := row(t, events, 1); r.Finished {
@@ -263,8 +263,8 @@ func TestFinishAddedByTheOrganizerCounts(t *testing.T) {
 	if r := row(t, events, 2); r.FinishID != "o1" || r.Elapsed != 400*time.Second {
 		t.Errorf("row %+v", r)
 	}
-	if judge := events.state().Finishes["o1"].Judge; judge != contest.Organizer {
-		t.Errorf("judge %q", judge)
+	if f := reportOf(t, events, "o1"); f.Judge != contest.Organizer {
+		t.Errorf("finish %+v", f)
 	}
 }
 
@@ -275,7 +275,7 @@ func TestCountAddedByTheOrganizerReplacesTheJudgesCounts(t *testing.T) {
 	if r := row(t, events, 1); r.CountID != "o1" || r.PiecesPlaced != 200 {
 		t.Errorf("row %+v", r)
 	}
-	if c := events.state().Counts["o1"]; c.Judge != contest.Organizer || !c.CountedAt.Equal(at(6000)) {
+	if c := reportOf(t, events, "o1"); c.Judge != contest.Organizer || !c.Time.Equal(at(6000)) {
 		t.Errorf("count %+v", c)
 	}
 }
@@ -321,7 +321,7 @@ func TestJudgesCancelRemovesTheFinishWhateverWasDecided(t *testing.T) {
 	decisions := []contest.Event{
 		ev(200, contest.FinishDiscarded{FinishID: "f1"}),
 		ev(210, contest.FinishRestored{FinishID: "f1"}),
-		ev(220, contest.ItemAccepted{ItemID: "f1", Version: "f1"}),
+		ev(220, contest.ReportAccepted{ReportID: "f1", Version: "f1"}),
 		ev(230, contest.FinishNumberCorrected{ID: "n1", FinishID: "f1", Corrects: "f1", Number: 2}),
 		ev(240, contest.FinishTimeCorrected{ID: "t1", FinishID: "f1", Corrects: "n1", Time: at(304)}),
 	}
@@ -361,7 +361,7 @@ func TestFlagsClearOrAppearWhenTheFactsChange(t *testing.T) {
 		assertCodes(t, events, nil)
 		events = events.then(ev(400, contest.FinishNumberCorrected{ID: "n1", FinishID: "f2", Corrects: "f2", Number: 1}))
 		assertCodes(t, events, map[string]string{"f2": contest.FlagDup})
-		if flag := flagOf(t, events, "f2"); flag.Number != 1 || flag.Other.ItemID != "f1" {
+		if flag := flagOf(t, events, "f2"); flag.Number != 1 || flag.Other.ReportID != "f1" {
 			t.Errorf("flag %+v", flag)
 		}
 	})
@@ -370,10 +370,10 @@ func TestFlagsClearOrAppearWhenTheFactsChange(t *testing.T) {
 func TestRoundFlagsListsOneRoundsFlags(t *testing.T) {
 	events := withTeams(0, fin("f1", 99, 204), fin("f2", 1, 204), fin("f3", 1, 304))
 	state := events.state()
-	if flags := contest.RoundFlags(state, "r1"); len(flags) != 1 || flags[0].ItemID != "f3" {
+	if flags := contest.RoundFlags(state, "r1"); len(flags) != 1 || flags[0].ReportID != "f3" {
 		t.Errorf("r1 flags %+v", flags)
 	}
-	if flags := contest.RoundFlags(state, ""); len(flags) != 1 || flags[0].ItemID != "f1" {
+	if flags := contest.RoundFlags(state, ""); len(flags) != 1 || flags[0].ReportID != "f1" {
 		t.Errorf("flags with no round %+v", flags)
 	}
 }
@@ -386,8 +386,8 @@ func TestDecisionEventsSurviveTheLog(t *testing.T) {
 		contest.CountRestored{CountID: "k1"},
 		contest.FinishNumberCorrected{ID: "n1", FinishID: "f1", Corrects: "f1", Number: 7, Note: "n"},
 		contest.FinishTimeCorrected{ID: "t1", FinishID: "f1", Corrects: "n1", Time: at(300), Note: "n"},
-		contest.ItemAccepted{ItemID: "k1", Version: "k1", Note: "n"},
-		contest.ItemAcceptanceWithdrawn{ItemID: "k1", Version: "k1", Note: "n"},
+		contest.ReportAccepted{ReportID: "k1", Version: "k1", Note: "n"},
+		contest.ReportAcceptanceWithdrawn{ReportID: "k1", Version: "k1", Note: "n"},
 		contest.FinishAdded{FinishID: "o1", Number: 3, Time: at(400), Note: "paper list"},
 		contest.CountAdded{ID: "o2", Number: 3, Pieces: 20, Mode: "remaining", Note: "n"},
 	} {
@@ -421,7 +421,7 @@ func TestShuffledMessagesAndDecisionsGiveTheSameRankingAndFlags(t *testing.T) {
 		ev(650, contest.FinishRestored{FinishID: "f3"}),
 		ev(520, contest.FinishNumberCorrected{ID: "n1", FinishID: "f8", Corrects: "f8", Number: 6}),
 		ev(610, contest.FinishNumberCorrected{ID: "n2", FinishID: "f8", Corrects: "n1", Number: 7}),
-		ev(530, contest.ItemAccepted{ItemID: "f7", Version: "f7"}),
+		ev(530, contest.ReportAccepted{ReportID: "f7", Version: "f7"}),
 		ev(560, contest.FinishTimeCorrected{ID: "t2", FinishID: "f5", Corrects: "t1", Time: at(384)}),
 		ev(540, contest.FinishTimeCorrected{ID: "t1", FinishID: "f5", Corrects: "f5", Time: at(404)}),
 		ev(590, contest.CountDiscarded{CountID: "k1"}),

@@ -8,12 +8,12 @@ import (
 	"github.com/mofleury/puzzle-contest-timer/contest"
 )
 
-func accept(itemID, version string) contest.Payload {
-	return contest.ItemAccepted{ItemID: itemID, Version: version}
+func accept(reportID, version string) contest.Payload {
+	return contest.ReportAccepted{ReportID: reportID, Version: version}
 }
 
-func withdraw(itemID, version string) contest.Payload {
-	return contest.ItemAcceptanceWithdrawn{ItemID: itemID, Version: version}
+func withdraw(reportID, version string) contest.Payload {
+	return contest.ReportAcceptanceWithdrawn{ReportID: reportID, Version: version}
 }
 
 func retime(id, corrects string, seconds int) contest.Payload {
@@ -78,20 +78,16 @@ func TestTheChainOfCorrectionsGivesTheValuesWhateverTheClockAndTheLogOrder(t *te
 		if r := row(t, events, 2); !r.Finished || r.Elapsed != 500*time.Second {
 			t.Fatalf("seed %d: team 2 %+v", seed, r)
 		}
-		state := events.state()
-		if version := state.Version("f1"); version != "n2" {
-			t.Fatalf("seed %d: version %q, want n2", seed, version)
-		}
-		if !state.Decisions["f1"].Accepted {
-			t.Fatalf("seed %d: the acceptance of the last version is not in effect", seed)
+		if f := reportOf(t, events, "f1"); f.Version != "n2" || !f.Accepted {
+			t.Fatalf("seed %d: %+v, want its version n2 accepted", seed, f)
 		}
 	}
 }
 
-func TestAnItemNeverCorrectedHasItsOwnIDAsVersion(t *testing.T) {
-	state := withTeams(0, fin("f1", 1, 204), count("k1", 2, 10, "placed", 5500), contest.FinishDiscarded{FinishID: "f1"}).state()
+func TestAReportNeverCorrectedHasItsOwnIDAsVersion(t *testing.T) {
+	events := withTeams(0, fin("f1", 1, 204), count("k1", 2, 10, "placed", 5500), contest.FinishDiscarded{FinishID: "f1"})
 	for _, id := range []string{"f1", "k1"} {
-		if version := state.Version(id); version != id {
+		if version := reportOf(t, events, id).Version; version != id {
 			t.Errorf("%s has version %q", id, version)
 		}
 	}
@@ -104,7 +100,7 @@ func TestACorruptLogWhoseCorrectionsLoopStillBuilds(t *testing.T) {
 	}
 }
 
-func TestItemHistoryShowsTheDecisionsTheStateApplies(t *testing.T) {
+func TestReportHistoryShowsTheDecisionsTheStateApplies(t *testing.T) {
 	events := withTeams(0, fin("f1", 1, 5500)).then(
 		ev(6000, accept("f1", "f1")),
 		ev(6300, retime("t1", "f1", 5490)),
@@ -114,7 +110,7 @@ func TestItemHistoryShowsTheDecisionsTheStateApplies(t *testing.T) {
 	)
 	assertCodes(t, events, nil)
 	inEffect := map[contest.Payload]bool{retime("t2", "t1", 5480): true, accept("f1", "t2"): true}
-	for _, entry := range contest.ItemHistory(events.events, "f1") {
+	for _, entry := range contest.ReportHistory(events.events, "f1") {
 		if entry.Decision == "" {
 			continue
 		}

@@ -31,7 +31,7 @@ func liveContest(t *testing.T, deps server.Deps) time.Time {
 
 func openFlags(deps server.Deps) map[string]string {
 	codes := map[string]string{}
-	for id, f := range contest.FlagByItem(deps.Contests.Current().State()) {
+	for id, f := range contest.FlagByReport(deps.Contests.Current().State()) {
 		codes[id] = f.Code
 	}
 	return codes
@@ -60,13 +60,13 @@ func withMadeID(want, logged contest.Payload) contest.Payload {
 func TestFlagActionsLogTheirDecisionWithTheNoteAndClearTheFlag(t *testing.T) {
 	const minute = time.Minute
 	type scenario struct {
-		name   string
-		items  func(start time.Time) []contest.Payload
-		flag   string
-		item   string
-		action string
-		form   url.Values
-		want   contest.Payload
+		name    string
+		reports func(start time.Time) []contest.Payload
+		flag    string
+		report  string
+		action  string
+		form    url.Values
+		want    contest.Payload
 	}
 	dup := func(start time.Time) []contest.Payload {
 		return []contest.Payload{
@@ -112,25 +112,25 @@ func TestFlagActionsLogTheirDecisionWithTheNoteAndClearTheFlag(t *testing.T) {
 		{"dup, correct the number", dup, "dup", "f2", "correct-number", withNote(url.Values{"number": {"2"}, "version": {"f2"}}), contest.FinishNumberCorrected{FinishID: "f2", Corrects: "f2", Number: 2, Note: "checked with the judge"}},
 		{"unknown, correct the number", unknown, "unknown", "f1", "correct-number", withNote(url.Values{"number": {"3"}, "version": {"f1"}}), contest.FinishNumberCorrected{FinishID: "f1", Corrects: "f1", Number: 3, Note: "checked with the judge"}},
 		{"unknown, discard", unknown, "unknown", "f1", "discard", note, contest.FinishDiscarded{FinishID: "f1", Note: "checked with the judge"}},
-		{"late, accept", late, "late", "f1", "accept", withNote(url.Values{"version": {"f1"}}), contest.ItemAccepted{ItemID: "f1", Version: "f1", Note: "checked with the judge"}},
+		{"late, accept", late, "late", "f1", "accept", withNote(url.Values{"version": {"f1"}}), contest.ReportAccepted{ReportID: "f1", Version: "f1", Note: "checked with the judge"}},
 		{"late, discard", late, "late", "f1", "discard", url.Values{}, contest.FinishDiscarded{FinishID: "f1"}},
 		{"counted, discard", counted, "counted", "c1", "discard", note, contest.CountDiscarded{CountID: "c1", Note: "checked with the judge"}},
 		{"hasFinish, discard the count", hasFinish, "hasFinish", "c1", "discard", note, contest.CountDiscarded{CountID: "c1", Note: "checked with the judge"}},
 		{"hasFinish, discard the finish", hasFinish, "hasFinish", "f1", "discard", note, contest.FinishDiscarded{FinishID: "f1", Note: "checked with the judge"}},
-		{"early, accept", early, "early", "c1", "accept", withNote(url.Values{"version": {"c1"}}), contest.ItemAccepted{ItemID: "c1", Version: "c1", Note: "checked with the judge"}},
+		{"early, accept", early, "early", "c1", "accept", withNote(url.Values{"version": {"c1"}}), contest.ReportAccepted{ReportID: "c1", Version: "c1", Note: "checked with the judge"}},
 		{"beforeStart, discard", beforeStart, "beforeStart", "f1", "discard", note, contest.FinishDiscarded{FinishID: "f1", Note: "checked with the judge"}},
 		{"early, discard", early, "early", "c1", "discard", note, contest.CountDiscarded{CountID: "c1", Note: "checked with the judge"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			deps := newDeps(t)
 			start := liveContest(t, deps)
-			record(t, deps, test.items(start)...)
+			record(t, deps, test.reports(start)...)
 			router := server.NewLocalhostRouter(deps)
 			if len(openFlags(deps)) == 0 {
 				t.Fatal("no flag to resolve")
 			}
 			page := get(t, router, "/")
-			assertPage(t, page, http.StatusOK, `action="/items/`+test.item+`/`+test.action+`"`, "To do: 2")
+			assertPage(t, page, http.StatusOK, `action="/reports/`+test.report+`/`+test.action+`"`, "To do: 2")
 			flagged := ""
 			for id, code := range openFlags(deps) {
 				if code == test.flag {
@@ -141,7 +141,7 @@ func TestFlagActionsLogTheirDecisionWithTheNoteAndClearTheFlag(t *testing.T) {
 				t.Fatalf("no %s flag in %v", test.flag, openFlags(deps))
 			}
 
-			assertRedirect(t, post(t, router, "/items/"+test.item+"/"+test.action, test.form), "/")
+			assertRedirect(t, post(t, router, "/reports/"+test.report+"/"+test.action, test.form), "/")
 			got := lastEvent(deps).Payload
 			if want := withMadeID(test.want, got); got != want {
 				t.Errorf("logged %#v, want %#v", got, want)
@@ -164,7 +164,7 @@ func TestACorrectedTimeIsReadOnTheLaptopsClockWhateverThePhonesZone(t *testing.T
 		t.Run(name, func(t *testing.T) {
 			record(t, deps, contest.FinishRecorded{FinishID: name, Number: 1, TapTime: tap, Judge: "j1"})
 			form := url.Values{"time": {"10:20:00"}, "version": {name}}
-			if code, answer := fetch(t, server.NewLocalhostRouter(deps), "/items/"+url.PathEscape(name)+"/correct-time", form); code != http.StatusOK {
+			if code, answer := fetch(t, server.NewLocalhostRouter(deps), "/reports/"+url.PathEscape(name)+"/correct-time", form); code != http.StatusOK {
 				t.Fatalf("answered %d %+v", code, answer)
 			}
 			if got := lastEvent(deps).Payload.(contest.FinishTimeCorrected).Time; !got.Equal(start.Add(80 * time.Minute)) {
@@ -180,7 +180,7 @@ func TestLateFinishTimeCorrectionClearsTheFlag(t *testing.T) {
 	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), Judge: "j1"})
 	router := server.NewLocalhostRouter(deps)
 
-	assertRedirect(t, post(t, router, "/items/f1/correct-time", url.Values{"time": {start.Add(30 * time.Minute).Format(time.TimeOnly)}, "note": {"misread"}, "version": {"f1"}}), "/")
+	assertRedirect(t, post(t, router, "/reports/f1/correct-time", url.Values{"time": {start.Add(30 * time.Minute).Format(time.TimeOnly)}, "note": {"misread"}, "version": {"f1"}}), "/")
 	got, ok := lastEvent(deps).Payload.(contest.FinishTimeCorrected)
 	if !ok || got.FinishID != "f1" || got.ID == "" || got.Corrects != "f1" || got.Note != "misread" || !got.Time.Equal(start.Add(30*time.Minute)) {
 		t.Errorf("logged %#v", lastEvent(deps).Payload)
@@ -197,14 +197,14 @@ func TestFinishBeforeTheStartIsWordedWithTheStartAndItsCorrections(t *testing.T)
 	router := server.NewLocalhostRouter(deps)
 	res := get(t, router, "/rounds/todo")
 	assertPage(t, res, http.StatusOK, "Before the start", "Finished before the start ("+start.Format(time.TimeOnly)+")", "out of the ranking",
-		`action="/items/f1/correct-time"`, "Correct the time", `href="#ranking-r1" data-open-details="start-correction-r1"`, "Correct the round&#39;s start",
+		`action="/reports/f1/correct-time"`, "Correct the time", `href="#ranking-r1" data-open-details="start-correction-r1"`, "Correct the round&#39;s start",
 		"Discard this finish")
 	if strings.Contains(res.Body.String(), "Accept this finish") {
 		t.Error("a finish before the start can be accepted")
 	}
 	assertPage(t, get(t, router, "/rounds/todo", "Accept-Language", "fr"), http.StatusOK, "Avant le départ", "Corriger le départ de la manche")
 
-	assertRedirect(t, post(t, router, "/items/f1/correct-time", url.Values{"time": {start.Add(30 * time.Minute).Format(time.TimeOnly)}, "version": {"f1"}}), "/")
+	assertRedirect(t, post(t, router, "/reports/f1/correct-time", url.Values{"time": {start.Add(30 * time.Minute).Format(time.TimeOnly)}, "version": {"f1"}}), "/")
 	if len(openFlags(deps)) != 0 {
 		t.Errorf("flags after the time correction %v", openFlags(deps))
 	}
@@ -270,11 +270,11 @@ func TestOrganizerFormMistakesAreShownTranslatedNotAsErrors(t *testing.T) {
 	router := server.NewLocalhostRouter(deps)
 	before := len(deps.Contests.Current().Events())
 
-	assertRefused(t, router, post(t, router, "/items/nope/discard", nil), "This finish or count does not exist.")
-	assertRefused(t, router, post(t, router, "/items/f1/explode", nil), "This finish or count does not exist.")
-	assertRefused(t, router, post(t, router, "/items/c1/correct-number", url.Values{"number": {"3"}}), "Only a finish has a number or a time to correct.")
-	assertRefused(t, router, post(t, router, "/items/f1/correct-number", url.Values{"number": {"zero"}, "version": {"f1"}}), "Enter the right number")
-	assertRefused(t, router, post(t, router, "/items/f1/correct-time", url.Values{"time": {"late"}, "version": {"f1"}}), "Enter the time as HH:MM:SS.")
+	assertRefused(t, router, post(t, router, "/reports/nope/discard", nil), "This finish or count does not exist.")
+	assertRefused(t, router, post(t, router, "/reports/f1/explode", nil), "This finish or count does not exist.")
+	assertRefused(t, router, post(t, router, "/reports/c1/correct-number", url.Values{"number": {"3"}}), "Only a finish has a number or a time to correct.")
+	assertRefused(t, router, post(t, router, "/reports/f1/correct-number", url.Values{"number": {"zero"}, "version": {"f1"}}), "Enter the right number")
+	assertRefused(t, router, post(t, router, "/reports/f1/correct-time", url.Values{"time": {"late"}, "version": {"f1"}}), "Enter the time as HH:MM:SS.")
 	assertRefused(t, router, post(t, router, "/add/finish", url.Values{"number": {"0"}, "time": {"09:00:00"}}), "Enter the number")
 	assertRefused(t, router, post(t, router, "/add/finish", url.Values{"number": {"1"}, "time": {"noon"}}), "Enter the time as HH:MM:SS.")
 	assertRefused(t, router, post(t, router, "/add/count", url.Values{"number": {"1"}, "pieces": {"-3"}, "mode": {"placed"}}), "Enter the pieces")
@@ -306,7 +306,7 @@ func TestToDoListsFlagsWithTheirReasonJudgeAndTime(t *testing.T) {
 		t.Error("the fragment has a layout")
 	}
 
-	assertRedirect(t, post(t, router, "/items/f1/accept", url.Values{"version": {"f1"}}), "/")
+	assertRedirect(t, post(t, router, "/reports/f1/accept", url.Values{"version": {"f1"}}), "/")
 	assertPage(t, get(t, router, "/header/status"), http.StatusOK, "To do: 1")
 	if strings.Contains(get(t, router, "/rounds/todo").Body.String(), "Finish, number 1") {
 		t.Error("the accepted flag is still to do")
@@ -348,7 +348,7 @@ func TestRestoreGoesBackToTheLocalPathOfTheForm(t *testing.T) {
 	start := liveContest(t, deps)
 	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 2, TapTime: start.Add(time.Minute), Judge: "j1"}, contest.FinishDiscarded{FinishID: "f1"})
 	router := server.NewLocalhostRouter(deps)
-	assertRedirect(t, post(t, router, "/items/f1/restore", url.Values{"back": {"/log"}}), "/log")
+	assertRedirect(t, post(t, router, "/reports/f1/restore", url.Values{"back": {"/log"}}), "/log")
 	if _, ok := lastEvent(deps).Payload.(contest.FinishRestored); !ok {
 		t.Errorf("logged %#v", lastEvent(deps).Payload)
 	}
@@ -374,7 +374,7 @@ func TestJudgesPanelShowsTheClockGapInRedBeyondOneSecond(t *testing.T) {
 		t.Errorf("%d red gaps, want only -1.5 s:\n%s", n, pageInfo(t, body))
 	}
 	if !strings.Contains(body, "<td>2</td>") {
-		t.Errorf("no item count of 2:\n%s", pageInfo(t, body))
+		t.Errorf("no report count of 2:\n%s", pageInfo(t, body))
 	}
 }
 
@@ -430,7 +430,7 @@ func TestOrganizerRoutesAreOnTheLocalhostRouterOnly(t *testing.T) {
 				t.Errorf("GET %s answered %d", path, res.Code)
 			}
 		}
-		for _, path := range []string{"/items/f1/discard", "/add/finish", "/add/count", "/rounds/r1/start", "/judges/pin", "/judges/tunnel", "/judges/j1/sign-out"} {
+		for _, path := range []string{"/reports/f1/discard", "/add/finish", "/add/count", "/rounds/r1/start", "/judges/pin", "/judges/tunnel", "/judges/j1/sign-out"} {
 			if res := post(t, router, path, url.Values{}); res.Code != http.StatusNotFound && res.Code != http.StatusMethodNotAllowed {
 				t.Errorf("POST %s answered %d", path, res.Code)
 			}

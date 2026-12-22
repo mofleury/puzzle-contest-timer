@@ -12,7 +12,7 @@ import (
 	"github.com/mofleury/puzzle-contest-timer/server"
 )
 
-// historyContest logs, in order: setup events, then item f1 (number 81 corrected to 18, then 2, and its time), f2
+// historyContest logs, in order: setup events, then report f1 (number 81 corrected to 18, then 2, and its time), f2
 // (discarded, then cancelled by the judge) and the count c1 of team 3. Teams 1 to 3 are in r1, team 4 in r2.
 func historyContest(t *testing.T, deps server.Deps) {
 	t.Helper()
@@ -97,7 +97,7 @@ func TestFiltersApplyAloneAndTogetherWithinATab(t *testing.T) {
 	assertPage(t, get(t, router, "/log?round=r1&only=99"), http.StatusOK, "No event matches")
 }
 
-func TestAnEventShowsItsItemHistoryAndItsTeam(t *testing.T) {
+func TestAnEventShowsItsReportHistoryAndItsTeam(t *testing.T) {
 	deps := newDeps(t)
 	historyContest(t, deps)
 	router := server.NewLocalhostRouter(deps)
@@ -118,7 +118,7 @@ func TestAnEventShowsItsItemHistoryAndItsTeam(t *testing.T) {
 	f2 := strconv.Itoa(eventIndex(t, deps, isFinish("f2")))
 	res = get(t, router, "/log?round=r1&event="+f2)
 	assertPage(t, res, http.StatusOK, "discarded", "cancelled", "Jules", "Cancelled by its judge: not counted.", "Team 1, Anna")
-	if strings.Contains(res.Body.String(), `action="/items/f2/`) {
+	if strings.Contains(res.Body.String(), `action="/reports/f2/`) {
 		t.Error("a finish its judge cancelled offers corrections, which would change nothing")
 	}
 
@@ -186,10 +186,10 @@ func TestBackLinksOnlyToALocalPath(t *testing.T) {
 
 	f2 := eventIndex(t, deps, func(p contest.Payload) bool { r, ok := p.(contest.FinishRecorded); return ok && r.FinishID == "f2" })
 	logURL := "/log?event=" + strconv.Itoa(f2) + "&round=r1"
-	res := post(t, router, "/items/f2/restore", url.Values{"back": {logURL}})
+	res := post(t, router, "/reports/f2/restore", url.Values{"back": {logURL}})
 	assertRedirect(t, res, logURL)
 	for _, back := range []string{"//evil.example", "https://evil.example", "/\\evil"} {
-		assertRedirect(t, post(t, router, "/items/f2/restore", url.Values{"back": {back}}), "/")
+		assertRedirect(t, post(t, router, "/reports/f2/restore", url.Values{"back": {back}}), "/")
 	}
 }
 
@@ -218,7 +218,7 @@ func TestLogIsOnTheLocalhostRouterOnly(t *testing.T) {
 func TestKindFilterNamesAnAcceptanceNeutrally(t *testing.T) {
 	deps := newDeps(t)
 	historyContest(t, deps)
-	record(t, deps, contest.ItemAccepted{ItemID: "c1", Version: "c1"})
+	record(t, deps, contest.ReportAccepted{ReportID: "c1", Version: "c1"})
 	res := get(t, server.NewLocalhostRouter(deps), "/log?lang=en")
 	assertPage(t, res, http.StatusOK, `value="item_accepted"`, ">Accepted<")
 	if strings.Contains(between(res.Body.String(), `name="kind"`, `</select>`), "Finish accepted") {
@@ -246,22 +246,22 @@ func TestTheDetailPanelCorrectsAnyFinishOrCountFlaggedOrNot(t *testing.T) {
 	)
 	router := server.NewLocalhostRouter(deps)
 	eventOf := func(id string) string {
-		return strconv.Itoa(eventIndex(t, deps, func(p contest.Payload) bool { item, ok := contest.ItemOf(p); return ok && item == id }))
+		return strconv.Itoa(eventIndex(t, deps, func(p contest.Payload) bool { report, ok := contest.ReportOf(p); return ok && report == id }))
 	}
 
 	res := get(t, router, "/log?round=r1&event="+eventOf("plain"))
 	assertPage(t, res, http.StatusOK, "Correct this finish…", "Counts as number 1, finished at 09:40:00.",
-		`action="/items/plain/discard"`, `formaction="/items/plain/correct-time"`, `formaction="/items/plain/correct-number"`,
+		`action="/reports/plain/discard"`, `formaction="/reports/plain/correct-time"`, `formaction="/reports/plain/correct-number"`,
 		`name="back" value="/log?event=`+eventOf("plain")+`&amp;round=r1"`)
 
 	res = get(t, router, "/log?round=r1&event="+eventOf("gone"))
-	assertPage(t, res, http.StatusOK, "Discarded: not counted.", `action="/items/gone/restore"`, "Restore this finish")
+	assertPage(t, res, http.StatusOK, "Discarded: not counted.", `action="/reports/gone/restore"`, "Restore this finish")
 
 	res = get(t, router, "/log?round=r1&event="+eventOf("c3"))
-	assertPage(t, res, http.StatusOK, "Correct this count…", "Counts for number 3.", `action="/items/c3/discard"`, `formaction="/add/count"`)
+	assertPage(t, res, http.StatusOK, "Correct this count…", "Counts for number 3.", `action="/reports/c3/discard"`, `formaction="/add/count"`)
 
 	res = get(t, router, "/log?round=r1&number=1")
-	assertPage(t, res, http.StatusOK, "Team 1, Anna", `action="/items/plain/discard"`)
+	assertPage(t, res, http.StatusOK, "Team 1, Anna", `action="/reports/plain/discard"`)
 }
 
 func TestATeamWithoutAResultIsOfferedAFinishOrACountToAdd(t *testing.T) {

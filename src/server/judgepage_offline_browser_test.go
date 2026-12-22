@@ -381,8 +381,12 @@ func TestClockGapShowsInTheIssuesFooter(t *testing.T) {
 	p.click(`.top .pill.warn[data-act=send]`)
 	p.waitFor(allSent)
 	finishes := judgeFinishes(deps)
-	if len(finishes) != 1 || finishes[0].ClockGapMS > -2500 || finishes[0].ClockGapMS < -3500 {
-		t.Errorf("logged finishes %+v, want one carrying a clock gap of about -3000 ms", finishes)
+	if len(finishes) != 1 {
+		t.Fatalf("logged finishes %+v, want one", finishes)
+	}
+	message := deps.Contests.Current().State().Messages[finishes[0].ID].(contest.FinishRecorded)
+	if message.ClockGapMS > -2500 || message.ClockGapMS < -3500 {
+		t.Errorf("logged %+v, want a clock gap of about -3000 ms", message)
 	}
 
 	edge.SetLaptopClockAhead(0)

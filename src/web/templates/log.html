@@ -64,10 +64,10 @@
       {{if or .Detail.Event .Detail.Team}}
       {{with .Detail.Event}}
       <h2>{{.Title}}</h2>
-      {{with .Fix}}{{template "item_fix" .}}{{end}}
-      {{if $.Detail.Item}}
-      <h3>{{t "log.item_history" "item" $.Detail.ItemName}}</h3>
-      {{template "entries" $.Detail.Item}}
+      {{with .Fix}}{{template "report_fix" .}}{{end}}
+      {{if $.Detail.Report}}
+      <h3>{{t "log.report_history" "report" $.Detail.ReportName}}</h3>
+      {{template "entries" $.Detail.Report}}
       {{end}}
       <details><summary>{{t "log.raw"}}</summary><pre>{{.Raw}}</pre></details>
       {{end}}
@@ -79,9 +79,9 @@
       {{else}}
       <p>{{t "log.team_unknown"}}</p>
       {{end}}
-      {{range .Items}}
-      <h4>{{.Label}} <a class="history-link" href="{{.URL}}">{{t "log.show_item"}}</a></h4>
-      {{with .Fix}}{{template "item_fix" .}}{{end}}
+      {{range .Reports}}
+      <h4>{{.Label}} <a class="history-link" href="{{.URL}}">{{t "log.show_report"}}</a></h4>
+      {{with .Fix}}{{template "report_fix" .}}{{end}}
       {{template "entries" .Entries}}
       {{end}}
       {{end}}
@@ -108,14 +108,14 @@
 </table>
 {{end}}
 
-{{define "item_state"}}{{if .Cancelled}}{{t "log.state_cancelled"}}{{else if .Discarded}}{{if .Finish}}{{t "log.state_discarded_finish"}}{{else}}{{t "log.state_discarded_count"}}{{end}}{{else if .Finish}}{{t "log.state_finish" "number" .Number "time" .Time}}{{else}}{{t "log.state_count" "number" .Number}}{{end}}{{end}}
+{{define "report_state"}}{{if .Cancelled}}{{t "log.state_cancelled"}}{{else if .Discarded}}{{if .Finish}}{{t "log.state_discarded_finish"}}{{else}}{{t "log.state_discarded_count"}}{{end}}{{else if .Finish}}{{t "log.state_finish" "number" .Number "time" .Time}}{{else}}{{t "log.state_count" "number" .Number}}{{end}}{{end}}
 
-{{define "item_fix"}}
+{{define "report_fix"}}
 {{if .Cancelled}}
-<p class="fix-state">{{template "item_state" .}}</p>
+<p class="fix-state">{{template "report_state" .}}</p>
 {{else}}
 <details class="log-fold">
-  <summary><span class="fold-title">{{if .Finish}}{{t "log.correct_finish"}}{{else}}{{t "log.correct_count"}}{{end}}</span> <span class="fix-state">{{template "item_state" .}}</span></summary>
+  <summary><span class="fold-title">{{if .Finish}}{{t "log.correct_finish"}}{{else}}{{t "log.correct_count"}}{{end}}</span> <span class="fix-state">{{template "report_state" .}}</span></summary>
   <form class="fold-panel" method="post" action="{{.Action}}{{if .Discarded}}restore{{else}}discard{{end}}" data-fix>
     <input type="hidden" name="back" value="{{.Back}}">
     <input type="hidden" name="version" value="{{.Version}}">

@@ -78,7 +78,7 @@ func TestDecidingAFlagGreysItsLineWithUndoUntilTheNextReload(t *testing.T) {
 	if text := eval[string](l.browserPage, `document.querySelector("#todo-f1 .todo-done").innerText`); !strings.Contains(text, "Accepted") || !strings.Contains(text, "Undo") {
 		t.Errorf("the decided line says %q", text)
 	}
-	if got := lastEvent(deps).Payload; got != (contest.ItemAccepted{ItemID: "f1", Version: "f1", Note: "checked with the judge"}) {
+	if got := lastEvent(deps).Payload; got != (contest.ReportAccepted{ReportID: "f1", Version: "f1", Note: "checked with the judge"}) {
 		t.Errorf("logged %#v", got)
 	}
 
@@ -90,7 +90,7 @@ func TestDecidingAFlagGreysItsLineWithUndoUntilTheNextReload(t *testing.T) {
 
 	l.click(`#todo-f1 [data-undo]`)
 	l.waitFor(`!document.getElementById("todo-f1").classList.contains("decided")`)
-	if got := lastEvent(deps).Payload; got != (contest.ItemAcceptanceWithdrawn{ItemID: "f1", Version: "f1"}) {
+	if got := lastEvent(deps).Payload; got != (contest.ReportAcceptanceWithdrawn{ReportID: "f1", Version: "f1"}) {
 		t.Errorf("Undo logged %#v", got)
 	}
 	if _, open := openFlags(deps)["f1"]; !open {
@@ -339,11 +339,11 @@ func TestEnterInAToDoPanelsFieldActsWithThatFieldsButton(t *testing.T) {
 		return contest.CountRecorded{ID: id, Number: 1, Pieces: 100, Mode: contest.CountPlaced, CountedAt: at, Judge: "j1"}
 	}
 	for _, c := range []struct {
-		name  string
-		items func(start time.Time) []contest.Payload
-		field string
-		typed string
-		check func(start time.Time, got contest.Payload) bool
+		name    string
+		reports func(start time.Time) []contest.Payload
+		field   string
+		typed   string
+		check   func(start time.Time, got contest.Payload) bool
 	}{
 		{"late, new time", func(start time.Time) []contest.Payload {
 			return []contest.Payload{finish("i1", 1, start.Add(100*time.Minute))}
@@ -354,7 +354,7 @@ func TestEnterInAToDoPanelsFieldActsWithThatFieldsButton(t *testing.T) {
 		{"late, note", func(start time.Time) []contest.Payload {
 			return []contest.Payload{finish("i1", 1, start.Add(100*time.Minute))}
 		}, "note", "seen", func(_ time.Time, got contest.Payload) bool {
-			return got == contest.ItemAccepted{ItemID: "i1", Version: "i1", Note: "seen"}
+			return got == contest.ReportAccepted{ReportID: "i1", Version: "i1", Note: "seen"}
 		}},
 		{"unknown, new number", func(start time.Time) []contest.Payload {
 			return []contest.Payload{finish("i1", 99, start.Add(time.Hour))}
@@ -371,7 +371,7 @@ func TestEnterInAToDoPanelsFieldActsWithThatFieldsButton(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			deps := newDeps(t)
 			start := liveContest(t, deps)
-			record(t, deps, c.items(start)...)
+			record(t, deps, c.reports(start)...)
 			l := openRoundsView(t, deps, "/")
 
 			l.click(`#todo-i1 [data-toggle]`)
@@ -386,8 +386,8 @@ func TestEnterInAToDoPanelsFieldActsWithThatFieldsButton(t *testing.T) {
 
 func TestEnterInTheNoteOfAPanelWithNothingToAcceptDoesNothing(t *testing.T) {
 	for _, c := range []struct {
-		name string
-		item func(start time.Time) contest.Payload
+		name   string
+		report func(start time.Time) contest.Payload
 	}{
 		{"before the start", func(start time.Time) contest.Payload {
 			return contest.FinishRecorded{FinishID: "i1", Number: 1, TapTime: start.Add(-5 * time.Minute), Judge: "j1"}
@@ -401,7 +401,7 @@ func TestEnterInTheNoteOfAPanelWithNothingToAcceptDoesNothing(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			deps := newDeps(t)
-			record(t, deps, c.item(liveContest(t, deps)))
+			record(t, deps, c.report(liveContest(t, deps)))
 			l := openRoundsView(t, deps, "/")
 			l.run(`window.posts = 0; const send = window.fetch; window.fetch = (url, options) => { if (options?.method === "POST") window.posts++; return send(url, options); }`)
 
@@ -593,8 +593,8 @@ func TestACorrectionWhoseListCannotBeFetchedGreysItsLine(t *testing.T) {
 // elsewhere decides on a finish as another page of the organizer would.
 func elsewhere(t *testing.T, deps server.Deps, id, action string, form url.Values) {
 	t.Helper()
-	form.Set("version", deps.Contests.Current().State().Version(id))
-	if code, answer := fetch(t, server.NewLocalhostRouter(deps), "/items/"+id+"/"+action, form); code != http.StatusOK {
+	form.Set("version", currentReport(deps, id).Version)
+	if code, answer := fetch(t, server.NewLocalhostRouter(deps), "/reports/"+id+"/"+action, form); code != http.StatusOK {
 		t.Fatalf("%s elsewhere answered %d %+v", action, code, answer)
 	}
 }

@@ -21,13 +21,18 @@ func lateFinishContest(t *testing.T, deps server.Deps) {
 	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), Judge: "j1"})
 }
 
-func currentVersion(deps server.Deps) string { return deps.Contests.Current().State().Version("f1") }
+func currentReport(deps server.Deps, id string) contest.Report {
+	report, _ := deps.Contests.Current().State().Report(id)
+	return report
+}
+
+func currentVersion(deps server.Deps) string { return currentReport(deps, "f1").Version }
 
 func TestADecisionAboutAnotherVersionThanTheCurrentOneIsRefusedAndLogsNothing(t *testing.T) {
 	deps := newDeps(t)
 	lateFinishContest(t, deps)
 	router := server.NewLocalhostRouter(deps)
-	if code, answer := fetch(t, router, "/items/f1/correct-time", url.Values{"time": {"10:35:00"}, "version": {"f1"}}); code != http.StatusOK {
+	if code, answer := fetch(t, router, "/reports/f1/correct-time", url.Values{"time": {"10:35:00"}, "version": {"f1"}}); code != http.StatusOK {
 		t.Fatalf("correction answered %d %+v", code, answer)
 	}
 	logged := len(deps.Contests.Current().Events())
@@ -38,14 +43,14 @@ func TestADecisionAboutAnotherVersionThanTheCurrentOneIsRefusedAndLogsNothing(t 
 	for action, form := range forms {
 		for _, version := range []string{"f1", "", "other"} {
 			form.Set("version", version)
-			code, answer := fetch(t, router, "/items/f1/"+action, form)
+			code, answer := fetch(t, router, "/reports/f1/"+action, form)
 			if code != http.StatusUnprocessableEntity || !answer.Stale || answer.Error != correctedMeanwhile {
 				t.Errorf("%s of version %q answered %d %+v", action, version, code, answer)
 			}
 		}
 	}
 	form := url.Values{"version": {"f1"}, "back": {"/log?round=r1&only=1"}}
-	res := post(t, router, "/items/f1/accept", form)
+	res := post(t, router, "/reports/f1/accept", form)
 	assertRefused(t, router, res, correctedMeanwhile)
 	if location := res.Header().Get("Location"); !strings.HasPrefix(location, "/log?") {
 		t.Errorf("refused back to %q, want the log", location)
@@ -55,7 +60,7 @@ func TestADecisionAboutAnotherVersionThanTheCurrentOneIsRefusedAndLogsNothing(t 
 	if after := len(deps.Contests.Current().Events()); after != logged {
 		t.Errorf("refused decisions logged %d events", after-logged)
 	}
-	if code, answer := fetch(t, router, "/items/f1/correct-time", url.Values{"time": {"noon"}, "version": {currentVersion(deps)}}); code != http.StatusUnprocessableEntity || answer.Stale {
+	if code, answer := fetch(t, router, "/reports/f1/correct-time", url.Values{"time": {"noon"}, "version": {currentVersion(deps)}}); code != http.StatusUnprocessableEntity || answer.Stale {
 		t.Errorf("a wrong time answered %d %+v, want a refusal that is not stale", code, answer)
 	}
 }
@@ -68,7 +73,7 @@ func TestPagesSendTheVersionTheyShow(t *testing.T) {
 		field := `<input type="hidden" name="version" value="` + currentVersion(deps) + `">`
 		assertPage(t, get(t, router, "/rounds/todo"), http.StatusOK, field)
 		assertPage(t, get(t, router, "/log?round=r1&number=1"), http.StatusOK, field)
-		fetch(t, router, "/items/f1/correct-time", url.Values{"time": {"10:35:00"}, "version": {currentVersion(deps)}})
+		fetch(t, router, "/reports/f1/correct-time", url.Values{"time": {"10:35:00"}, "version": {currentVersion(deps)}})
 	}
 }
 
@@ -76,11 +81,11 @@ func TestAcceptThenCorrectThenUndoFlagsTheFinishAgain(t *testing.T) {
 	deps := newDeps(t)
 	lateFinishContest(t, deps)
 	router := server.NewLocalhostRouter(deps)
-	fetch(t, router, "/items/f1/accept", url.Values{"version": {"f1"}})
+	fetch(t, router, "/reports/f1/accept", url.Values{"version": {"f1"}})
 	if len(openFlags(deps)) != 0 {
 		t.Fatalf("flags once accepted %v", openFlags(deps))
 	}
-	_, answer := fetch(t, router, "/items/f1/correct-time", url.Values{"time": {"10:20:00"}, "version": {"f1"}})
+	_, answer := fetch(t, router, "/reports/f1/correct-time", url.Values{"time": {"10:20:00"}, "version": {"f1"}})
 	if len(openFlags(deps)) != 0 {
 		t.Fatalf("flags once corrected within the limit %v", openFlags(deps))
 	}
@@ -88,7 +93,7 @@ func TestAcceptThenCorrectThenUndoFlagsTheFinishAgain(t *testing.T) {
 	if code := openFlags(deps)["f1"]; code != contest.FlagLate {
 		t.Errorf("after Undo flagged %q, want late", code)
 	}
-	if code, answer := fetch(t, router, "/items/f1/accept", url.Values{"version": {currentVersion(deps)}}); code != http.StatusOK || len(openFlags(deps)) != 0 {
+	if code, answer := fetch(t, router, "/reports/f1/accept", url.Values{"version": {currentVersion(deps)}}); code != http.StatusOK || len(openFlags(deps)) != 0 {
 		t.Errorf("accepting again answered %d %+v, flags %v", code, answer, openFlags(deps))
 	}
 }
@@ -97,8 +102,8 @@ func TestUndoIsRefusedOnceTheFinishWasCorrectedAgain(t *testing.T) {
 	deps := newDeps(t)
 	lateFinishContest(t, deps)
 	router := server.NewLocalhostRouter(deps)
-	_, first := fetch(t, router, "/items/f1/correct-time", url.Values{"time": {"10:35:00"}, "version": {"f1"}})
-	fetch(t, router, "/items/f1/correct-number", url.Values{"number": {"2"}, "version": {currentVersion(deps)}})
+	_, first := fetch(t, router, "/reports/f1/correct-time", url.Values{"time": {"10:35:00"}, "version": {"f1"}})
+	fetch(t, router, "/reports/f1/correct-number", url.Values{"number": {"2"}, "version": {currentVersion(deps)}})
 	logged := len(deps.Contests.Current().Events())
 	form := url.Values{}
 	for name, value := range first.Undo.Fields {
@@ -120,7 +125,7 @@ func TestOfSeveralCorrectionsOfOneVersionAtOnceOnlyOneIsRecorded(t *testing.T) {
 	var group sync.WaitGroup
 	for range 10 {
 		group.Go(func() {
-			post(t, router, "/items/f1/correct-time", url.Values{"time": {"10:35:00"}, "version": {"f1"}})
+			post(t, router, "/reports/f1/correct-time", url.Values{"time": {"10:35:00"}, "version": {"f1"}})
 		})
 	}
 	group.Wait()
@@ -133,8 +138,8 @@ func TestTheLogShowsAnAcceptanceReplacedByACorrectionAsHavingNoEffect(t *testing
 	deps := newDeps(t)
 	lateFinishContest(t, deps)
 	router := server.NewLocalhostRouter(deps)
-	fetch(t, router, "/items/f1/accept", url.Values{"version": {"f1"}})
-	fetch(t, router, "/items/f1/correct-time", url.Values{"time": {"10:35:00"}, "version": {"f1"}})
+	fetch(t, router, "/reports/f1/accept", url.Values{"version": {"f1"}})
+	fetch(t, router, "/reports/f1/correct-time", url.Values{"time": {"10:35:00"}, "version": {"f1"}})
 	body := get(t, router, "/log?round=r1&number=1").Body.String()
 	if !strings.Contains(body, "accepted</td><td>no effect</td>") {
 		t.Errorf("the acceptance is not shown as having no effect:\n%s", pageInfo(t, body))

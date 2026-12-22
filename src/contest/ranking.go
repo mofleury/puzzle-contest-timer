@@ -41,7 +41,7 @@ func Ranking(state State, roundID string) []RankedTeam {
 		out := outcomes[team.Number]
 		switch {
 		case out.finished:
-			row.Finished, row.LateAccepted, row.Elapsed, row.FinishID = true, out.lateAccepted, Elapsed(round, out.finish), out.finish.FinishID
+			row.Finished, row.LateAccepted, row.Elapsed, row.FinishID = true, out.lateAccepted, Elapsed(round, out.finish.Time), out.finish.ID
 			if out.lateAccepted {
 				late = append(late, row)
 			} else {

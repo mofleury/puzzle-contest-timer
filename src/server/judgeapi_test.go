@@ -122,7 +122,7 @@ func signedIn(t *testing.T, router http.Handler, name string) signInReply {
 
 type flagReply struct {
 	Code             string  `json:"code"`
-	Item             string  `json:"item"`
+	ReportKind       string  `json:"item"`
 	RoundID          string  `json:"round_id"`
 	Number           int     `json:"number"`
 	Time             *string `json:"time"`
@@ -131,8 +131,8 @@ type flagReply struct {
 	Start            *string `json:"start"`
 	LimitEnd         *string `json:"limit_end"`
 	Other            *struct {
-		Item           string  `json:"item"`
-		ItemID         string  `json:"item_id"`
+		ReportKind     string  `json:"item"`
+		ReportID       string  `json:"item_id"`
 		JudgeName      string  `json:"judge_name"`
 		ByOrganizer    bool    `json:"by_organizer"`
 		Mine           bool    `json:"mine"`
@@ -413,10 +413,10 @@ func TestBatchRepliesFlaggedWithTheCodeAndValues(t *testing.T) {
 	assertStatuses(t, reply, map[string]string{"f2": "flagged", "f3": "flagged", "f4": "flagged", "f6": "flagged"})
 
 	dup := reply.Results["f2"].Flag
-	if dup.Code != contest.FlagDup || dup.Item != "finish" || dup.RoundID != "r1" || dup.Number != 1 || dup.ElapsedSeconds != 31*60 || dup.TimeLimitSeconds != 5400 {
+	if dup.Code != contest.FlagDup || dup.ReportKind != "finish" || dup.RoundID != "r1" || dup.Number != 1 || dup.ElapsedSeconds != 31*60 || dup.TimeLimitSeconds != 5400 {
 		t.Errorf("dup flag %+v", dup)
 	}
-	if dup.Other == nil || dup.Other.ItemID != "f1" || dup.Other.JudgeName != "Léa" || dup.Other.Mine || dup.Other.ByOrganizer || dup.Other.ElapsedSeconds != 30*60 {
+	if dup.Other == nil || dup.Other.ReportID != "f1" || dup.Other.JudgeName != "Léa" || dup.Other.Mine || dup.Other.ByOrganizer || dup.Other.ElapsedSeconds != 30*60 {
 		t.Errorf("dup flag's other item %+v", dup.Other)
 	}
 	if dup.LimitEnd == nil || *dup.LimitEnd != start.Add(90*time.Minute).UTC().Format("2006-01-02T15:04:05.000Z07:00") {
@@ -463,7 +463,7 @@ func TestKnownIDIsAcknowledgedAgainWithTheSameBodyAndAnErrorWithAnother(t *testi
 	if got := len(deps.Contests.Current().State().Messages); got != events+1 {
 		t.Errorf("%d messages, want %d: a resent item was logged again", got, events+1)
 	}
-	if got := deps.Contests.Current().State().Finishes["f1"].Number; got != 1 {
+	if got := currentReport(deps, "f1").Number; got != 1 {
 		t.Errorf("f1 number %d after a different body, want 1", got)
 	}
 }

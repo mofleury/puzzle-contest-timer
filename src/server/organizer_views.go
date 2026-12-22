@@ -18,12 +18,11 @@ const (
 
 // tapTimeIfChanged is the judge tap time, as elapsed time, of a finish whose time was adjusted or corrected.
 func tapTimeIfChanged(state contest.State, round contest.Round, finishID string) string {
-	finish := state.Finishes[finishID]
-	if finish.AdjustedTime.IsZero() && !state.Decisions[finishID].Time.Made {
+	finish, _ := state.Report(finishID)
+	if !finish.TimeChanged {
 		return ""
 	}
-	tapped := contest.Finish{TapTime: finish.TapTime}
-	return clockText(contest.Elapsed(round, tapped))
+	return clockText(contest.Elapsed(round, finish.TapTime))
 }
 
 // exportRound is the round's ranking as a CSV file Excel opens in a French locale: UTF-8 with a BOM, semicolons.

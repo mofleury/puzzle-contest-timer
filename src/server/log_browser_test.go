@@ -95,7 +95,7 @@ func TestCorrectingAnUnflaggedFinishFromTheLogReordersTheRanking(t *testing.T) {
 		t.Errorf("team %d ranks first, want 2 after its time was corrected", first.Number)
 	}
 	if !eval[bool](p, `document.querySelector(".log-detail .history-table").textContent.includes("09:30:00")`) {
-		t.Error("the item's history does not show the correction")
+		t.Error("the report's history does not show the correction")
 	}
 
 	p.click(".log-detail .log-fold summary")

@@ -233,32 +233,32 @@ type missingTeam struct {
 }
 
 type flagRow struct {
-	Code      string
-	Item      string
-	ItemID    string
-	Version   string
-	Number    int
-	Names     string
-	NumberURL string
-	AddTeam   string
-	Judge     string
-	Time      string
-	Elapsed   string
-	Pieces    int
-	Mode      string
-	Limit     string
-	Start     string
-	LimitEnd  string
-	Other     flagOtherRow
+	Code       string
+	ReportKind string
+	ReportID   string
+	Version    string
+	Number     int
+	Names      string
+	NumberURL  string
+	AddTeam    string
+	Judge      string
+	Time       string
+	Elapsed    string
+	Pieces     int
+	Mode       string
+	Limit      string
+	Start      string
+	LimitEnd   string
+	Other      flagOtherRow
 }
 
 type flagOtherRow struct {
-	ItemID  string
-	Judge   string
-	Time    string
-	Elapsed string
-	Pieces  int
-	Mode    string
+	ReportID string
+	Judge    string
+	Time     string
+	Elapsed  string
+	Pieces   int
+	Mode     string
 }
 
 // newToDoView lists the unknown numbers first, then round by round each round's flags oldest first and its line of
@@ -302,14 +302,15 @@ func (h handlers) newToDoView(lang string, state contest.State, now time.Time) t
 }
 
 func (h handlers) flagLine(lang string, state contest.State, names map[int]string, f contest.Flag, key, roundName string) toDoLine {
+	report, _ := state.Report(f.ReportID)
 	row := flagRow{
-		Code: f.Code, Item: f.Item, ItemID: f.ItemID, Version: state.Version(f.ItemID),
+		Code: f.Code, ReportKind: f.ReportKind, ReportID: f.ReportID, Version: report.Version,
 		Number: f.Number, Names: names[f.Number],
 		NumberURL: numberLogURL(f.RoundID, f.Number),
 		Judge:     h.judgeName(lang, state, f.Judge), Time: laptopClock(f.Time), Elapsed: clockText(f.Elapsed),
-		Limit: clockText(f.TimeLimit),
+		Pieces: report.Pieces, Mode: report.Mode, Limit: clockText(f.TimeLimit),
 		Other: flagOtherRow{
-			ItemID: f.Other.ItemID, Judge: h.judgeName(lang, state, f.Other.Judge), Time: laptopClock(f.Other.Time),
+			ReportID: f.Other.ReportID, Judge: h.judgeName(lang, state, f.Other.Judge), Time: laptopClock(f.Other.Time),
 			Elapsed: clockText(f.Other.Elapsed), Pieces: f.Other.Pieces, Mode: f.Other.Mode,
 		},
 	}
@@ -319,10 +320,7 @@ func (h handlers) flagLine(lang string, state contest.State, names map[int]strin
 	if !f.LimitEnd.IsZero() {
 		row.Start, row.LimitEnd = laptopClock(f.Start), laptopClock(f.LimitEnd)
 	}
-	if c, ok := state.Counts[f.ItemID]; ok {
-		row.Pieces, row.Mode = c.Pieces, c.Mode
-	}
-	return toDoLine{ID: "todo-" + f.ItemID, RoundKey: key, RoundName: roundName, Flag: row}
+	return toDoLine{ID: "todo-" + f.ReportID, RoundKey: key, RoundName: roundName, Flag: row}
 }
 
 type rankingPanel struct {
@@ -355,7 +353,7 @@ func newRankingPanel(state contest.State, round contest.Round) rankingPanel {
 	flagLine := map[int]string{}
 	for _, f := range flags {
 		if _, seen := flagLine[f.Number]; !seen {
-			flagLine[f.Number] = "todo-" + f.ItemID
+			flagLine[f.Number] = "todo-" + f.ReportID
 		}
 	}
 	panel := rankingPanel{
