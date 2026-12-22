@@ -163,6 +163,7 @@ if (teamForm) {
       });
       suggestions.append(button);
     }
+    if (query) (noMatch.hidden ? suggestions : noMatch).scrollIntoView({ block: "nearest" });
   };
   search.addEventListener("input", suggest);
   search.addEventListener("keydown", (event) => {

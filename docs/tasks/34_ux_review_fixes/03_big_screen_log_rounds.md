@@ -1,4 +1,4 @@
-Status: todo; depends on: 34_ux_review_fixes/02_organizer_controls
+Status: active; depends on: 34_ux_review_fixes/02_organizer_controls
 Labels:
 
 # 03: Big screen, log and round cards

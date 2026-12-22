@@ -161,10 +161,11 @@
   <div id="member-suggestions" class="suggestions" data-no-team="{{t "setup.member_no_team"}}"></div>
   <p class="empty" id="member-no-match" hidden>{{t "setup.member_no_match"}}</p>
   <script type="application/json" id="member-choices">{{.Participants}}</script>
-  <div class="row buttons">
+  {{if not .New}}<div class="row buttons">
     {{if .Badge}}<button type="button" data-print-badge>{{t "badges.print_one"}}</button>{{end}}
-    {{if not .New}}<button type="submit" form="team-delete" class="danger"{{if .Locked}} disabled{{end}}>{{t "setup.delete_team"}}</button>{{end}}
-    <span class="spacer"></span>
+    <button type="submit" form="team-delete" class="danger"{{if .Locked}} disabled{{end}}>{{t "setup.delete_team"}}</button>
+  </div>{{end}}
+  <div class="editor-save">
     <a class="button" href="{{.DiscardURL}}" data-discard>{{t "setup.discard_team"}}</a>
     <button type="submit" class="primary">{{t "setup.save_team"}}</button>
   </div>
