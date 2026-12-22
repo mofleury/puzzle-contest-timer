@@ -9,6 +9,7 @@ import (
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
 	"github.com/mofleury/puzzle-contest-timer/eventlog"
+	"github.com/mofleury/puzzle-contest-timer/internal/contesttest"
 	"github.com/mofleury/puzzle-contest-timer/setupfile"
 )
 
@@ -22,7 +23,7 @@ func testSetup() contest.Setup {
 		Contest: contest.Contest{Name: "Puzzle day"},
 		Rounds:  []contest.RoundSetup{{ID: "r1", Name: "Solo", PieceTotal: 500, TimeLimitSeconds: 5400}},
 	}
-	return setup.WithTeam(1, "r1", "Anna").WithTeam(2, "r1", "Paul", "Zoé")
+	return contesttest.WithTeam(contesttest.WithTeam(setup, 1, "r1", "Anna"), 2, "r1", "Paul", "Zoé")
 }
 
 // startEvents start r1 at at(4).

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/internal/contesttest"
 	"github.com/mofleury/puzzle-contest-timer/server"
 )
 
@@ -131,7 +132,7 @@ func TestTheMenuListsTheContestsWithTheRunningBadgeOnlyWhereARoundRuns(t *testin
 			setName(t, entry.Store, "apple cup")
 			_, err := entry.Store.ChangeSetup(func(setup contest.Setup) (contest.Setup, error) {
 				setup.Rounds = []contest.RoundSetup{{ID: "r1", Name: "Solo", PieceTotal: 500, TimeLimitSeconds: 5400}}
-				return setup.WithTeam(1, "r1", "Anna"), nil
+				return contesttest.WithTeam(setup, 1, "r1", "Anna"), nil
 			})
 			if err != nil {
 				t.Fatal(err)

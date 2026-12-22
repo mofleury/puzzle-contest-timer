@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/internal/contesttest"
 )
 
 // The setup's round r1 starts at at(4) with a 90 min limit: the limit ends at at(5404).
@@ -350,7 +351,7 @@ func TestFlagsClearOrAppearWhenTheFactsChange(t *testing.T) {
 	t.Run("a team added makes an unknown number known", func(t *testing.T) {
 		events := withTeams(0, fin("f1", 9, 204))
 		assertCodes(t, events, map[string]string{"f1": contest.FlagUnknown})
-		events.setup = events.setup.WithTeam(9, "r1", "Late entry")
+		events.setup = contesttest.WithTeam(events.setup, 9, "r1", "Late entry")
 		assertCodes(t, events, nil)
 		if r := row(t, events, 9); r.FinishID != "f1" || r.Rank != 1 {
 			t.Errorf("row %+v", r)

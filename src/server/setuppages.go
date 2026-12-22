@@ -313,6 +313,17 @@ type teamDraft struct {
 	MemberIDs           []string
 }
 
+func (d teamDraft) edit() contest.TeamEdit {
+	edit := contest.TeamEdit{Saved: d.Orig, Name: d.Name, MemberIDs: d.MemberIDs}
+	if d.NumberSet {
+		edit.Number = &d.Number
+	}
+	if d.RoundSet {
+		edit.RoundID = &d.RoundID
+	}
+	return edit
+}
+
 func (h handlers) setupTab(tab string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		h.renderSetup(w, r, h.Contests.Current(), tab, nil, nil, http.StatusOK)
@@ -664,20 +675,12 @@ func (h handlers) addRound(w http.ResponseWriter, r *http.Request) {
 	h.answerSetup(w, r, setupBack(r.FormValue("back")), id, err)
 }
 
-func roundIndex(setup contest.Setup, id string) (int, error) {
-	i := slices.IndexFunc(setup.Rounds, func(round contest.RoundSetup) bool { return round.ID == id })
-	if i < 0 {
-		return 0, refuse("round_unknown")
-	}
-	return i, nil
-}
-
 // saveRound keeps the pieces and the time limit when the page left them out, as it does once the round started.
 func (h handlers) saveRound(w http.ResponseWriter, r *http.Request) {
 	store := h.Contests.Current()
 	r.ParseForm()
 	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
-		i, err := roundIndex(setup, r.PathValue("id"))
+		i, err := setup.RoundIndex(r.PathValue("id"))
 		if err != nil {
 			return setup, setupNotice{}, err
 		}
@@ -697,21 +700,15 @@ func (h handlers) saveRound(w http.ResponseWriter, r *http.Request) {
 func (h handlers) deleteRound(w http.ResponseWriter, r *http.Request) {
 	store := h.Contests.Current()
 	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
-		i, err := roundIndex(setup, r.PathValue("id"))
-		if err != nil {
-			return setup, setupNotice{}, err
-		}
-		round := setup.Rounds[i]
-		setup.Rounds = slices.Delete(setup.Rounds, i, i+1)
-		setup.Teams = slices.DeleteFunc(setup.Teams, func(team contest.TeamSetup) bool { return team.RoundID == round.ID })
-		return setup, notice("round_deleted", "round", round.Name), nil
+		next, round, err := setup.DeleteRound(r.PathValue("id"))
+		return next, notice("round_deleted", "round", round.Name), err
 	})
 	h.answerSetup(w, r, setupBack(r.FormValue("back")), id, err)
 }
 
 func (h handlers) addParticipant(w http.ResponseWriter, r *http.Request) {
 	store := h.Contests.Current()
-	name := strings.Join(strings.Fields(r.FormValue("name")), " ")
+	name := contest.CleanName(r.FormValue("name"))
 	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
 		setup.Participants = append(setup.Participants, contest.Participant{ID: setup.NewParticipantID(), Name: name})
 		return setup, notice("participant_added", "name", name), nil
@@ -719,19 +716,11 @@ func (h handlers) addParticipant(w http.ResponseWriter, r *http.Request) {
 	h.answerSetup(w, r, backTo(r, "/setup/participants"), id, err)
 }
 
-func participantIndex(setup contest.Setup, id string) (int, error) {
-	i := slices.IndexFunc(setup.Participants, func(p contest.Participant) bool { return p.ID == id })
-	if i < 0 {
-		return 0, refuse("participant_unknown")
-	}
-	return i, nil
-}
-
 func (h handlers) renameParticipant(w http.ResponseWriter, r *http.Request) {
 	store := h.Contests.Current()
-	name := strings.Join(strings.Fields(r.FormValue("name")), " ")
+	name := contest.CleanName(r.FormValue("name"))
 	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
-		i, err := participantIndex(setup, r.PathValue("id"))
+		i, err := setup.ParticipantIndex(r.PathValue("id"))
 		if err != nil {
 			return setup, setupNotice{}, err
 		}
@@ -744,16 +733,8 @@ func (h handlers) renameParticipant(w http.ResponseWriter, r *http.Request) {
 func (h handlers) deleteParticipant(w http.ResponseWriter, r *http.Request) {
 	store := h.Contests.Current()
 	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
-		i, err := participantIndex(setup, r.PathValue("id"))
-		if err != nil {
-			return setup, setupNotice{}, err
-		}
-		p := setup.Participants[i]
-		if slices.ContainsFunc(setup.Teams, func(team contest.TeamSetup) bool { return slices.Contains(team.MemberIDs, p.ID) }) {
-			return setup, setupNotice{}, refuse("participant_in_team", "name", p.Name)
-		}
-		setup.Participants = slices.Delete(setup.Participants, i, i+1)
-		return setup, notice("participant_deleted", "name", p.Name), nil
+		next, participant, err := setup.DeleteParticipant(r.PathValue("id"))
+		return next, notice("participant_deleted", "name", participant.Name), err
 	})
 	back := backTo(r, "/setup/participants")
 	if err == nil {
@@ -774,13 +755,21 @@ func (h handlers) saveTeam(w http.ResponseWriter, r *http.Request) {
 		MemberIDs: r.Form["member"],
 	}
 	draft.Orig, _ = strconv.Atoi(r.FormValue("orig"))
-	number, id, err := h.doSaveTeam(draft)
+	var number int
+	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+		next, saved, err := setup.SaveTeam(draft.edit())
+		number = saved
+		if draft.Orig == 0 {
+			return next, notice("team_added", "number", saved), err
+		}
+		return next, notice("team", "number", saved), err
+	})
 	if _, refused := err.(formError); refused {
 		h.renderSetup(w, r, store, tabTeams, &draft, err, http.StatusUnprocessableEntity)
 		return
 	}
 	back := setupBack(withParams(backTo(r, "/setup/teams"), "team", strconv.Itoa(number), "number", ""))
-	if next := r.FormValue("next"); err == nil && strings.HasPrefix(next, "/") && !strings.HasPrefix(next, "//") {
+	if next := localPath(r.FormValue("next")); err == nil && next != "" {
 		if !strings.HasPrefix(next, "/setup") {
 			http.Redirect(w, r, next, http.StatusSeeOther)
 			return
@@ -788,52 +777,6 @@ func (h handlers) saveTeam(w http.ResponseWriter, r *http.Request) {
 		back = setupBack(next)
 	}
 	h.answerSetup(w, r, back, id, err)
-}
-
-func (h handlers) doSaveTeam(d teamDraft) (int, int, error) {
-	store := h.Contests.Current()
-	var number int
-	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
-		i := -1
-		var team contest.TeamSetup
-		if d.Orig != 0 {
-			if i = slices.IndexFunc(setup.Teams, func(t contest.TeamSetup) bool { return t.Number == d.Orig }); i < 0 {
-				return setup, setupNotice{}, refuse("team_unknown")
-			}
-			team = setup.Teams[i]
-		}
-		if d.RoundSet {
-			team.RoundID = d.RoundID
-		}
-		if d.NumberSet {
-			n, err := strconv.Atoi(d.Number)
-			switch {
-			case d.Number == "" && i < 0:
-				n = setup.NextNumber(team.RoundID)
-			case err != nil || n <= 0:
-				return setup, setupNotice{}, refuse("team_number")
-			}
-			team.Number = n
-		}
-		team.Name = d.Name
-		team.MemberIDs = nil
-		for _, member := range d.MemberIDs {
-			if _, err := participantIndex(setup, member); err != nil {
-				return setup, setupNotice{}, err
-			}
-			if !slices.Contains(team.MemberIDs, member) {
-				team.MemberIDs = append(team.MemberIDs, member)
-			}
-		}
-		number = team.Number
-		if i < 0 {
-			setup.Teams = append(setup.Teams, team)
-			return setup, notice("team_added", "number", team.Number), nil
-		}
-		setup.Teams[i] = team
-		return setup, notice("team", "number", team.Number), nil
-	})
-	return number, id, err
 }
 
 func (h handlers) deleteTeam(w http.ResponseWriter, r *http.Request) {

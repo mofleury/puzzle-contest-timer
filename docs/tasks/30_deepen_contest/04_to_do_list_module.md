@@ -1,4 +1,4 @@
-Status: todo; depends on: 30_deepen_contest/07_open_points
+Status: active; depends on: 30_deepen_contest/07_open_points
 Labels:
 
 # 04: The to-do list's behaviour, apart from its DOM

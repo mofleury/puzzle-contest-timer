@@ -9,6 +9,7 @@ import (
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
 	"github.com/mofleury/puzzle-contest-timer/contests"
+	"github.com/mofleury/puzzle-contest-timer/internal/apptest"
 	"github.com/mofleury/puzzle-contest-timer/server"
 )
 
@@ -287,5 +288,55 @@ func TestSetupPagesShowTheContestOpenNow(t *testing.T) {
 	}
 	if page := get(t, router, "/setup").Body.String(); strings.Contains(page, "Rehearsal") {
 		t.Error("the setup page still shows the contest open before the switch")
+	}
+}
+
+func TestTypedNamesAreSavedWithoutExtraSpaces(t *testing.T) {
+	deps := newDeps(t)
+	setupContest(t, deps)
+	router := server.NewLocalhostRouter(deps)
+	assertRedirect(t, post(t, router, "/setup/participants", url.Values{"name": {"  Zoé   Blanc "}}), "/setup/participants?undo=1")
+	assertRedirect(t, post(t, router, "/setup/participants", url.Values{"name": {"Paul"}}), "/setup/participants?undo=2")
+	paul := participantID(t, deps, "Paul")
+	assertRedirect(t, post(t, router, "/setup/participants/"+paul, url.Values{"name": {" Paul  Noir"}}), "/setup/participants?undo=3")
+	assertRedirect(t, post(t, router, "/setup/teams", url.Values{"number": {""}, "round_id": {"r2"}, "name": {" Les   Rapides "},
+		"member": {participantID(t, deps, "Zoé Blanc"), paul}}), "/setup/teams?team=201&undo=4")
+	assertTeams(t, deps, `201 r2: Les Rapides ["Zoé Blanc" "Paul Noir"]`)
+}
+
+func TestAnImportCleansTheNamesSavedWithExtraSpacesAndShowsIt(t *testing.T) {
+	deps := newDeps(t)
+	apptest.SetSetup(t, deps, contest.Setup{
+		Contest:      contest.Contest{Name: "Puzzle day"},
+		Rounds:       []contest.RoundSetup{{ID: "r1", Name: "Solo  A", PieceTotal: 500, TimeLimitSeconds: 5400}},
+		Participants: []contest.Participant{{ID: "p1", Name: "Anna  Martin"}, {ID: "p2", Name: "Paul"}},
+		Teams:        []contest.TeamSetup{{Number: 101, RoundID: "r1", MemberIDs: []string{"p1"}}, {Number: 102, RoundID: "r1", Name: "The  one", MemberIDs: []string{"p2"}}},
+	})
+	router := server.NewLocalhostRouter(deps)
+	file := get(t, router, "/setup/export.csv").Body.String()
+	assertPage(t, postCSV(t, router, file), http.StatusOK, "Teams changed: 2", "101 · Solo  A · Anna  Martin &rarr; 101 · Solo  A · Anna Martin",
+		"102 · Solo  A · The  one · Paul &rarr; 102 · Solo  A · The one · Paul")
+	assertTeams(t, deps, `101 r1: Anna  Martin ["Anna  Martin"]`, `102 r1: The  one ["Paul"]`)
+	assertRedirect(t, confirmImport(t, router, file), "/setup/import?undo=1")
+	assertTeams(t, deps, `101 r1: Anna Martin ["Anna Martin"]`, `102 r1: The one ["Paul"]`)
+	assertPage(t, postCSV(t, router, file), http.StatusOK, "No change: the file matches the setup.")
+}
+
+func TestASavedTeamLeadsToNextOnlyWithinTheApp(t *testing.T) {
+	deps := newDeps(t)
+	setupContest(t, deps)
+	addTeam(t, deps, 101, "r1", "Anna")
+	router := server.NewLocalhostRouter(deps)
+	anna := participantID(t, deps, "Anna")
+	for _, test := range []struct{ next, want string }{
+		{"", "/setup/teams?team=101&undo=1"},
+		{"/log?number=101#top", "/log?number=101#top"},
+		{"/setup/participants?q=an", "/setup/participants?q=an&undo=3"},
+		{`/\evil.example`, "/setup/teams?team=101&undo=4"},
+		{"//evil.example", "/setup/teams?team=101&undo=5"},
+		{"https://evil.example", "/setup/teams?team=101&undo=6"},
+		{"/\t/evil.example", "/setup/teams?team=101&undo=7"},
+	} {
+		assertRedirect(t, post(t, router, "/setup/teams", url.Values{"orig": {"101"}, "member": {anna}, "next": {test.next}}), test.want)
 	}
 }

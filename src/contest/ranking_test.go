@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/internal/contesttest"
 )
 
 func fin(id string, number, tapSeconds int) contest.FinishRecorded {
@@ -35,7 +36,7 @@ func (r run) state() contest.State { return contest.Build(r.setup, r.events) }
 func withTeams(extra int, payloads ...contest.Payload) run {
 	r := run{setup: testSetup(), events: startEvents()}
 	for n := 3; n < 3+extra; n++ {
-		r.setup = r.setup.WithTeam(n, "r1", fmt.Sprintf("T%d", n))
+		r.setup = contesttest.WithTeam(r.setup, n, "r1", fmt.Sprintf("T%d", n))
 	}
 	for i, p := range payloads {
 		r.events = append(r.events, contest.Event{At: at(100 + i), Payload: p})

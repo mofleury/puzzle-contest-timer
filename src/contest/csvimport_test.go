@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/internal/contesttest"
 )
 
 func importSetup() contest.Setup {
@@ -17,9 +18,9 @@ func importSetup() contest.Setup {
 			{ID: "r2", Name: "Duo", PieceTotal: 1000, TimeLimitSeconds: 7200},
 		},
 	}
-	setup = setup.WithTeam(101, "r1", "Anna")
-	setup = setup.WithTeam(102, "r1", "Bob")
-	setup = setup.WithTeam(201, "r2", "Léa", "Marc")
+	setup = contesttest.WithTeam(setup, 101, "r1", "Anna")
+	setup = contesttest.WithTeam(setup, 102, "r1", "Bob")
+	setup = contesttest.WithTeam(setup, 201, "r2", "Léa", "Marc")
 	setup.Teams[2].Name = "Les deux"
 	return setup
 }

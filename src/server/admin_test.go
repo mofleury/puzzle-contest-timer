@@ -14,6 +14,7 @@ import (
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
 	"github.com/mofleury/puzzle-contest-timer/internal/apptest"
+	"github.com/mofleury/puzzle-contest-timer/internal/contesttest"
 	"github.com/mofleury/puzzle-contest-timer/server"
 )
 
@@ -79,7 +80,7 @@ func setupContest(t *testing.T, deps server.Deps) {
 func addTeam(t *testing.T, deps server.Deps, number int, roundID string, members ...string) {
 	t.Helper()
 	change := func(setup contest.Setup) (contest.Setup, error) {
-		return setup.WithTeam(number, roundID, members...), nil
+		return contesttest.WithTeam(setup, number, roundID, members...), nil
 	}
 	if _, err := deps.Contests.Current().ChangeSetup(change); err != nil {
 		t.Fatal(err)

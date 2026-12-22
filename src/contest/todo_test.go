@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/internal/contesttest"
 )
 
 // duoThenSolo lists round r2, Duo, before r1, Solo: Duo has teams 21 and 22, starts at at(1000) and ends at at(8200);
@@ -18,7 +19,9 @@ func duoThenSolo(payloads ...contest.Payload) run {
 		{ID: "r2", Name: "Duo", PieceTotal: 1000, TimeLimitSeconds: 7200}, solo,
 		{ID: "r3", Name: "Trio", PieceTotal: 1000, TimeLimitSeconds: 7200},
 	}
-	r.setup = r.setup.WithTeam(22, "r2", "Duo B").WithTeam(21, "r2", "Duo A").WithTeam(31, "r3", "Trio A")
+	r.setup = contesttest.WithTeam(r.setup, 22, "r2", "Duo B")
+	r.setup = contesttest.WithTeam(r.setup, 21, "r2", "Duo A")
+	r.setup = contesttest.WithTeam(r.setup, 31, "r3", "Trio A")
 	return r.then(ev(1000, contest.RoundStarted{RoundID: "r2"}))
 }
 

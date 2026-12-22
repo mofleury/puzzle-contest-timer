@@ -55,7 +55,7 @@ type importSeen struct {
 }
 
 func canonicalName(name string) string {
-	return strings.ToLower(strings.Join(strings.Fields(name), " "))
+	return strings.ToLower(CleanName(name))
 }
 
 // teamKey is what finds a team again in the file: its round and team name, or for a team of one with no name, its
@@ -72,7 +72,8 @@ func teamKey(roundID, teamName string, members []string) string {
 
 // PlanImport checks the rows against the setup and the rounds that have started (state), and builds the setup the
 // file asks for. Teams are found again by teamKey and keep their number; participants are found by name, and those
-// the file leaves in no team are removed.
+// the file leaves in no team are removed. Names saved earlier with extra spaces are cleaned, which shows as a change of
+// their team.
 func PlanImport(setup Setup, state State, rows []ImportRow) ImportPlan {
 	var plan ImportPlan
 	started := map[string]bool{}
@@ -87,6 +88,7 @@ func PlanImport(setup Setup, state State, rows []ImportRow) ImportPlan {
 	var groups []*importGroup
 	named := map[string]*importGroup{}
 	for _, row := range rows {
+		row.TeamName, row.Participant = CleanName(row.TeamName), CleanName(row.Participant)
 		line := strconv.Itoa(row.Line)
 		round, found := setup.roundByName(row.Round)
 		switch {
@@ -169,12 +171,14 @@ func PlanImport(setup Setup, state State, rows []ImportRow) ImportPlan {
 	for _, group := range groups {
 		team := TeamSetup{Number: numberOf[group], RoundID: group.roundID, Name: group.teamName}
 		for _, name := range group.members {
-			participant, found := next.participantByName(name)
-			if !found {
-				participant = Participant{ID: next.NewParticipantID(), Name: name}
-				next.Participants = append(next.Participants, participant)
+			i := slices.IndexFunc(next.Participants, func(p Participant) bool { return SameName(p.Name, name) })
+			if i < 0 {
+				i = len(next.Participants)
+				next.Participants = append(next.Participants, Participant{ID: next.NewParticipantID(), Name: name})
 				plan.NewParticipants = append(plan.NewParticipants, name)
 			}
+			participant := &next.Participants[i]
+			participant.Name = CleanName(participant.Name)
 			team.MemberIDs = append(team.MemberIDs, participant.ID)
 		}
 		teamOf[group] = team
@@ -186,12 +190,14 @@ func PlanImport(setup Setup, state State, rows []ImportRow) ImportPlan {
 			continue
 		}
 		team := teamOf[group]
-		if team.Name == old.Name && sameSet(team.MemberIDs, old.MemberIDs) {
-			next.Teams = append(next.Teams, old)
-			continue
+		if team.Name == CleanName(old.Name) && sameSet(team.MemberIDs, old.MemberIDs) {
+			team.MemberIDs = old.MemberIDs
 		}
 		next.Teams = append(next.Teams, team)
-		plan.Changed = append(plan.Changed, TeamChange{Before: setup.teamView(old), After: next.teamView(team)})
+		before, after := setup.teamView(old), next.teamView(team)
+		if before.Name != after.Name || !slices.Equal(before.Members, after.Members) {
+			plan.Changed = append(plan.Changed, TeamChange{Before: before, After: after})
+		}
 	}
 	for _, group := range groups {
 		if _, existing := groupOf[numberOf[group]]; !existing {

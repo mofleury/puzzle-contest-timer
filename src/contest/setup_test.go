@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/internal/contesttest"
 )
 
 // twoRounds is the test setup plus round r2, Duo, with team 3; r1 has started, r2 has not.
@@ -15,7 +16,7 @@ func twoRounds(t *testing.T) *contest.Store {
 	store := openStore(t, t.TempDir(), func() time.Time { return t0 })
 	setup := testSetup()
 	setup.Rounds = append(setup.Rounds, contest.RoundSetup{ID: "r2", Name: "Duo", PieceTotal: 1000, TimeLimitSeconds: 7200})
-	setSetup(t, store, setup.WithTeam(3, "r2", "Léa", "Marc"))
+	setSetup(t, store, contesttest.WithTeam(setup, 3, "r2", "Léa", "Marc"))
 	if _, err := store.Record(contest.RoundStarted{RoundID: "r1"}); err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +107,7 @@ func TestATeamOfAStartedRoundChangesItsMembersAndName(t *testing.T) {
 
 func TestATeamIsAddedEvenWhileItsRoundRuns(t *testing.T) {
 	store := twoRounds(t)
-	state, err := store.ChangeSetup(func(s contest.Setup) (contest.Setup, error) { return s.WithTeam(4, "r1", "Noé"), nil })
+	state, err := store.ChangeSetup(func(s contest.Setup) (contest.Setup, error) { return contesttest.WithTeam(s, 4, "r1", "Noé"), nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +148,7 @@ func TestEverySetupKeepsItsOwnRules(t *testing.T) {
 		{"team_number_used", func(s *contest.Setup) { team(s, 3).Number = 1 }},
 		{"team_round", func(s *contest.Setup) { team(s, 3).RoundID = "r9" }},
 		{"team_names", func(s *contest.Setup) { team(s, 3).MemberIDs = nil }},
-		{"participant_twice", func(s *contest.Setup) { *s = s.WithTeam(4, "r1", "anna") }},
+		{"participant_twice", func(s *contest.Setup) { *s = contesttest.WithTeam(*s, 4, "r1", "anna") }},
 		{"team_name_required", func(s *contest.Setup) { team(s, 3).Name = " " }},
 		{"team_name_used", func(s *contest.Setup) { team(s, 1).Name = " paul,  ZOÉ" }},
 	} {
@@ -169,16 +170,6 @@ func TestABrokenReferenceIsAnErrorNotARefusal(t *testing.T) {
 	var refusal contest.Refusal
 	if err == nil || errors.As(err, &refusal) {
 		t.Errorf("got %v, want an error that is not a refusal", err)
-	}
-}
-
-func TestWithTeamFindsParticipantsByNameIgnoringCaseAndSpaces(t *testing.T) {
-	setup := testSetup().WithTeam(3, "r1", "  zoé ", "Léa")
-	if len(setup.Participants) != 4 || setup.Participants[3].Name != "Léa" {
-		t.Errorf("participants %+v", setup.Participants)
-	}
-	if got := contest.Build(setup, nil).Teams[2].Members; !reflect.DeepEqual(got, []string{"Zoé", "Léa"}) {
-		t.Errorf("members %v, want the participant already known as Zoé", got)
 	}
 }
 

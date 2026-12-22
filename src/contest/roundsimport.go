@@ -62,7 +62,7 @@ func PlanRoundsImport(setup Setup, state State, rows []RoundRow) RoundsPlan {
 	}
 
 	next := setup.clone()
-	next.Rounds = nil
+	var rounds []RoundSetup
 	kept := map[string]bool{}
 	firstLine := map[string]int{}
 	for _, row := range rows {
@@ -96,13 +96,13 @@ func PlanRoundsImport(setup Setup, state State, rows []RoundRow) RoundsPlan {
 		round := RoundSetup{ID: old.ID, Name: row.Name, PieceTotal: pieces, TimeLimitSeconds: minutes * 60}
 		switch {
 		case !known:
-			round.ID = next.newRoundIDBeside(setup)
-			next.Rounds = append(next.Rounds, round)
+			round.ID = setup.newRoundIDBeside(rounds)
+			rounds = append(rounds, round)
 			plan.Added = append(plan.Added, setup.roundView(round))
 		case started[old.ID] && (round.PieceTotal != old.PieceTotal || round.TimeLimitSeconds != old.TimeLimitSeconds):
 			plan.Refused = append(plan.Refused, refuse("csv_round_locked", "line", line, "round", old.Name))
 		default:
-			next.Rounds = append(next.Rounds, round)
+			rounds = append(rounds, round)
 			if round != old {
 				plan.Changed = append(plan.Changed, RoundChange{Before: setup.roundView(old), After: setup.roundView(round)})
 			}
@@ -117,11 +117,12 @@ func PlanRoundsImport(setup Setup, state State, rows []RoundRow) RoundsPlan {
 			continue
 		}
 		plan.Removed = append(plan.Removed, setup.roundView(old))
-		next.Teams = slices.DeleteFunc(next.Teams, func(team TeamSetup) bool { return team.RoundID == old.ID })
+		next, _, _ = next.DeleteRound(old.ID)
 	}
 	if len(plan.Refused) > 0 {
 		return plan
 	}
+	next.Rounds = rounds
 	var keptBefore, keptAfter []string
 	for _, round := range setup.Rounds {
 		if kept[round.ID] {
@@ -138,12 +139,12 @@ func PlanRoundsImport(setup Setup, state State, rows []RoundRow) RoundsPlan {
 	return plan
 }
 
-// newRoundIDBeside is an ID neither s nor before has: a round of before kept further down the file is not in s yet.
-func (s Setup) newRoundIDBeside(before Setup) string {
-	return newID("r", len(s.Rounds), func(id string) bool {
-		_, here := s.round(id)
-		_, there := before.round(id)
-		return here || there
+// newRoundIDBeside is an ID that no round of the setup has, even one the file leaves out, nor any of the file's rounds
+// read so far.
+func (s Setup) newRoundIDBeside(rounds []RoundSetup) string {
+	return newID("r", len(rounds), func(id string) bool {
+		_, used := s.round(id)
+		return used || slices.ContainsFunc(rounds, func(r RoundSetup) bool { return r.ID == id })
 	})
 }
 

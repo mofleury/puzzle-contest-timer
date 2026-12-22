@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/internal/contesttest"
 )
 
 // night gives a moment of the night from 20 to 21 December, on the laptop's clock.
@@ -21,7 +22,7 @@ func storeOfTheNight(t *testing.T, start time.Time) (*contest.Store, *time.Time)
 	setup := testSetup()
 	setup.Rounds[0].TimeLimitSeconds = 3 * 3600
 	setup.Rounds = append(setup.Rounds, contest.RoundSetup{ID: "r2", Name: "Duo", PieceTotal: 500, TimeLimitSeconds: 3600})
-	setSetup(t, store, setup.WithTeam(3, "r2", "Max"))
+	setSetup(t, store, contesttest.WithTeam(setup, 3, "r2", "Max"))
 	recordIn(t, store, contest.RoundStarted{RoundID: "r1"})
 	return store, &clock
 }

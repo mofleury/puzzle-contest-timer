@@ -73,9 +73,14 @@ func DecodeSetup(doc json.RawMessage) (Setup, error) {
 	return setup, nil
 }
 
+// CleanName is a participant or team name as it is saved: no space around it, one between words.
+func CleanName(name string) string {
+	return strings.Join(strings.Fields(name), " ")
+}
+
 // SameName tells whether two participant names are the same person's: case and extra spaces do not count.
 func SameName(a, b string) bool {
-	return strings.EqualFold(strings.Join(strings.Fields(a), " "), strings.Join(strings.Fields(b), " "))
+	return strings.EqualFold(CleanName(a), CleanName(b))
 }
 
 func (s Setup) clone() Setup {
@@ -100,14 +105,6 @@ func (s Setup) round(id string) (RoundSetup, bool) {
 	return s.Rounds[i], true
 }
 
-func (s Setup) participantByName(name string) (Participant, bool) {
-	i := slices.IndexFunc(s.Participants, func(p Participant) bool { return SameName(p.Name, name) })
-	if i < 0 {
-		return Participant{}, false
-	}
-	return s.Participants[i], true
-}
-
 // NewRoundID is an ID no round of the setup has.
 func (s Setup) NewRoundID() string {
 	return newID("r", len(s.Rounds), func(id string) bool { _, used := s.round(id); return used })
@@ -125,26 +122,6 @@ func newID(prefix string, count int, used func(string) bool) string {
 			return id
 		}
 	}
-}
-
-// WithTeam adds a team whose members are found by name, adding the participants no one has yet. A team of one has no
-// team name; a team of several, which must have one, is named after its members.
-func (s Setup) WithTeam(number int, roundID string, memberNames ...string) Setup {
-	next := s.clone()
-	team := TeamSetup{Number: number, RoundID: roundID}
-	if len(memberNames) > 1 {
-		team.Name = strings.Join(memberNames, ", ")
-	}
-	for _, name := range memberNames {
-		participant, found := next.participantByName(name)
-		if !found {
-			participant = Participant{ID: next.NewParticipantID(), Name: strings.TrimSpace(name)}
-			next.Participants = append(next.Participants, participant)
-		}
-		team.MemberIDs = append(team.MemberIDs, participant.ID)
-	}
-	next.Teams = append(next.Teams, team)
-	return next
 }
 
 // check is what any setup must respect, whatever the log says. A broken reference is the code's mistake, not the

@@ -33,6 +33,8 @@ phones, a live ranking on a big screen, results exported as CSV.
 - Numbers belong to teams and are unique across the contest, so a number tells the phone the round: judges never
   pick a round, and any judge records any team.
 - Two participants never share a name: homonyms are told apart in the name itself ("Marie Martin (Lyon)").
+- Participant and team names are saved without extra spaces, typed or imported. Those saved with some by an earlier
+  version change only when edited or imported again, shown in the import's preview; opening a contest changes nothing.
 - Automatic numbers use the round's hundreds (Solo 101-199, Duos 201-299), best effort; a number once given never
   changes. Why: the organizer expects fewer than 100 teams per round and at most nine rounds; the round shows in the
   number at no cost in the UI, while ranges set per round would need a size and rules for a full range.

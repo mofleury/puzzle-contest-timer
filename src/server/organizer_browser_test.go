@@ -13,6 +13,7 @@ import (
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
 	"github.com/mofleury/puzzle-contest-timer/internal/apptest"
+	"github.com/mofleury/puzzle-contest-timer/internal/contesttest"
 	"github.com/mofleury/puzzle-contest-timer/server"
 )
 
@@ -201,10 +202,10 @@ func TestABigRoundAtItsTimeLimitKeepsTheFlagsInView(t *testing.T) {
 	})
 	if _, err := deps.Contests.Current().ChangeSetup(func(setup contest.Setup) (contest.Setup, error) {
 		for n := 1; n <= 65; n++ {
-			setup = setup.WithTeam(n, "r1", fmt.Sprintf("Participante au nom assez long numéro %d", n))
+			setup = contesttest.WithTeam(setup, n, "r1", fmt.Sprintf("Participante au nom assez long numéro %d", n))
 		}
-		setup = setup.WithTeam(101, "r2", "Duo A")
-		return setup.WithTeam(201, "r3", "Équipe A"), nil
+		setup = contesttest.WithTeam(setup, 101, "r2", "Duo A")
+		return contesttest.WithTeam(setup, 201, "r3", "Équipe A"), nil
 	}); err != nil {
 		t.Fatal(err)
 	}

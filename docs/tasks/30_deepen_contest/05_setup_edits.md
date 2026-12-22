@@ -1,4 +1,4 @@
-Status: active; depends on: 30_deepen_contest/07_open_points
+Status: done; depends on: 30_deepen_contest/07_open_points; the setup edits with a rule are operations of Setup
 Labels:
 
 # 05: Setup edits as operations of the setup
@@ -28,9 +28,31 @@ Labels:
 - Refused drafts, notices and Undo stay in `server`.
 
 ## State
-Not started.
+Done.
 
 ## Open questions
 
 ## Outcome
-(filled when done)
+- `contest/setupedits.go`: `SaveTeam(TeamEdit)`, `DeleteRound`, `DeleteParticipant`, methods of `Setup` that give the
+  next setup and leave the one they are called on as it is. `Store.ChangeSetup` still checks every setup. Tests beside.
+- `contest/setup.go`: `CleanName`, the one rule for extra spaces, also behind `SameName` and the matching of the import.
+- `contest/csvimport.go`: names in the file are cleaned, and so are the saved names of the participants and teams it
+  finds. A team is listed as changed when what the preview shows of it changes, so a cleaned name always appears. A team
+  that differs only by spaces keeps its members' order.
+- `contest/roundsimport.go` deletes rounds through `DeleteRound`.
+- `internal/contesttest`: `WithTeam(setup, number, roundID, names...)` for fixtures; `Setup.WithTeam` is gone.
+- `server/setuppages.go` only reads forms, words notices and keeps drafts; `next` goes through `localPath`.
+- `docs/design.md` (Contest model) has the rule on spaces.
+
+Choices and differences from the sketch:
+- `TeamEdit` takes the number as typed text, since empty (automatic) and unreadable (refused) are part of the rule; a nil
+  number or round was left out.
+- The deletions also give what they removed, which the notice names.
+- `RoundIndex` and `ParticipantIndex` are public: the handlers that rename a round or participant use them too.
+- `contesttest.WithTeam` panics instead of taking a `testing.T`, which several fixtures do not have.
+- A saved participant name keeps its case when an import cleans it, as before.
+- A refused team comes back with its name as typed, spaces included, as before.
+
+For later subtasks:
+- The import preview shows a cleaned name in full in its HTML, but a browser draws several spaces as one: such a line
+  reads the same on both sides of the arrow. Left as it is, since no change of the page was planned.
