@@ -59,6 +59,8 @@ From the repository root:
   which share one Chrome, give each test a browser context of its own, and skip under `-short`. A helper they lack is
   added there. A test that waits on the app's timers (refreshes, the judge page's retry) takes `newFastDeps`, whose
   `server.Timings` are short, and waits with `waitFor`, never a long sleep.
+- The browser tests run in Chrome only, and browsers print differently: after a change to the badges' layout, export
+  them to PDF from Firefox too.
 - Pre-commit hook: once per clone, `git config core.hooksPath .githooks`. Each commit then runs `test.sh` without the
   tests (formatting, vet, compiling), about 10 s.
 - `./build.sh`: the executables for Windows, macOS and Linux in `dist/`. Stop a running `dist/` executable first They show
