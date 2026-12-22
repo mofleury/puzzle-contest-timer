@@ -153,6 +153,27 @@ func TestFlagActionsLogTheirDecisionWithTheNoteAndClearTheFlag(t *testing.T) {
 	}
 }
 
+func TestACorrectedTimeIsReadOnTheLaptopsClockWhateverThePhonesZone(t *testing.T) {
+	deps := newDeps(t)
+	start := liveContest(t, deps)
+	_, offset := start.Zone()
+	for name, tap := range map[string]time.Time{
+		"another hour": start.Add(100 * time.Minute).In(time.FixedZone("phone", offset-3600)),
+		"another date": start.Add(100 * time.Minute).In(time.FixedZone("phone", offset-12*3600)),
+	} {
+		t.Run(name, func(t *testing.T) {
+			record(t, deps, contest.FinishRecorded{FinishID: name, Number: 1, TapTime: tap, Judge: "j1"})
+			form := url.Values{"time": {"10:20:00"}, "version": {name}}
+			if code, answer := fetch(t, server.NewLocalhostRouter(deps), "/items/"+url.PathEscape(name)+"/correct-time", form); code != http.StatusOK {
+				t.Fatalf("answered %d %+v", code, answer)
+			}
+			if got := lastEvent(deps).Payload.(contest.FinishTimeCorrected).Time; !got.Equal(start.Add(80 * time.Minute)) {
+				t.Errorf("10:20:00 was recorded as %s", got.Local())
+			}
+		})
+	}
+}
+
 func TestLateFinishTimeCorrectionClearsTheFlag(t *testing.T) {
 	deps := newDeps(t)
 	start := liveContest(t, deps)

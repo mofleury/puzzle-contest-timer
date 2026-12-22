@@ -100,8 +100,8 @@ func newRoundView(round contest.Round, teams []contest.Team) roundView {
 		Note:             round.StartNote,
 	}
 	if round.Started() {
-		view.StartTime = round.StartedAt.Format(time.TimeOnly)
-		view.StartDate = round.StartedAt.Format(time.DateOnly)
+		view.StartTime = laptopClock(round.StartedAt)
+		view.StartDate = round.StartedAt.Local().Format(time.DateOnly)
 	}
 	for _, team := range teams {
 		if team.RoundID == round.ID {
@@ -226,6 +226,6 @@ func timeOfDayOn(day time.Time, text string) (time.Time, bool) {
 			return time.Time{}, false
 		}
 	}
-	year, month, date := day.Date()
-	return time.Date(year, month, date, timeOfDay.Hour(), timeOfDay.Minute(), timeOfDay.Second(), 0, day.Location()), true
+	year, month, date := day.Local().Date()
+	return time.Date(year, month, date, timeOfDay.Hour(), timeOfDay.Minute(), timeOfDay.Second(), 0, time.Local), true
 }
