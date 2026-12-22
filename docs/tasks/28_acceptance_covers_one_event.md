@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: active; depends on: none
 Labels:
 
 # 28: An acceptance covers only the event it points to
@@ -19,9 +19,19 @@ again, and flagged again if it is still wrong.
 ## Decisions
 - An accept or correct event points to the event it accepts or corrects: the judge's or organizer's original, or the
 	latest correction. A newer correction is another event, which the acceptance does not reach.
-- The pointer is an event ID, given to every event or at least to corrections, not the time order. Why: a line left open
-	while the finish is corrected elsewhere would otherwise accept a time never seen, and a laptop clock moved back
-	would make an acceptance look older than the correction it accepts. So the page sends the ID of the event it shows.
+- The pointer is an ID, not the time order. Why: a line left open while the finish is corrected elsewhere would
+	otherwise accept a time never seen, and a laptop clock moved back would make an acceptance look older than the
+	correction it accepts.
+- A finish's **version** is the ID of its last correction, else its own ID; a count's is its own ID. Only corrections
+	need a new ID, in their payload.
+- A time or number correction stores the version it corrects, so an item's corrections, of both kinds, form one chain.
+	The current values come from walking that chain, not from comparing laptop times.
+- An acceptance, or its withdrawal, stores the version it is about, and counts only while that version is current.
+	Between an acceptance and a withdrawal of the same version, and between discards and restores, the latest by laptop
+	time still wins.
+- Every accept and correct request, Undo included, sends the version its page shows. Another version than the current
+	one, or none, is refused with a message, checked under the store's lock (`RecordFrom`), so a chain never forks. The
+	to-do line then shows the finish as it now is. Discards and restores are about the whole item: no version.
 - Logs already written need not be readable: no one has used the app yet.
 - No comparison of values, so no exception for an undone correction: one simple rule over one click saved.
 - A start correction does not touch the finish, so nothing special is done for it. If that ever takes extra code or
