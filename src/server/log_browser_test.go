@@ -55,6 +55,20 @@ func TestLogTabFilterAndDetailPanelWorkInTheBrowser(t *testing.T) {
 	}
 }
 
+func TestTypingADuoTeamsNumberOnTheSoloTabOpensTheDuoTab(t *testing.T) {
+	deps := newDeps(t)
+	historyContest(t, deps)
+	base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
+	p := openPage(t, 1280, 900)
+
+	p.do(chromedp.Navigate(base+"/log?round=r1"), chromedp.WaitVisible(".log-table"))
+	p.click(`input[name=only]`)
+	p.do(chromedp.SendKeys(`input[name=only]`, "4"))
+	p.waitFor(`location.search.includes("round=r2") && document.querySelector('.log-tabs a[aria-current="page"]')?.textContent.includes("Duo")`)
+	p.waitFor(`document.querySelector(".log-detail h3")?.textContent.includes("Team 4")`)
+	p.waitFor(`document.activeElement.name === "only" && document.activeElement.value === "4"`)
+}
+
 func TestCorrectingAnUnflaggedFinishFromTheLogReordersTheRanking(t *testing.T) {
 	deps := newDeps(t)
 	start := liveContest(t, deps)

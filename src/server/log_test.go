@@ -88,7 +88,6 @@ func TestFiltersApplyAloneAndTogetherWithinATab(t *testing.T) {
 		"?round=r1&only=1&sender=j2":               2,
 		"?round=r1&only=99":                        0,
 		"?round=r1&only=abc":                       0,
-		"?round=r2&only=2":                         0,
 	}
 	for query, want := range cases {
 		if got := rowCount(t, router, "/log"+query); got != want {
@@ -127,6 +126,23 @@ func TestAnEventShowsItsItemHistoryAndItsTeam(t *testing.T) {
 	assertPage(t, get(t, router, "/log?round=r1&event="+count), http.StatusOK, "History of: Count, number 3", "100 pieces placed")
 	assertPage(t, get(t, router, "/log?round=r1&event=999"), http.StatusOK, "Tap an event")
 	assertPage(t, get(t, router, "/log?round=r1&event="+f1+"&lang=fr"), http.StatusOK, "Historique : Arrivée, numéro 2", "sans effet", "en vigueur")
+}
+
+func TestTheNumberFilterOpensTheTabHoldingThatNumber(t *testing.T) {
+	deps := newDeps(t)
+	historyContest(t, deps)
+	record(t, deps, contest.FinishRecorded{FinishID: "f3", Number: 77, TapTime: time.Now(), Judge: "j1"})
+	router := server.NewLocalhostRouter(deps)
+
+	assertRedirect(t, get(t, router, "/log?round=r2&only=2&kind=finish_recorded&back=/"), "/log?back=%2F&kind=finish_recorded&only=2&round=r1")
+	assertRedirect(t, get(t, router, "/log?round=r1&only=4"), "/log?only=4&round=r2")
+	assertRedirect(t, get(t, router, "/log?round=r1&only=77"), "/log?only=77&round=none")
+	assertRedirect(t, get(t, router, "/log?round=none&only=81"), "/log?only=81&round=r1")
+	for query, want := range map[string]int{"?round=r1&only=81": 4, "?round=r2&only=99": 0, "?round=none&only=77": 1} {
+		if got := rowCount(t, router, "/log"+query); got != want {
+			t.Errorf("%s: %d rows, want %d", query, got, want)
+		}
+	}
 }
 
 func TestANumberLinkOpensItsRoundsTabWithThatTeamsEventsMarked(t *testing.T) {

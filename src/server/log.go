@@ -422,6 +422,39 @@ func factsOf(state contest.State, e contest.Event) eventFacts {
 	return f
 }
 
+func (f eventFacts) tab() string {
+	if f.RoundID == "" {
+		return noRoundTab
+	}
+	return f.RoundID
+}
+
+// A number of no team is mostly a mistyped one: its events are on "No round", or on a team's tab once corrected,
+// where the open tab may already list them.
+func numberTab(state contest.State, facts []eventFacts, number int, open string) string {
+	if team := findTeam(state, number); team != nil {
+		return team.RoundID
+	}
+	holding := map[string]bool{}
+	for _, f := range facts {
+		if slices.Contains(f.Numbers, number) {
+			holding[f.tab()] = true
+		}
+	}
+	if len(holding) == 0 || holding[open] {
+		return open
+	}
+	if holding[noRoundTab] {
+		return noRoundTab
+	}
+	for _, round := range state.Rounds {
+		if holding[round.ID] {
+			return round.ID
+		}
+	}
+	return open
+}
+
 func itemNumbers(state contest.State, id string, numbers []int) []int {
 	add := func(n int) {
 		if n > 0 && !slices.Contains(numbers, n) {
@@ -471,16 +504,17 @@ func (h handlers) logPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	facts := make([]eventFacts, len(events))
-	roundOf := func(i int) string {
-		if facts[i].RoundID == "" {
-			return noRoundTab
-		}
-		return facts[i].RoundID
-	}
 	counts := map[string]int{}
 	for i, e := range events {
 		facts[i] = factsOf(state, e)
-		counts[roundOf(i)]++
+		counts[facts[i].tab()]++
+	}
+	if onlyErr == nil && only > 0 {
+		if tab := numberTab(state, facts, only, q.Round); tab != q.Round {
+			q.Round = tab
+			http.Redirect(w, r, q.URL(), http.StatusSeeOther)
+			return
+		}
 	}
 
 	page := logPage{Header: h.header(lang, r, store, viewLog), BackURL: q.Back, ClearURL: logQuery{Round: q.Round, Mark: q.Mark, Back: q.Back}.URL()}
@@ -528,7 +562,7 @@ func (h handlers) logPage(w http.ResponseWriter, r *http.Request) {
 	slices.SortStableFunc(order, func(a, b int) int { return events[b].At.Compare(events[a].At) })
 	for _, i := range order {
 		e, f := events[i], facts[i]
-		if roundOf(i) != q.Round ||
+		if f.tab() != q.Round ||
 			(q.Only != "" && (onlyErr != nil || !slices.Contains(f.Numbers, only))) ||
 			(q.Sender != "" && f.Judge != q.Sender) ||
 			(q.Kind != "" && e.Payload.Kind() != q.Kind) {
