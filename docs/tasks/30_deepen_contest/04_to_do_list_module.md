@@ -1,4 +1,4 @@
-Status: active; depends on: 30_deepen_contest/07_open_points
+Status: done; depends on: 30_deepen_contest/07_open_points; the to-do list's rules are a pure module, tested alone
 Labels:
 
 # 04: The to-do list's behaviour, apart from its DOM
@@ -31,9 +31,29 @@ handles focus.
   mark this subtask `dropped`. The shared Enter rule stands on its own and is kept.
 
 ## State
-Not started.
+Done; the module was kept. The full suite passes with the to-do list's browser tests unmodified.
 
 ## Open questions
 
 ## Outcome
-(filled when done)
+The module was kept: a line's state is in one object, and each rule is tested without the server.
+- `web/static/todolist.js` (new): the rules. `reduce(state, event)`, `initial`, `find`, `isShown`. Any event may bring the
+  list fetched after what it tells of, so one place decides which list is the newest and when lines are merged.
+- `web/static/rounds.js`: fetches, one `render()` for every change, focus, typed text, a form's refusal. The classes
+  `open` and `decided` are only written, for the CSS and the tests.
+- `web/static/enter.js` (new): the Enter rule, for `rounds.js` and `log.js`.
+- `server/todolist_browser_test.go` (new): the rules' test. No browser test was removed or lightened.
+
+Deviations from the sketch:
+- A line also carries `element`, the server's HTML for it, which the module passes along without looking into it. This
+  is how "kept as it is" and "taken afresh" are said without rendering lines in JavaScript. A group carries its text
+  and its lines.
+- `decidedUnder` and what a decision did when its flag stayed are in the state's `decisions`, by line, not on the line:
+  they outlive a line that leaves the list and comes back, as before.
+- `open` is the form's name for a team with no result, which has two.
+- A form's refusal stays in the form's element, like what is typed in it.
+
+Learned:
+- Merging again without a new list is wrong: an undone line would leave the page when the last list, older than the
+  Undo, no longer holds it. So an event without a list changes its own line only.
+- An address typed by hand for a team in a group (`#todo-team-3`) no longer opens its first form; no link leads there.

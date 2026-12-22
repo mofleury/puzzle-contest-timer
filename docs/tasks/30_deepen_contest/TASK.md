@@ -1,4 +1,4 @@
-Status: active; depends on: none
+Status: done; depends on: none; the contest's rules are in contest, the to-do list's in a module
 Labels:
 
 # 30: Deepen the contest package
@@ -17,11 +17,8 @@ requests, words the answers and formats the pages. From the architecture review 
 ## Pivots
 
 ## State
-The subtasks run as `DESIGN.md` says, on the branch `deepen-contest`: 01, 02, 06, 03, 05, 04. What they share:
-- Subtasks 1, 2 and 6 all change `contest/decisions.go`, and 1 and 6 `server/log.go`: one at a time.
-- Subtask 3 changes `server/rounds.go`, which 1 also touches in one place.
-- Subtask 4 is JavaScript and its tests; no other subtask changes `rounds.js`.
-- Subtask 5 changes `server/setuppages.go` and `contest/setup.go`, which no other subtask does.
+Done on the branch `deepen-contest`, to be reviewed and merged by the user.
 
 ## Outcome
-(filled when done)
+Each subtask's Outcome says what was built. Found on the way and left as tasks of their own: 31 (the judges page counts
+cancellations), 32 (impossible typed values), 33 (focus lost on refresh).

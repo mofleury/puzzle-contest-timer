@@ -1,6 +1,8 @@
 // The log's filters apply at once: a choice submits the form, the number field after a short pause. The page reloads,
 // so the focus is put back in the field being typed in. A number typed shows that team, so the event chosen before is
 // let go. In the detail panel's folds, Enter in a field acts with the button beside it, and a time to add starts as now.
+import { decidingButton } from "./enter.js";
+
 const form = document.getElementById("log-filters");
 const pauseMs = 400;
 let pause;
@@ -32,17 +34,15 @@ if (field) {
   field.setSelectionRange?.(field.value.length, field.value.length);
 }
 
-// A fold's form holds several actions, and Enter in a field submits it with its first button, whatever the field: such
-// a submission is sent again with the button of the field's own row. Handled on submit rather than on the key, which
-// may reach the form as more than one event.
+// A fold's form is submitted by the browser: when Enter chose another button than the field's, it is sent again with
+// that one. Handled on submit rather than on the key, which may reach the form as more than one event.
 document.addEventListener("submit", (event) => {
-  const field = document.activeElement;
-  if (!event.target.matches("form[data-fix]") || !field?.matches("input") || !event.target.contains(field)) return;
-  const button = field.closest(".fold-row").querySelector("button");
-  if (!button || button === event.submitter) return;
+  if (!event.target.matches("form[data-fix]")) return;
+  const button = decidingButton(event.target, event.submitter);
+  if (button === event.submitter) return;
   event.preventDefault();
   // A form ignores a submission asked while it handles one.
-  setTimeout(() => event.target.requestSubmit(button));
+  if (button) setTimeout(() => event.target.requestSubmit(button));
 });
 
 document.addEventListener("toggle", (event) => {
