@@ -217,7 +217,7 @@ func TestAddByHandLogsAFinishAndACountWithServerMadeIDs(t *testing.T) {
 	if !ok || count.ID == "" || count.Number != 3 || count.Pieces != 150 || count.Mode != contest.CountRemaining || count.Note != "counted by me" {
 		t.Errorf("logged %#v", lastEvent(deps).Payload)
 	}
-	assertPage(t, get(t, router, "/log"), http.StatusOK, "Finish added by hand", "Count added by hand")
+	assertPage(t, get(t, router, "/log"), http.StatusOK, "Finish added", "Count added")
 
 	back := "/log?round=r1&only=3"
 	assertRedirect(t, post(t, router, "/add/finish", url.Values{"number": {"3"}, "time": {"09:50:00"}, "back": {back}}), back)

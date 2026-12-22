@@ -16,13 +16,6 @@ type ToDoLine struct {
 	NoResult []RankedTeam
 }
 
-type ToDoCount struct {
-	Lines int
-	Flags int
-	// TeamsWithNoResult share a single line.
-	TeamsWithNoResult int
-}
-
 // ToDoAt lists the unknown numbers first, then round by round each round's flags oldest first and its line of teams
 // with no result: a new line lands at the end of its round's flags and the lines above it never move.
 func ToDoAt(state State, now time.Time) ToDo {
@@ -40,17 +33,12 @@ func ToDoAt(state State, now time.Time) ToDo {
 func (t ToDo) Total() int { return len(t.Lines) }
 
 // InRound counts one round's lines, or those of the unknown numbers for an empty ID.
-func (t ToDo) InRound(roundID string) ToDoCount {
-	var count ToDoCount
+func (t ToDo) InRound(roundID string) int {
+	count := 0
 	for _, line := range t.Lines {
-		if line.RoundID != roundID {
-			continue
+		if line.RoundID == roundID {
+			count++
 		}
-		count.Lines++
-		if line.Flag != nil {
-			count.Flags++
-		}
-		count.TeamsWithNoResult += len(line.NoResult)
 	}
 	return count
 }

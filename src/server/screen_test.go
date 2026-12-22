@@ -3,6 +3,7 @@ package server_test
 import (
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -103,6 +104,38 @@ func TestBigScreenShowsStartedRoundsRankedTeamsAndNoFlags(t *testing.T) {
 	}
 	if strings.Index(page, "Anna") > strings.Index(page, "Paul") {
 		t.Errorf("the finisher is not ranked before the counted team:\n%s", page)
+	}
+}
+
+func TestBigScreenShowsRunningRoundsFirstEachGroupAndThePickerInTheSetupsOrder(t *testing.T) {
+	deps := newDeps(t)
+	names := []string{"Over 1", "Running 1", "Over 2", "Running 2"}
+	setup := contest.Setup{Contest: contest.Contest{Name: "Puzzle day"}}
+	for _, name := range names {
+		setup.Rounds = append(setup.Rounds, contest.RoundSetup{ID: name, Name: name, PieceTotal: 500, TimeLimitSeconds: 5400})
+	}
+	apptest.SetSetup(t, deps, setup)
+	for _, name := range names {
+		startedAt := time.Now().Add(-time.Hour)
+		if strings.HasPrefix(name, "Over") {
+			startedAt = time.Now().Add(-2 * time.Hour)
+		}
+		record(t, deps, contest.RoundStarted{RoundID: name}, contest.RoundStartCorrected{RoundID: name, StartedAt: startedAt})
+	}
+	page := get(t, server.NewLocalhostRouter(deps), "/screen/ranking").Body.String()
+
+	inOrder := func(text string, pattern *regexp.Regexp) string {
+		var found []string
+		for _, match := range pattern.FindAllStringSubmatch(text, -1) {
+			found = append(found, match[1])
+		}
+		return strings.Join(found, ", ")
+	}
+	if got := inOrder(page, regexp.MustCompile(`title="(.*?)"`)); got != "Running 1, Running 2, Over 1, Over 2" {
+		t.Errorf("rounds shown: %s", got)
+	}
+	if got := inOrder(between(page, "<nav", "</nav>"), regexp.MustCompile(`>([^<]+)</a>`)); got != "All, Over 1, Running 1, Over 2, Running 2" {
+		t.Errorf("picker: %s", got)
 	}
 }
 

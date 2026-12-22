@@ -104,7 +104,9 @@ document.addEventListener("click", (event) => {
   if (!panel.hidden && !dialog && !panel.contains(event.target) && !button.contains(event.target)) closeMenu();
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !dialog) closeMenu();
+  if (event.key !== "Escape" || dialog || panel.hidden) return;
+  event.preventDefault();
+  closeMenu();
 });
 window.addEventListener("resize", () => {
   if (!panel.hidden) placeMenu();

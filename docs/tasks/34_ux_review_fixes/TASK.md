@@ -1,4 +1,4 @@
-Status: active; depends on: none
+Status: done; depends on: none; the UX review's problems are fixed, each covered by a test
 Labels:
 
 # 34: Fixes from the UX review
@@ -21,4 +21,5 @@ texts may be milder there. French was reviewed at the smallest sizes: 360×640 f
 organizer pages.
 
 ## Outcome
-(filled when done)
+See each subtask. Left as they were: the text of the member suggestions sits at the top of its row, and in the judges'
+full-window display "Fermer" overlaps the last network button when the laptop has two local addresses.

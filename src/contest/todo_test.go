@@ -60,14 +60,9 @@ func TestToDoListsUnknownNumbersThenEachRoundInTheSetupsOrderItsTeamsWithNoResul
 	toDo := contest.ToDoAt(events.state(), at(8200))
 	assertToDo(t, toDo, ": unknown unknown", ": unknown unknownLater", "r2: early early", "r2: 22", "r1: dup dup", "r1: late late", "r1: 3 4")
 
-	for roundID, want := range map[string]contest.ToDoCount{
-		"":   {Lines: 2, Flags: 2},
-		"r2": {Lines: 2, Flags: 1, TeamsWithNoResult: 1},
-		"r1": {Lines: 3, Flags: 2, TeamsWithNoResult: 2},
-		"r3": {},
-	} {
+	for roundID, want := range map[string]int{"": 2, "r2": 2, "r1": 3, "r3": 0} {
 		if got := toDo.InRound(roundID); got != want {
-			t.Errorf("round %q counts %+v, want %+v", roundID, got, want)
+			t.Errorf("round %q counts %d lines, want %d", roundID, got, want)
 		}
 	}
 }

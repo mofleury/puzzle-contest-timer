@@ -157,7 +157,7 @@ func TestToDoLinesAndTheirCountsAreTheSameOnEveryPage(t *testing.T) {
 	assertPage(t, get(t, router, "/rounds/todo"), http.StatusOK, "Solo: 2 teams still to count", "All (4)", "No round (1)", "Solo (2)", "Duo (1)",
 		`href="/log?number=77&amp;back=/"`)
 	assertPage(t, get(t, router, "/header/status"), http.StatusOK, "To do: 4")
-	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, "2 to do", "1 to do", "2 teams to count · 1 flag to decide")
+	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, "2 to do", "1 to do", "Over · started at 09:00:00")
 }
 
 func TestEveryPageTurnsAtTheMomentTheTimeLimitIsReached(t *testing.T) {
@@ -180,21 +180,20 @@ func TestEveryPageTurnsAtTheMomentTheTimeLimitIsReached(t *testing.T) {
 	now = limitEnd
 	assertPage(t, get(t, router, "/header/status"), http.StatusOK, "To do: 1")
 	assertPage(t, get(t, router, "/rounds/todo"), http.StatusOK, "All (1)", "Solo (1)", "Solo: 1 team still to count")
-	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, "stage-over over-open", "1 team to count", "1 to do")
+	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, "stage-over over-open", "Over · started at 09:00:00", "1 to do")
 	if strings.Contains(get(t, router, "/contests/menu").Body.String(), badge) {
 		t.Error("the contest menu still shows a round running")
 	}
 	assertPage(t, get(t, router, "/screen/ranking"), http.StatusOK, ">Time limit reached (1:30:00)</p>")
 }
 
-func TestAnOverRoundCardStopsAtItsLimitAndWarnsUntilEveryTeamHasAResultAndEveryFlagIsDecided(t *testing.T) {
+func TestAnOverRoundCardStopsAtItsLimitAndCountsWhatIsLeftInItsButtonOnly(t *testing.T) {
 	deps := newDeps(t)
 	start := liveContest(t, deps)
 	router := server.NewLocalhostRouter(deps)
-	cards := func() string { return get(t, router, "/rounds/cards").Body.String() }
-	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, `class="round-card stage-over over-open"`, "1:30:00", "3 teams to count")
-	if strings.Contains(cards(), "data-clock") {
-		t.Error("an over round's clock still ticks")
+	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, `class="round-card stage-over over-open"`, "1:30:00", ">Over · started at 09:00:00</p>", ">1 to do</button>")
+	if body := get(t, router, "/rounds/cards").Body.String(); strings.Contains(body, "data-clock") || strings.Contains(body, `role="status"`) {
+		t.Errorf("an over round's clock still ticks, or its line is announced:\n%s", pageInfo(t, body))
 	}
 
 	record(t, deps,
@@ -202,16 +201,23 @@ func TestAnOverRoundCardStopsAtItsLimitAndWarnsUntilEveryTeamHasAResultAndEveryF
 		contest.FinishRecorded{FinishID: "f1b", Number: 1, TapTime: start.Add(40 * time.Minute), Judge: "j2"},
 		contest.CountRecorded{ID: "c2", Number: 2, Pieces: 300, Mode: contest.CountPlaced, Judge: "j1", CountedAt: time.Now()},
 	)
-	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, "1 team to count · 1 flag to decide")
+	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, ">Over · started at 09:00:00</p>", ">2 to do</button>")
 
 	record(t, deps, contest.CountRecorded{ID: "c3", Number: 3, Pieces: 200, Mode: contest.CountPlaced, Judge: "j1", CountedAt: time.Now()})
-	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, `class="round-card stage-over over-open"`, ">1 flag to decide<")
+	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, `class="round-card stage-over over-open"`, ">Over · started at 09:00:00</p>", ">1 to do</button>")
 
 	if code, answer := fetch(t, router, "/reports/f1b/discard", url.Values{}); code != http.StatusOK {
 		t.Fatalf("discard answered %d %+v", code, answer)
 	}
 	assertPage(t, get(t, router, "/rounds/cards?lang=fr"), http.StatusOK, `class="round-card stage-over over-done"`, "1:30:00", "Terminée · démarrée à 09:00:00")
-	if body := cards(); strings.Contains(body, "stage-over-text") || strings.Contains(body, "to count") {
-		t.Errorf("a round with nothing left still warns:\n%s", pageInfo(t, body))
+}
+
+func TestWithNoRoundTheRoundsPageLeadsToSetup(t *testing.T) {
+	router := server.NewLocalhostRouter(newDeps(t))
+	for lang, want := range map[string]string{
+		"en": `No round yet. Add one in <a href="/setup">Setup</a>.`,
+		"fr": `Pas encore de manche. Ajoutez-en une dans <a href="/setup">Préparation</a>.`,
+	} {
+		assertPage(t, get(t, router, "/?lang="+lang), http.StatusOK, want)
 	}
 }

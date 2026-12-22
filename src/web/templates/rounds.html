@@ -13,7 +13,7 @@
   {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
 
   {{if not .Cards}}
-  <p>{{t "admin.no_rounds"}} <a href="/setup">{{t "live.go_setup"}}</a></p>
+  <p>{{t "rounds.none"}} <a href="/setup">{{t "nav.setup"}}</a>.</p>
   {{else}}
   <div id="round-cards" class="round-cards" data-refresh-url="/rounds/cards?lang={{lang}}" data-refresh-ms="{{$.Header.RefreshMS}}">{{template "round_cards" .Cards}}</div>
 
@@ -71,9 +71,6 @@
   {{else if eq .Stage "running"}}
   <p class="round-clock" data-clock>{{.Elapsed}}</p>
   <p class="round-stage" data-stage-template="{{t "rounds.stage_running" "remaining" "%R" "time" .StartTime}}">{{t "rounds.stage_running" "remaining" .Remaining "time" .StartTime}}</p>
-  {{else if .ToDo}}
-  <p class="round-clock">{{.Elapsed}}</p>
-  <p class="round-stage stage-over-text" role="status">{{if .TeamsLeft}}{{if eq .TeamsLeft 1}}{{t "rounds.teams_left_one"}}{{else}}{{t "rounds.teams_left" "count" .TeamsLeft}}{{end}}{{end}}{{if and .TeamsLeft .FlagsLeft}} · {{end}}{{if .FlagsLeft}}{{if eq .FlagsLeft 1}}{{t "rounds.flags_left_one"}}{{else}}{{t "rounds.flags_left" "count" .FlagsLeft}}{{end}}{{end}}</p>
   {{else}}
   <p class="round-clock">{{.Elapsed}}</p>
   <p class="round-stage">{{t "rounds.stage_over" "time" .StartTime}}</p>

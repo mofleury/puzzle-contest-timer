@@ -1,4 +1,4 @@
-Status: active; depends on: 34_ux_review_fixes/02_organizer_controls
+Status: done; depends on: 34_ux_review_fixes/02_organizer_controls; running rounds first, picker in its strip, log rows whole, one count per card
 Labels:
 
 # 03: Big screen, log and round cards
@@ -31,9 +31,21 @@ In `src/web/static/style.css` unless said otherwise.
   fields this leaves unused.
 
 ## State
+Done.
 
 ## Open questions
 None.
 
 ## Outcome
-(filled when done)
+- Big screen: running rounds first (`newScreenRanking`). The picker is a full-width strip, sticky at the bottom of the
+  page: it takes its own room after the last row, however many lines it wraps to, and the page keeps its scroll position
+  at a refresh.
+- Log: the Detail shows only the time or the pieces; the text with the number is in its title and in the detail panel.
+  French labels "Arrivée", "Comptage", "Départ corrigé", "Numéro corrigé", "Heure corrigée", "Arrivée ajoutée",
+  "Comptage ajouté", in the filter and the history too; the English ones too long are shortened alike. The rows are in
+  0.875rem and the list is 5 px wider. Still cut at 1024 px: "Clé du grand écran créée", a count of 1000 pieces
+  remaining, long notes; in English, "Acceptance withdrawn".
+- Rounds: `rounds.none` for the page with no round. `ToDo.InRound` gives a number of lines, its other counts being unused.
+- Escape closes the ranking panel with no new history entry, unless it closes a dialog or the contest menu. The focus goes
+  where the Close link puts it, before the cards, not on a card's link: the cards do not refresh while they hold it.
+- For 37: a button can join the links in `.screen-choices`; the strip wraps.

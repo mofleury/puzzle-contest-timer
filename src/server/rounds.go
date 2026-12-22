@@ -35,8 +35,6 @@ type roundCard struct {
 	Elapsed      string
 	Remaining    string
 	ToDo         int
-	FlagsLeft    int
-	TeamsLeft    int
 }
 
 func (h handlers) addRounds(mux *http.ServeMux) {
@@ -97,11 +95,10 @@ func newRoundCards(state contest.State, toDo contest.ToDo, now time.Time) []roun
 	}
 	var cards []roundCard
 	for _, round := range state.Rounds {
-		open := toDo.InRound(round.ID)
 		card := roundCard{
 			ID: round.ID, Name: round.Name, Stage: round.Stage(now), Teams: teams[round.ID],
 			LimitMinutes: int(round.TimeLimit / time.Minute), LimitMS: round.TimeLimit.Milliseconds(),
-			ToDo: open.Lines, FlagsLeft: open.Flags, TeamsLeft: open.TeamsWithNoResult,
+			ToDo: toDo.InRound(round.ID),
 		}
 		if round.Started() {
 			elapsed := min(now.Sub(round.Start()), round.TimeLimit)
@@ -193,11 +190,11 @@ func (h handlers) newToDoView(lang string, state contest.State, toDo contest.ToD
 	roundNames := map[string]string{"": noRound}
 	view := toDoView{
 		Total:   toDo.Total(),
-		Filters: []toDoFilter{{Key: noRoundKey, Name: noRound, Count: toDo.InRound("").Lines}},
+		Filters: []toDoFilter{{Key: noRoundKey, Name: noRound, Count: toDo.InRound("")}},
 	}
 	for _, round := range state.Rounds {
 		roundNames[round.ID] = round.Name
-		if count := toDo.InRound(round.ID).Lines; count > 0 || round.Started() {
+		if count := toDo.InRound(round.ID); count > 0 || round.Started() {
 			view.Filters = append(view.Filters, toDoFilter{Key: round.ID, Name: round.Name, Count: count})
 		}
 	}

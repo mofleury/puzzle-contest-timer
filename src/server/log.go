@@ -62,10 +62,12 @@ type logRow struct {
 	Kind      string
 	Number    string
 	NumberURL string
-	Summary   string
-	URL       string
-	Marked    bool
-	Selected  bool
+	// Summary leaves out what the other columns say; FullSummary is the same text as in the report's history.
+	Summary     string
+	FullSummary string
+	URL         string
+	Marked      bool
+	Selected    bool
 }
 
 type logDetail struct {
@@ -284,11 +286,7 @@ func (h handlers) change(lang string, state contest.State, entry contest.ReportE
 		}
 		return h.tr(lang, "history.number", "before", before, "after", p.Number)
 	case contest.FinishTimeCorrected:
-		before := "?"
-		if !entry.Before.Time.IsZero() {
-			before = laptopClock(entry.Before.Time)
-		}
-		return h.tr(lang, "history.time", "before", before, "after", laptopClock(p.Time))
+		return h.tr(lang, "history.time", "before", clockBefore(entry), "after", laptopClock(p.Time))
 	case contest.RoundStartCorrected:
 		return laptopClock(p.StartedAt)
 	case contest.RoundStarted:
@@ -302,7 +300,35 @@ func (h handlers) change(lang string, state contest.State, entry contest.ReportE
 }
 
 func (h handlers) countChange(lang string, number, pieces int, mode string) string {
-	return h.tr(lang, "history.count", "number", number, "count", h.tr(lang, "count."+mode, "pieces", pieces))
+	return h.tr(lang, "history.count", "number", number, "count", h.pieces(lang, pieces, mode))
+}
+
+func (h handlers) pieces(lang string, pieces int, mode string) string {
+	return h.tr(lang, "count."+mode, "pieces", pieces)
+}
+
+func clockBefore(entry contest.ReportEntry) string {
+	if entry.Before.Time.IsZero() {
+		return "?"
+	}
+	return laptopClock(entry.Before.Time)
+}
+
+// rowSummary is change for a row of the list, short enough for its column on the smallest screen.
+func (h handlers) rowSummary(lang string, state contest.State, entry contest.ReportEntry) string {
+	switch p := entry.Event.Payload.(type) {
+	case contest.FinishRecorded:
+		return laptopClock(p.FinishTime())
+	case contest.FinishAdded:
+		return laptopClock(p.Time)
+	case contest.CountRecorded:
+		return h.pieces(lang, p.Pieces, p.Mode)
+	case contest.CountAdded:
+		return h.pieces(lang, p.Pieces, p.Mode)
+	case contest.FinishTimeCorrected:
+		return clockBefore(entry) + " → " + laptopClock(p.Time)
+	}
+	return h.change(lang, state, entry)
 }
 
 func findRoundName(state contest.State, id string) string {
@@ -478,12 +504,14 @@ func (h handlers) logPage(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		row := logRow{
-			Time: laptopClock(e.At), Kind: h.eventKind(lang, state, e), Summary: h.change(lang, state, entries[i]),
+			Time: laptopClock(e.At), Kind: h.eventKind(lang, state, e),
+			Summary: h.rowSummary(lang, state, entries[i]), FullSummary: h.change(lang, state, entries[i]),
 			Marked: mark > 0 && slices.Contains(f.Numbers, mark), Selected: i == selected,
 			URL: q.withEvent(i).URL(),
 		}
 		if f.Note != "" {
 			row.Summary += " " + f.Note
+			row.FullSummary += " " + f.Note
 		}
 		if f.Author != "" {
 			row.Sender = h.judgeName(lang, state, f.Author)
