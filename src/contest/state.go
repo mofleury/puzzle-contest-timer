@@ -44,6 +44,34 @@ func (r Round) Started() bool { return !r.StartedAt.IsZero() }
 
 func (r Round) Start() time.Time { return r.StartedAt }
 
+// LimitEnd is when the time limit is reached, zero while the round is not started.
+func (r Round) LimitEnd() time.Time {
+	if !r.Started() {
+		return time.Time{}
+	}
+	return r.StartedAt.Add(r.TimeLimit)
+}
+
+type Stage string
+
+const (
+	StageWaiting Stage = "waiting"
+	StageRunning Stage = "running"
+	StageOver    Stage = "over"
+)
+
+// Stage is where the round is at a given moment; it is over from the very moment its time limit is reached.
+func (r Round) Stage(at time.Time) Stage {
+	switch {
+	case !r.Started():
+		return StageWaiting
+	case at.Before(r.LimitEnd()):
+		return StageRunning
+	default:
+		return StageOver
+	}
+}
+
 func (s State) round(id string) (Round, bool) {
 	i := slices.IndexFunc(s.Rounds, func(r Round) bool { return r.ID == id })
 	if i < 0 {

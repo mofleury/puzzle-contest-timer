@@ -20,7 +20,7 @@ const (
 )
 
 // Flag is an open flag on one finish or count, with what a phone needs to word it. Time is the report's finish time or
-// phone count time; Elapsed is a finish's elapsed time. Start is the round's start and LimitEnd its start plus its time
+// phone count time; Elapsed is a finish's elapsed time. Start is the round's start and LimitEnd the end of its time
 // limit, both zero while the round is not started. RoundID is empty for an unknown number.
 type Flag struct {
 	Code       string
@@ -154,7 +154,7 @@ func assess(state State) assessment {
 					}
 				}
 			}
-			early := !round.Started() || chosen.Time.Before(round.Start().Add(round.TimeLimit))
+			early := round.Stage(chosen.Time) != StageOver
 			if early && !chosen.Accepted {
 				a.flags = append(a.flags, reportFlag(FlagEarly, round, chosen))
 			}
@@ -190,9 +190,7 @@ func reportFlag(code string, round Round, r Report) Flag {
 
 func withRound(f Flag, round Round) Flag {
 	f.RoundID, f.TimeLimit = round.ID, round.TimeLimit
-	if round.Started() {
-		f.Start, f.LimitEnd = round.Start(), round.Start().Add(round.TimeLimit)
-	}
+	f.Start, f.LimitEnd = round.Start(), round.LimitEnd()
 	return f
 }
 

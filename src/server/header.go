@@ -85,7 +85,7 @@ func (h handlers) header(lang string, r *http.Request, store *contest.Store, cur
 func (h handlers) headerStatus(lang string, store *contest.Store, state contest.State) headerStatus {
 	status := headerStatus{
 		ContestID:  state.ContestID,
-		ToDo:       openToDo(state, h.Now()),
+		ToDo:       contest.ToDoAt(state, h.Now()).Total(),
 		Tunnel:     string(h.Tunnel.Runner.State().Status),
 		RefreshURL: "/header/status?lang=" + lang,
 		ClockURL:   "/judges#judges",

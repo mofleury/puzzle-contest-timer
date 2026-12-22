@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/internal/apptest"
 	"github.com/mofleury/puzzle-contest-timer/server"
 )
 
@@ -135,42 +136,55 @@ func TestARefusedFetchAnswersWithItsMessageAndLogsNothing(t *testing.T) {
 	}
 }
 
-func TestToDoOrderAndCountsWithTeamsStillToCountAsOneLine(t *testing.T) {
+func TestToDoLinesAndTheirCountsAreTheSameOnEveryPage(t *testing.T) {
 	deps := newDeps(t)
 	start := liveContest(t, deps)
 	record(t, deps,
-		contest.RoundStarted{RoundID: "r2"},
 		contest.FinishRecorded{FinishID: "late", Number: 1, TapTime: start.Add(100 * time.Minute), Judge: "j1"},
-		contest.FinishRecorded{FinishID: "dup0", Number: 2, TapTime: start.Add(20 * time.Minute), Judge: "j1"},
-		contest.FinishRecorded{FinishID: "dup", Number: 2, TapTime: start.Add(30 * time.Minute), Judge: "j2"},
 		contest.FinishRecorded{FinishID: "unknown", Number: 77, TapTime: start.Add(110 * time.Minute), Judge: "j1"},
-		contest.CountRecorded{ID: "early", Number: 4, Pieces: 5, Mode: contest.CountPlaced, Judge: "j1", CountedAt: time.Now()},
+		contest.CountRecorded{ID: "early", Number: 4, Pieces: 5, Mode: contest.CountPlaced, Judge: "j1", CountedAt: start},
 	)
 	router := server.NewLocalhostRouter(deps)
 	body := get(t, router, "/rounds/todo").Body.String()
-	order := []string{`id="todo-unknown"`, `id="todo-dup"`, `id="todo-late"`, `id="todo-missing-r1"`, `id="todo-early"`}
-	for i := 1; i < len(order); i++ {
-		if strings.Index(body, order[i-1]) < 0 || strings.Index(body, order[i-1]) > strings.Index(body, order[i]) {
-			t.Fatalf("%s is not before %s:\n%s", order[i-1], order[i], pageInfo(t, body))
+	after := 0
+	for _, id := range []string{"todo-unknown", "todo-late", "todo-missing-r1", "todo-team-2", "todo-team-3", "todo-early"} {
+		at := strings.Index(body, `id="`+id+`"`)
+		if at < after {
+			t.Fatalf("%s is missing or out of order:\n%s", id, pageInfo(t, body))
 		}
+		after = at
 	}
-	assertPage(t, get(t, router, "/rounds/todo"), http.StatusOK, "Solo: 1 team still to count", "All (5)", "No round (1)", "Solo (3)", "Duo (1)",
+	assertPage(t, get(t, router, "/rounds/todo"), http.StatusOK, "Solo: 2 teams still to count", "All (4)", "No round (1)", "Solo (2)", "Duo (1)",
 		`href="/log?number=77&amp;back=/"`)
-	assertPage(t, get(t, router, "/header/status"), http.StatusOK, "To do: 5")
-	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, "3 to do", "1 to do", "1 team to count · 2 flags to decide", "left · started at")
+	assertPage(t, get(t, router, "/header/status"), http.StatusOK, "To do: 4")
+	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, "2 to do", "1 to do", "2 teams to count · 1 flag to decide")
 }
 
-func TestTeamsStillToCountWaitForTheTimeLimit(t *testing.T) {
-	deps := newDeps(t)
+func TestEveryPageTurnsAtTheMomentTheTimeLimitIsReached(t *testing.T) {
+	now := time.Date(2026, 12, 20, 9, 0, 0, 0, time.Local)
+	deps := apptest.NewDepsAt(t, func() time.Time { return now })
 	setupContest(t, deps)
 	addTeam(t, deps, 1, "r1", "Anna")
 	record(t, deps, contest.RoundStarted{RoundID: "r1"})
 	router := server.NewLocalhostRouter(deps)
+	limitEnd := now.Add(90 * time.Minute)
+
+	const badge = `class="contest-badge"`
+	now = limitEnd.Add(-time.Nanosecond)
 	assertPage(t, get(t, router, "/header/status"), http.StatusOK, "To do: 0")
-	if strings.Contains(get(t, router, "/rounds/todo").Body.String(), "todo-missing") {
-		t.Error("teams are to count before the time limit")
+	assertPage(t, get(t, router, "/rounds/todo"), http.StatusOK, "All (0)", "Solo (0)")
+	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, "0:00:00 left · started at 09:00:00", "Not started · 0 teams · 120 min", "0 to do")
+	assertPage(t, get(t, router, "/contests/menu"), http.StatusOK, badge)
+	assertPage(t, get(t, router, "/screen/ranking"), http.StatusOK, ">1:29:59</p>")
+
+	now = limitEnd
+	assertPage(t, get(t, router, "/header/status"), http.StatusOK, "To do: 1")
+	assertPage(t, get(t, router, "/rounds/todo"), http.StatusOK, "All (1)", "Solo (1)", "Solo: 1 team still to count")
+	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, "stage-over over-open", "1 team to count", "1 to do")
+	if strings.Contains(get(t, router, "/contests/menu").Body.String(), badge) {
+		t.Error("the contest menu still shows a round running")
 	}
-	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, "left · started at", "Not started · 0 teams · 120 min", "0 to do")
+	assertPage(t, get(t, router, "/screen/ranking"), http.StatusOK, ">Time limit reached (1:30:00)</p>")
 }
 
 func TestAnOverRoundCardStopsAtItsLimitAndWarnsUntilEveryTeamHasAResultAndEveryFlagIsDecided(t *testing.T) {

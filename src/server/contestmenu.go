@@ -73,7 +73,7 @@ func (h handlers) contestMenu(w http.ResponseWriter, r *http.Request) {
 			Name:    state.Contest.Name,
 			Meta:    h.contestMeta(lang, state),
 			Open:    entry.Folder == openFolder,
-			Running: slices.ContainsFunc(state.Rounds, func(round contest.Round) bool { return roundStage(round, now) == stageRunning }),
+			Running: slices.ContainsFunc(state.Rounds, func(round contest.Round) bool { return round.Stage(now) == contest.StageRunning }),
 		}
 		row.DeleteText = h.tr(lang, "contests.delete_text", "name", row.Name)
 		if row.Open {

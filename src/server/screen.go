@@ -196,7 +196,7 @@ func newScreenRound(state contest.State, round contest.Round, now time.Time) scr
 	view.LimitMS = round.TimeLimit.Milliseconds()
 	view.Clock = clockText(elapsed)
 	view.Limit = clockText(round.TimeLimit)
-	view.LimitReached = elapsed >= round.TimeLimit
+	view.LimitReached = round.Stage(now) == contest.StageOver
 	for _, row := range contest.Ranking(state, round.ID) {
 		if row.Rank == 0 {
 			continue

@@ -13,12 +13,7 @@ import (
 // side panel. The cards and the rankings are fragments the shared refresh script fetches again; the to-do list is
 // fetched again by rounds.js, which keeps the lines the organizer is working on.
 
-const (
-	stageWaiting = "waiting"
-	stageRunning = "running"
-	stageOver    = "over"
-	noRoundKey   = "none"
-)
+const noRoundKey = "none"
 
 type roundsPage struct {
 	Header   headerView
@@ -31,7 +26,7 @@ type roundsPage struct {
 type roundCard struct {
 	ID           string
 	Name         string
-	Stage        string
+	Stage        contest.Stage
 	Teams        int
 	LimitMinutes int
 	StartTime    string
@@ -56,11 +51,12 @@ func (h handlers) roundsPage(w http.ResponseWriter, r *http.Request) {
 	lang := pickLang(w, r, "en")
 	state := store.State()
 	now := h.Now()
+	toDo := contest.ToDoAt(state, now)
 	page := roundsPage{
 		Header: h.header(lang, r, store, viewRounds),
 		Error:  h.errorMessage(lang, r),
-		Cards:  newRoundCards(state, now),
-		ToDo:   h.newToDoView(lang, state, now),
+		Cards:  newRoundCards(state, toDo, now),
+		ToDo:   h.newToDoView(lang, state, toDo),
 	}
 	for _, round := range state.Rounds {
 		page.Rankings = append(page.Rankings, newRankingPanel(state, round))
@@ -71,13 +67,15 @@ func (h handlers) roundsPage(w http.ResponseWriter, r *http.Request) {
 func (h handlers) roundCardsPart(w http.ResponseWriter, r *http.Request) {
 	store := h.Contests.Current()
 	lang := pickLang(w, r, "en")
-	h.renderPart(w, lang, "rounds", "round_cards", newRoundCards(store.State(), h.Now()))
+	state, now := store.State(), h.Now()
+	h.renderPart(w, lang, "rounds", "round_cards", newRoundCards(state, contest.ToDoAt(state, now), now))
 }
 
 func (h handlers) toDoPart(w http.ResponseWriter, r *http.Request) {
 	store := h.Contests.Current()
 	lang := pickLang(w, r, "en")
-	h.renderPart(w, lang, "rounds", "todo", h.newToDoView(lang, store.State(), h.Now()))
+	state := store.State()
+	h.renderPart(w, lang, "rounds", "todo", h.newToDoView(lang, state, contest.ToDoAt(state, h.Now())))
 }
 
 func (h handlers) rankingPart(w http.ResponseWriter, r *http.Request) {
@@ -92,18 +90,18 @@ func (h handlers) rankingPart(w http.ResponseWriter, r *http.Request) {
 	h.renderPart(w, lang, "rounds", "ranking_table", newRankingPanel(state, *round))
 }
 
-func newRoundCards(state contest.State, now time.Time) []roundCard {
-	open := roundsOpen(state, now)
+func newRoundCards(state contest.State, toDo contest.ToDo, now time.Time) []roundCard {
 	teams := map[string]int{}
 	for _, team := range state.Teams {
 		teams[team.RoundID]++
 	}
 	var cards []roundCard
 	for _, round := range state.Rounds {
+		open := toDo.InRound(round.ID)
 		card := roundCard{
-			ID: round.ID, Name: round.Name, Stage: roundStage(round, now), Teams: teams[round.ID],
+			ID: round.ID, Name: round.Name, Stage: round.Stage(now), Teams: teams[round.ID],
 			LimitMinutes: int(round.TimeLimit / time.Minute), LimitMS: round.TimeLimit.Milliseconds(),
-			ToDo: open[round.ID].lines(), FlagsLeft: open[round.ID].flags, TeamsLeft: open[round.ID].teams,
+			ToDo: open.Lines, FlagsLeft: open.Flags, TeamsLeft: open.TeamsWithNoResult,
 		}
 		if round.Started() {
 			elapsed := min(now.Sub(round.Start()), round.TimeLimit)
@@ -117,82 +115,11 @@ func newRoundCards(state contest.State, now time.Time) []roundCard {
 	return cards
 }
 
-func roundStage(round contest.Round, now time.Time) string {
-	switch {
-	case !round.Started():
-		return stageWaiting
-	case now.Before(round.Start().Add(round.TimeLimit)):
-		return stageRunning
-	default:
-		return stageOver
-	}
-}
-
-// teamsWithNoResult are a round's teams with neither a finish nor a count that counts nor an open flag, once its time
-// limit is reached: those the judges still have to count.
-func teamsWithNoResult(state contest.State, round contest.Round, flags []contest.Flag, now time.Time) []contest.RankedTeam {
-	if roundStage(round, now) != stageOver {
-		return nil
-	}
-	flagged := map[int]bool{}
-	for _, f := range flags {
-		flagged[f.Number] = true
-	}
-	var missing []contest.RankedTeam
-	for _, team := range contest.Ranking(state, round.ID) {
-		if !team.Finished && !team.Counted && !flagged[team.Number] {
-			missing = append(missing, team)
-		}
-	}
-	return missing
-}
-
-// openActions are what is left to do in a round: its open flags, and its teams with no result and no open flag.
-type openActions struct {
-	flags int
-	teams int
-}
-
-// lines counts the to-do lines: one per flag, and one for the teams with no result, however many they are.
-func (o openActions) lines() int {
-	if o.teams > 0 {
-		return o.flags + 1
-	}
-	return o.flags
-}
-
-// roundsOpen gives each round's open actions, by round ID, noRoundKey for the unknown numbers.
-func roundsOpen(state contest.State, now time.Time) map[string]openActions {
-	flags := contest.Flags(state)
-	open := map[string]openActions{}
-	for _, f := range flags {
-		key := roundKey(f.RoundID)
-		actions := open[key]
-		actions.flags++
-		open[key] = actions
-	}
-	for _, round := range state.Rounds {
-		actions := open[round.ID]
-		actions.teams = len(teamsWithNoResult(state, round, flags, now))
-		open[round.ID] = actions
-	}
-	return open
-}
-
 func roundKey(roundID string) string {
 	if roundID == "" {
 		return noRoundKey
 	}
 	return roundID
-}
-
-// openToDo is the count the header shows: every line of the rounds view's to-do list.
-func openToDo(state contest.State, now time.Time) int {
-	total := 0
-	for _, actions := range roundsOpen(state, now) {
-		total += actions.lines()
-	}
-	return total
 }
 
 // numberLogURL leads from a team's number to its events in the log; an unknown number has no round.
@@ -261,43 +188,39 @@ type flagOtherRow struct {
 	Mode     string
 }
 
-// newToDoView lists the unknown numbers first, then round by round each round's flags oldest first and its line of
-// teams with no result, so a new line lands at the end of its round's flags and the lines above it never move.
-func (h handlers) newToDoView(lang string, state contest.State, now time.Time) toDoView {
-	flags := contest.Flags(state)
-	byRound := map[string][]contest.Flag{}
-	for _, f := range flags {
-		byRound[roundKey(f.RoundID)] = append(byRound[roundKey(f.RoundID)], f)
-	}
-	names := teamNames(state)
-	var view toDoView
+func (h handlers) newToDoView(lang string, state contest.State, toDo contest.ToDo) toDoView {
 	noRound := h.tr(lang, "todo.no_round")
-	for _, f := range byRound[noRoundKey] {
-		view.Lines = append(view.Lines, h.flagLine(lang, state, names, f, noRoundKey, noRound))
+	roundNames := map[string]string{"": noRound}
+	view := toDoView{
+		Total:   toDo.Total(),
+		Filters: []toDoFilter{{Key: noRoundKey, Name: noRound, Count: toDo.InRound("").Lines}},
 	}
-	view.Filters = append(view.Filters, toDoFilter{Key: noRoundKey, Name: noRound, Count: len(byRound[noRoundKey])})
 	for _, round := range state.Rounds {
-		count := 0
-		for _, f := range byRound[round.ID] {
-			view.Lines = append(view.Lines, h.flagLine(lang, state, names, f, round.ID, round.Name))
-			count++
-		}
-		if missing := teamsWithNoResult(state, round, flags, now); len(missing) > 0 {
-			line := toDoLine{ID: "todo-missing-" + round.ID, RoundKey: round.ID, RoundName: round.Name}
-			for _, team := range missing {
-				line.Missing = append(line.Missing, missingTeam{
-					ID: "todo-team-" + strconv.Itoa(team.Number), Number: team.Number, Names: team.Names,
-					NumberURL: numberLogURL(round.ID, team.Number),
-				})
-			}
-			view.Lines = append(view.Lines, line)
-			count++
-		}
-		if count > 0 || round.Started() {
+		roundNames[round.ID] = round.Name
+		if count := toDo.InRound(round.ID).Lines; count > 0 || round.Started() {
 			view.Filters = append(view.Filters, toDoFilter{Key: round.ID, Name: round.Name, Count: count})
 		}
 	}
-	view.Total = len(view.Lines)
+	names := teamNames(state)
+	for _, line := range toDo.Lines {
+		key, roundName := roundKey(line.RoundID), roundNames[line.RoundID]
+		if line.Flag != nil {
+			view.Lines = append(view.Lines, h.flagLine(lang, state, names, *line.Flag, key, roundName))
+		} else {
+			view.Lines = append(view.Lines, noResultLine(line, key, roundName))
+		}
+	}
+	return view
+}
+
+func noResultLine(line contest.ToDoLine, key, roundName string) toDoLine {
+	view := toDoLine{ID: "todo-missing-" + line.RoundID, RoundKey: key, RoundName: roundName}
+	for _, team := range line.NoResult {
+		view.Missing = append(view.Missing, missingTeam{
+			ID: "todo-team-" + strconv.Itoa(team.Number), Number: team.Number, Names: team.Names,
+			NumberURL: numberLogURL(line.RoundID, team.Number),
+		})
+	}
 	return view
 }
 

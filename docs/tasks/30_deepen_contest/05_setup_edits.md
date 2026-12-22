@@ -1,4 +1,4 @@
-Status: todo; depends on: 30_deepen_contest/07_open_points
+Status: active; depends on: 30_deepen_contest/07_open_points
 Labels:
 
 # 05: Setup edits as operations of the setup
