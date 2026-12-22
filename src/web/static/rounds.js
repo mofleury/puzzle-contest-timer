@@ -48,13 +48,18 @@ function dispatch(event) {
   if (event.list) todoBody.dispatchEvent(new CustomEvent("refreshed"));
 }
 
-// The button that takes the focus of one whose element a fetched list replaced.
-function successorOf(button) {
-  if (button.matches("[data-filter]")) {
-    return todoBody.querySelector(`[data-filter="${CSS.escape(button.dataset.filter)}"]`) ?? todoBody.querySelector('[data-filter="all"]');
-  }
-  const line = lineOf(button.closest("[data-line]")?.dataset.line);
-  return line?.element.querySelector(button.matches("[data-undo]") ? "[data-undo]" : "[data-toggle]");
+const identifyingAttributes = ["href", "data-filter", "data-toggle", "data-undo", "data-open-form"];
+const isSameControl = (a, b) => a.tagName === b.tagName &&
+  identifyingAttributes.every((name) => a.getAttribute(name) === b.getAttribute(name));
+
+const mainButton = (line) => line?.element.querySelector("[data-toggle], [data-open-form]");
+
+// The control that takes the focus of one whose element a fetched list replaced.
+function successorOf(control) {
+  const line = lineOf(control.closest("[data-line]")?.dataset.line);
+  const among = line?.element ?? todoBody.querySelector(".todo-filters");
+  const same = [...among.querySelectorAll("a, button")].find((other) => isSameControl(other, control) && other.checkVisibility());
+  return same ?? (control.matches("[data-filter]") ? among.querySelector('[data-filter="all"]') : mainButton(line));
 }
 
 function render() {
@@ -237,11 +242,10 @@ async function undo(id, button) {
     } else if (!ok) {
       showRefused(id, answer.error);
     } else {
-      const flag = isFlag(id);
-      const list = flag ? await listNow() : null;
+      const list = isFlag(id) ? await listNow() : null;
       const focused = holdsFocus(id);
       dispatch({ type: "undone", id, list });
-      if (flag && focused) lineOf(id)?.element.querySelector("[data-toggle]").focus();
+      if (focused) mainButton(lineOf(id))?.focus();
     }
   } catch {
     dispatch({ type: "undo_failed", id, error: todoBody.dataset.notSaved });

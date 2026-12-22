@@ -529,10 +529,24 @@ func TestTheFocusStaysOnItsButtonThroughRefreshesOfTheToDoList(t *testing.T) {
 	l.waitFor(`!document.getElementById("todo-f1").classList.contains("decided")`)
 	staysOn(`#todo-f1 [data-toggle]`)
 
-	for _, selector := range []string{`#todo-missing-r1 [data-toggle]`, `[data-filter="all"]`, `[data-filter="r1"]`} {
+	for _, selector := range []string{`#todo-f1 a.num`, `#todo-missing-r1 [data-toggle]`, `[data-filter="all"]`, `[data-filter="r1"]`} {
 		l.do(chromedp.Focus(selector))
 		staysOn(selector)
 	}
+
+	l.click(`#todo-missing-r1 [data-toggle]`)
+	for _, selector := range []string{`#todo-team-2 a.num`, `#todo-team-2 [data-open-form="count"]`, `#todo-team-2 [data-open-form="finish"]`} {
+		l.do(chromedp.Focus(selector))
+		staysOn(selector)
+	}
+
+	l.click(`#todo-team-2 [data-open-form="count"]`)
+	l.typeInto(`#todo-team-2 [data-form="count"] input[name=pieces]`, "12")
+	l.click(`#todo-team-2 [data-form="count"] button.primary`)
+	l.waitFor(`document.getElementById("todo-team-2").classList.contains("decided")`)
+	l.click(`#todo-team-2 [data-undo]`)
+	l.waitFor(`!document.getElementById("todo-team-2").classList.contains("decided")`)
+	staysOn(`#todo-team-2 [data-open-form="count"]`)
 }
 
 func TestANumberCorrectedToOneStillFlaggedKeepsItsLineInPlaceAndInView(t *testing.T) {

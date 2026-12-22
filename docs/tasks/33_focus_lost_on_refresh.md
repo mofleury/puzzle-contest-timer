@@ -1,4 +1,4 @@
-Status: done; depends on: none; the button that replaces the focused one takes the focus
+Status: done; depends on: none; the button or link that replaces the focused one takes the focus
 Labels:
 
 # 33: The keyboard focus survives a refresh of the to-do list
@@ -20,5 +20,7 @@ Done.
 ## Open questions
 
 ## Outcome
-`render` in `web/static/rounds.js` gives the focus to the same button of the element just fetched, without scrolling.
-Test: `TestTheFocusStaysOnItsButtonThroughRefreshesOfTheToDoList`.
+`render` in `web/static/rounds.js` gives the focus to the same button or link of the element just fetched, without
+scrolling, or to the line's main button when it is gone. The rows of an open group are fetched again too, so this covers
+their buttons and links; an Undo there gives the focus to the row's first button. Test:
+`TestTheFocusStaysOnItsButtonThroughRefreshesOfTheToDoList`.
