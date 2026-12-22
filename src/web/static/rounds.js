@@ -48,7 +48,17 @@ function dispatch(event) {
   if (event.list) todoBody.dispatchEvent(new CustomEvent("refreshed"));
 }
 
+// The button that takes the focus of one whose element a fetched list replaced.
+function successorOf(button) {
+  if (button.matches("[data-filter]")) {
+    return todoBody.querySelector(`[data-filter="${CSS.escape(button.dataset.filter)}"]`) ?? todoBody.querySelector('[data-filter="all"]');
+  }
+  const line = lineOf(button.closest("[data-line]")?.dataset.line);
+  return line?.element.querySelector(button.matches("[data-undo]") ? "[data-undo]" : "[data-toggle]");
+}
+
 function render() {
+  const focused = document.activeElement;
   const filters = todoBody.querySelector(".todo-filters");
   if (toDo.latest.filters && toDo.latest.filters !== filters) filters.replaceWith(toDo.latest.filters);
   for (const button of todoBody.querySelectorAll("[data-filter]")) {
@@ -57,6 +67,7 @@ function render() {
   renderLines(todoList, toDo.lines);
   for (const line of toDo.lines) line.element.hidden = !ToDo.isShown(toDo, line);
   todoBody.querySelector(".todo-empty").hidden = toDo.lines.length > 0;
+  if (!focused.isConnected) successorOf(focused)?.focus({ preventScroll: true });
 }
 
 // An element already in its place is not moved: that would drop its focus.

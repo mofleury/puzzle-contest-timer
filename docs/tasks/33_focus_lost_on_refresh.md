@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: done; depends on: none; the button that replaces the focused one takes the focus
 Labels:
 
 # 33: The keyboard focus survives a refresh of the to-do list
@@ -15,9 +15,10 @@ Labels:
   drops to the page. It was so before task 30, which found it.
 
 ## State
-Not started.
+Done.
 
 ## Open questions
 
 ## Outcome
-(filled when done)
+`render` in `web/static/rounds.js` gives the focus to the same button of the element just fetched, without scrolling.
+Test: `TestTheFocusStaysOnItsButtonThroughRefreshesOfTheToDoList`.

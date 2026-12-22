@@ -508,6 +508,33 @@ func TestUndoingACorrectionStillFlaggedShowsTheLineAsItWas(t *testing.T) {
 	}
 }
 
+func TestTheFocusStaysOnItsButtonThroughRefreshesOfTheToDoList(t *testing.T) {
+	deps := newFastDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), Judge: "j1"})
+	l := openRoundsView(t, deps, "/")
+	staysOn := func(selector string) {
+		t.Helper()
+		l.run(fmt.Sprintf(`window.shownBefore = document.querySelector(%q)`, selector))
+		l.waitFor(fmt.Sprintf(`document.querySelector(%q) !== window.shownBefore`, selector))
+		if !eval[bool](l.browserPage, fmt.Sprintf(`document.activeElement === document.querySelector(%q)`, selector)) {
+			t.Errorf("a refresh took the focus from %s to %s", selector, eval[string](l.browserPage, `document.activeElement.outerHTML.slice(0, 200)`))
+		}
+	}
+
+	l.click(`#todo-f1 [data-toggle]`)
+	l.click(`#todo-f1 button[formaction$="/accept"]`)
+	l.waitFor(`document.getElementById("todo-f1").classList.contains("decided")`)
+	l.click(`#todo-f1 [data-undo]`)
+	l.waitFor(`!document.getElementById("todo-f1").classList.contains("decided")`)
+	staysOn(`#todo-f1 [data-toggle]`)
+
+	for _, selector := range []string{`#todo-missing-r1 [data-toggle]`, `[data-filter="all"]`, `[data-filter="r1"]`} {
+		l.do(chromedp.Focus(selector))
+		staysOn(selector)
+	}
+}
+
 func TestANumberCorrectedToOneStillFlaggedKeepsItsLineInPlaceAndInView(t *testing.T) {
 	deps := newFastDeps(t)
 	start := liveContest(t, deps)
