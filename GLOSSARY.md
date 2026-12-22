@@ -66,7 +66,7 @@ The backup route: judges' phones reach the laptop directly over a Wi-Fi they sha
 _Avoid_: LAN mode, offline mode, hotspot
 
 **Big screen**:
-The display showing the live ranking to everyone in the room, on the laptop's second screen or on another device.
+The display showing everyone in the room the time left in each running round, and the ranking of each round over, on the laptop's second screen or on another device.
 _Avoid_: Leaderboard, display, projector view
 
 ### Timing

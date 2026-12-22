@@ -8,7 +8,7 @@ pointers drift. Terms are in
 ## Problem and conditions
 
 Timing and ranking of a jigsaw puzzle contest: one shared clock per round, judges recording finishes on their own
-phones, a live ranking on a big screen, results exported as CSV.
+phones, the time left and the rankings on a big screen, results exported as CSV.
 
 - The organizer runs it on their own laptop (Windows or macOS): one executable, no installation, no special hardware, no
   running cost. It serves every page itself and opens its own tunnel for the phones.
@@ -192,6 +192,19 @@ with three variants.
 - **The organizer can fix any report, and give any team a finish or count, from the Log's detail panel**: flags miss a
   judge who tapped the wrong team or a phone that died. The fixes are the to-do list's decisions, folded beside each
   report's history. Adding is offered only to a team without a result; otherwise its report is corrected.
+
+## Big screen
+
+- **The time left first, the ranking second**: players look up from their table to know how much time they have; the
+  ranking matters once the round is over. A running round shows only its name and a countdown, as large as the room
+  allows; at its time limit its ranking comes by itself. The rankings of running rounds are a choice, off by default.
+- **The countdowns stay in view above the rankings**, which scroll: nobody stands at the screen, so what does not fit
+  under them is seen only by scrolling.
+- **Whoever runs the screen picks rounds, not a number of rounds**: with fewer places than rounds, only a person knows
+  which ones the room needs. "All" follows the rounds as they start; a list of rounds stays as picked, so a round
+  started later is not in it, and "All" is then shown off.
+- **The choice is in the page's address**: it survives a reload, and two screens can show different rounds. The controls
+  are on the screen itself, small and dim, where their effect is seen.
 
 ## Judge page and offline
 

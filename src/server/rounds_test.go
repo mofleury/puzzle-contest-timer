@@ -175,7 +175,7 @@ func TestEveryPageTurnsAtTheMomentTheTimeLimitIsReached(t *testing.T) {
 	assertPage(t, get(t, router, "/rounds/todo"), http.StatusOK, "All (0)", "Solo (0)")
 	assertPage(t, get(t, router, "/rounds/cards"), http.StatusOK, "0:00:00 left · started at 09:00:00", "Not started · 0 teams · 120 min", "0 to do")
 	assertPage(t, get(t, router, "/contests/menu"), http.StatusOK, badge)
-	assertPage(t, get(t, router, "/screen/ranking"), http.StatusOK, ">1:29:59</p>")
+	assertPage(t, get(t, router, "/screen/ranking"), http.StatusOK, ">0:00:01</p>")
 
 	now = limitEnd
 	assertPage(t, get(t, router, "/header/status"), http.StatusOK, "To do: 1")

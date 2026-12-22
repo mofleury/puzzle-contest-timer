@@ -149,15 +149,16 @@ func TestReloadShowsEditsWithoutARestart(t *testing.T) {
 func TestRenderPartGivesOneTemplateWithoutTheLayout(t *testing.T) {
 	w := newWeb(t, web.Embedded, false)
 	var out strings.Builder
-	if err := w.RenderPart(&out, "fr", "screen", "ranking", struct {
+	if err := w.RenderPart(&out, "fr", "screen", "body", struct {
 		LaptopNowMS int64
 		ContestName string
-		Rounds      []struct{}
+		Countdowns  []struct{}
+		Rankings    []struct{}
 		Choices     []struct{}
 	}{}); err != nil {
 		t.Fatal(err)
 	}
-	if page := out.String(); strings.Contains(page, "<html") || !strings.Contains(page, "Le classement en direct s&#39;affichera ici") {
+	if page := out.String(); strings.Contains(page, "<html") || !strings.Contains(page, "Le temps restant s&#39;affichera ici") {
 		t.Errorf("fragment:\n%s", page)
 	}
 }

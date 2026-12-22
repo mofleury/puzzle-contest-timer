@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
 )
@@ -30,7 +31,7 @@ func (h handlers) screenRefresh() time.Duration {
 	return h.Timings.ScreenRefresh
 }
 
-// ScreenSightings is when a big screen last fetched the ranking, by route: the judges and devices view tells from it
+// ScreenSightings is when a big screen last fetched its content, by route: the judges and devices view tells from it
 // whether a screen is showing. Kept in memory only. A nil *ScreenSightings notes nothing and has seen nothing.
 type ScreenSightings struct {
 	mu   sync.Mutex
@@ -66,32 +67,50 @@ func (s *ScreenSightings) latest() (route string, at time.Time, ok bool) {
 type screenView struct {
 	RefreshURL string
 	RefreshMS  int64
-	Ranking    screenRanking
+	Body       screenBody
 }
 
-type screenRanking struct {
+type screenBody struct {
 	LaptopNowMS int64
 	ContestName string
-	Rounds      []screenRound
+	Countdowns  []screenCountdown
+	LongestName int // among the countdowns, in characters
+	Rankings    []screenRanking
 	Choices     []screenChoice
 }
 
-// screenChoice is a link in the round picker; an empty Name is the choice of all started rounds.
+// screenCountdown is a round whose time limit is not reached, started or not.
+type screenCountdown struct {
+	Name       string
+	Started    bool
+	LimitEndMS int64
+	LimitMS    int64
+	TimeLeft   string
+	Limit      string
+}
+
+type screenRanking struct {
+	Name  string
+	Over  bool
+	Limit string
+	Rows  []screenRow
+}
+
+type choiceKind string
+
+const (
+	choiceAll      choiceKind = "all"
+	choiceRound    choiceKind = "round"
+	choiceRankings choiceKind = "rankings"
+)
+
+// screenChoice is a link in the strip, to the screen with this choice turned on, or off when it is selected.
 type screenChoice struct {
+	Kind     choiceKind
+	RoundID  string
 	Name     string
 	URL      string
 	Selected bool
-}
-
-type screenRound struct {
-	Name         string
-	Started      bool
-	StartMS      int64
-	LimitMS      int64
-	Clock        string
-	Limit        string
-	LimitReached bool
-	Rows         []screenRow
 }
 
 type screenRow struct {
@@ -129,7 +148,7 @@ func (h handlers) screenPage(w http.ResponseWriter, r *http.Request) {
 	h.render(w, lang, "screen", screenView{
 		RefreshURL: "/screen/ranking?" + query.Encode(),
 		RefreshMS:  h.screenRefresh().Milliseconds(),
-		Ranking:    newScreenRanking(store.State(), h.Now(), query),
+		Body:       newScreenBody(store.State(), h.Now(), query),
 	})
 }
 
@@ -140,70 +159,111 @@ func (h handlers) screenRankingPart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.Screens.seen(h.route, h.Now())
-	h.renderPart(w, lang, "screen", "ranking", newScreenRanking(store.State(), h.Now(), h.screenQuery(r, lang)))
+	h.renderPart(w, lang, "screen", "body", newScreenBody(store.State(), h.Now(), h.screenQuery(r, lang)))
 }
 
-// screenQuery is what the screen's own links carry: the language, the key when needed and the round shown.
+// screenQuery is what the screen's own links carry: the language, the key when needed, the rounds picked and whether the
+// running rounds' rankings show.
 func (h handlers) screenQuery(r *http.Request, lang string) url.Values {
+	given := r.URL.Query()
 	query := url.Values{"lang": {lang}}
 	if h.screen.keyRequired {
-		query.Set("key", r.URL.Query().Get("key"))
+		query.Set("key", given.Get("key"))
 	}
-	if round := r.URL.Query().Get("round"); round != "" {
-		query.Set("round", round)
+	if rounds := given["round"]; len(rounds) > 0 {
+		query["round"] = rounds
+	}
+	if given.Get("rankings") == "1" {
+		query.Set("rankings", "1")
 	}
 	return query
 }
 
-// newScreenRanking shows the round in the query, started or not, or else every started round, the running ones first; in
-// each only the teams with a time or a count. An unknown round shows all, so a deleted round never leaves the screen blank.
-func newScreenRanking(state contest.State, now time.Time, query url.Values) screenRanking {
-	ranking := screenRanking{LaptopNowMS: now.UnixMilli(), ContestName: state.Contest.Name}
-	chosen := query.Get("round")
-	if !slices.ContainsFunc(state.Rounds, func(r contest.Round) bool { return r.ID == chosen }) {
-		chosen = ""
-	}
-	var over []screenRound
+// newScreenBody shows the rounds picked in the query, started or not, or else every started round. Unknown rounds are
+// ignored, so a deleted one never leaves the screen blank.
+func newScreenBody(state contest.State, now time.Time, query url.Values) screenBody {
+	body := screenBody{LaptopNowMS: now.UnixMilli(), ContestName: state.Contest.Name}
+	var picked []string
 	for _, round := range state.Rounds {
-		if round.ID != chosen && (chosen != "" || !round.Started()) {
+		if slices.Contains(query["round"], round.ID) {
+			picked = append(picked, round.ID)
+		}
+	}
+	withRunning := query.Get("rankings") == "1"
+	var over []screenRanking
+	for _, round := range state.Rounds {
+		if len(picked) > 0 && !slices.Contains(picked, round.ID) || len(picked) == 0 && !round.Started() {
 			continue
 		}
-		if view := newScreenRound(state, round, now); view.LimitReached {
-			over = append(over, view)
-		} else {
-			ranking.Rounds = append(ranking.Rounds, view)
+		stage := round.Stage(now)
+		if stage == contest.StageOver {
+			over = append(over, newScreenRanking(state, round, stage))
+			continue
+		}
+		body.Countdowns = append(body.Countdowns, newScreenCountdown(round, now))
+		body.LongestName = max(body.LongestName, utf8.RuneCountInString(round.Name))
+		if stage == contest.StageRunning && withRunning {
+			body.Rankings = append(body.Rankings, newScreenRanking(state, round, stage))
 		}
 	}
-	ranking.Rounds = append(ranking.Rounds, over...)
-	if len(state.Rounds) > 1 {
-		ranking.Choices = append(ranking.Choices, newScreenChoice("", "", chosen, query))
-		for _, round := range state.Rounds {
-			ranking.Choices = append(ranking.Choices, newScreenChoice(round.ID, round.Name, chosen, query))
+	body.Rankings = append(body.Rankings, over...)
+	body.Choices = newScreenChoices(state.Rounds, picked, query)
+	return body
+}
+
+func newScreenChoices(rounds []contest.Round, picked []string, query url.Values) []screenChoice {
+	if len(rounds) == 0 {
+		return nil
+	}
+	link := func(rounds []string, rankings bool) string {
+		to := maps.Clone(query)
+		to.Del("round")
+		to.Del("rankings")
+		if len(rounds) > 0 {
+			to["round"] = rounds
+		}
+		if rankings {
+			to.Set("rankings", "1")
+		}
+		return "/screen/?" + to.Encode()
+	}
+	rankings := query.Get("rankings") == "1"
+	var choices []screenChoice
+	if len(rounds) > 1 {
+		choices = append(choices, screenChoice{Kind: choiceAll, URL: link(nil, rankings), Selected: len(picked) == 0})
+		for _, round := range rounds {
+			selected := slices.Contains(picked, round.ID)
+			toggled := append(slices.Clone(picked), round.ID)
+			if selected {
+				toggled = slices.DeleteFunc(slices.Clone(picked), func(id string) bool { return id == round.ID })
+			}
+			choices = append(choices, screenChoice{Kind: choiceRound, RoundID: round.ID, Name: round.Name, URL: link(toggled, rankings), Selected: selected})
 		}
 	}
-	return ranking
+	return append(choices, screenChoice{Kind: choiceRankings, URL: link(picked, !rankings), Selected: rankings})
 }
 
-func newScreenChoice(roundID, name, chosen string, query url.Values) screenChoice {
-	link := maps.Clone(query)
-	link.Del("round")
-	if roundID != "" {
-		link.Set("round", roundID)
+func newScreenCountdown(round contest.Round, now time.Time) screenCountdown {
+	view := screenCountdown{Name: round.Name, Started: round.Started()}
+	if view.Started {
+		view.LimitEndMS = round.LimitEnd().UnixMilli()
+		view.LimitMS = round.TimeLimit.Milliseconds()
+		view.TimeLeft = timeLeftText(round, now)
+		view.Limit = clockText(round.TimeLimit)
 	}
-	return screenChoice{Name: name, URL: "/screen/?" + link.Encode(), Selected: roundID == chosen}
+	return view
 }
 
-func newScreenRound(state contest.State, round contest.Round, now time.Time) screenRound {
-	view := screenRound{Name: round.Name, Started: round.Started()}
-	if !round.Started() {
-		return view
-	}
-	elapsed := max(now.Sub(round.Start()), 0)
-	view.StartMS = round.Start().UnixMilli()
-	view.LimitMS = round.TimeLimit.Milliseconds()
-	view.Clock = clockText(elapsed)
-	view.Limit = clockText(round.TimeLimit)
-	view.LimitReached = round.Stage(now) == contest.StageOver
+// timeLeftText is rounded up to the whole second, so that it reaches zero only when the time limit is reached;
+// web/static/screen.js rounds the same way.
+func timeLeftText(round contest.Round, now time.Time) string {
+	left := min(max(round.LimitEnd().Sub(now), 0), round.TimeLimit)
+	return clockText(left + time.Second - 1)
+}
+
+// newScreenRanking has only the teams with a time or a count.
+func newScreenRanking(state contest.State, round contest.Round, stage contest.Stage) screenRanking {
+	view := screenRanking{Name: round.Name, Over: stage == contest.StageOver, Limit: clockText(round.TimeLimit)}
 	for _, row := range contest.Ranking(state, round.ID) {
 		if row.Rank == 0 {
 			continue

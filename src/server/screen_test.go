@@ -42,8 +42,8 @@ func TestBigScreenIsOpenOnTheLaptopAndTheLocalNetworkWithA2sRefresh(t *testing.T
 		"local network": server.NewLocalNetworkRouter(deps),
 	} {
 		t.Run(name, func(t *testing.T) {
-			assertPage(t, get(t, router, "/screen/"), http.StatusOK, `data-refresh-ms="2000"`, `data-refresh-url="/screen/ranking?lang=en"`, "/static/refresh.js", "Solo", "Anna")
-			assertPage(t, get(t, router, "/screen/ranking"), http.StatusOK, "Solo", "Anna")
+			assertPage(t, get(t, router, "/screen/"), http.StatusOK, `data-refresh-ms="2000"`, `data-refresh-url="/screen/ranking?lang=en"`, "/static/refresh.js", "Solo")
+			assertPage(t, get(t, router, "/screen/ranking?rankings=1"), http.StatusOK, "Solo", "Anna")
 		})
 	}
 }
@@ -54,7 +54,7 @@ func TestTunnelBigScreenNeedsTheScreenKey(t *testing.T) {
 	screenKey := screenKeyOf(deps)
 	router := server.NewTunnelRouter(deps)
 	for _, path := range []string{"/screen/", "/screen/ranking"} {
-		for _, query := range []string{"", "?key=", "?key=wrong", "?key=" + strings.ToUpper(screenKey)} {
+		for _, query := range []string{"?rankings=1", "?rankings=1&key=", "?rankings=1&key=wrong", "?rankings=1&key=" + strings.ToUpper(screenKey)} {
 			res := get(t, router, path+query)
 			assertPage(t, res, http.StatusForbidden, "This big screen link is not valid.")
 			if strings.Contains(res.Body.String(), "Anna") {
@@ -64,10 +64,10 @@ func TestTunnelBigScreenNeedsTheScreenKey(t *testing.T) {
 	}
 	assertPage(t, get(t, router, "/screen/?key=wrong", "Accept-Language", "fr"), http.StatusForbidden, "Ce lien vers le grand écran n&#39;est pas valable.")
 
-	query := url.Values{"key": {screenKey}, "lang": {"en"}}.Encode()
-	assertPage(t, get(t, router, "/screen/?key="+screenKey), http.StatusOK,
+	query := url.Values{"key": {screenKey}, "lang": {"en"}, "rankings": {"1"}}.Encode()
+	assertPage(t, get(t, router, "/screen/?rankings=1&key="+screenKey), http.StatusOK,
 		`data-refresh-ms="10000"`, `data-refresh-url="/screen/ranking?`+strings.ReplaceAll(query, "&", "&amp;")+`"`, "Anna")
-	assertPage(t, get(t, router, "/screen/ranking?key="+screenKey), http.StatusOK, "Anna")
+	assertPage(t, get(t, router, "/screen/ranking?rankings=1&key="+screenKey), http.StatusOK, "Anna")
 }
 
 func TestScreenKeyIsRandomPerContestAndUnlikeAPIN(t *testing.T) {
@@ -91,13 +91,13 @@ func TestBigScreenShowsStartedRoundsRankedTeamsAndNoFlags(t *testing.T) {
 	deps := newDeps(t)
 	router := server.NewLocalhostRouter(deps)
 	setupContest(t, deps)
-	assertPage(t, get(t, router, "/screen/"), http.StatusOK, "Puzzle day", "The live ranking will appear here as soon as the contest starts.")
+	assertPage(t, get(t, router, "/screen/"), http.StatusOK, "Puzzle day", "The time left will appear here as soon as the contest starts.")
 
 	runningContest(t, deps)
-	res := get(t, router, "/screen/ranking")
-	assertPage(t, res, http.StatusOK, "Solo", "0:12:34", "Anna", "312 pieces", "Paul", "data-start-ms=", "data-laptop-now-ms=")
+	res := get(t, router, "/screen/ranking?rankings=1")
+	assertPage(t, res, http.StatusOK, "Solo", "0:12:34", "Anna", "312 pieces", "Paul", "data-limit-end-ms=", "data-laptop-now-ms=")
 	page := res.Body.String()
-	for _, absent := range []string{`title="Duo"`, "Duo team", "Zoé", "<html", "flag", "/judge", "<svg"} {
+	for _, absent := range []string{`>Duo</h2>`, "Duo team", "Zoé", "<html", "flag", "/judge", "<svg"} {
 		if strings.Contains(page, absent) {
 			t.Errorf("ranking fragment has %q:\n%s", absent, page)
 		}
@@ -131,62 +131,148 @@ func TestBigScreenShowsRunningRoundsFirstEachGroupAndThePickerInTheSetupsOrder(t
 		}
 		return strings.Join(found, ", ")
 	}
-	if got := inOrder(page, regexp.MustCompile(`title="(.*?)"`)); got != "Running 1, Running 2, Over 1, Over 2" {
+	if got := inOrder(page, regexp.MustCompile(`>([^<]+)</h2>`)); got != "Running 1, Running 2, Over 1, Over 2" {
 		t.Errorf("rounds shown: %s", got)
 	}
-	if got := inOrder(between(page, "<nav", "</nav>"), regexp.MustCompile(`>([^<]+)</a>`)); got != "All, Over 1, Running 1, Over 2, Running 2" {
+	if got := inOrder(between(page, "<nav", "</nav>"), regexp.MustCompile(`>([^<]+)</a>`)); got != "All, Over 1, Running 1, Over 2, Running 2, Rankings of running rounds" {
 		t.Errorf("picker: %s", got)
 	}
 }
 
-func TestBigScreenPicksTheRoundShownStartedOrNot(t *testing.T) {
+// stripOf is the strip's choices as "[x] name -> address", "[ ]" when off, one per line.
+func stripOf(page string) string {
+	var lines []string
+	for _, link := range regexp.MustCompile(`<a href="(.*?)"[^>]*?( aria-current="true")?>([^<]+)</a>`).FindAllStringSubmatch(between(page, "<nav", "</nav>"), -1) {
+		box := "[ ]"
+		if link[2] != "" {
+			box = "[x]"
+		}
+		lines = append(lines, box+" "+link[3]+" -> "+strings.ReplaceAll(link[1], "&amp;", "&"))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func roundsShown(page string) string {
+	var names []string
+	for _, match := range regexp.MustCompile(`>([^<]+)</h2>`).FindAllStringSubmatch(page, -1) {
+		names = append(names, match[1])
+	}
+	return strings.Join(names, ", ")
+}
+
+func TestBigScreenShowsTheRoundsPickedStartedOrNot(t *testing.T) {
 	deps := newDeps(t)
 	runningContest(t, deps)
 	router := server.NewLocalhostRouter(deps)
-	assertPage(t, get(t, router, "/screen/ranking"), http.StatusOK,
-		`<a href="/screen/?lang=en" aria-current="page">All</a>`,
-		`<a href="/screen/?lang=en&amp;round=r1">Solo</a>`,
-		`<a href="/screen/?lang=en&amp;round=r2">Duo</a>`)
-
-	page := get(t, router, "/screen/?round=r2", "Accept-Language", "fr")
-	assertPage(t, page, http.StatusOK, `data-refresh-url="/screen/ranking?lang=fr&amp;round=r2"`, `title="Duo"`,
-		"Pas encore commencée.", `<a href="/screen/?lang=fr&amp;round=r2" aria-current="page">Duo</a>`, `<a href="/screen/?lang=fr">Toutes</a>`)
-	if body := page.Body.String(); strings.Contains(body, "Anna") || strings.Contains(body, `class="clock"`) {
-		t.Errorf("the Duo screen shows Solo or a clock:\n%s", body)
+	for _, c := range []struct{ name, query, shown, strip string }{
+		{"by default", "", "Solo", `[x] All -> /screen/?lang=en
+[ ] Solo -> /screen/?lang=en&round=r1
+[ ] Duo -> /screen/?lang=en&round=r2
+[ ] Rankings of running rounds -> /screen/?lang=en&rankings=1`},
+		{"one round, not started", "?round=r2", "Duo", `[ ] All -> /screen/?lang=en
+[ ] Solo -> /screen/?lang=en&round=r2&round=r1
+[x] Duo -> /screen/?lang=en
+[ ] Rankings of running rounds -> /screen/?lang=en&rankings=1&round=r2`},
+		{"two rounds and the rankings", "?round=r2&round=r1&rankings=1", "Solo, Duo, Solo", `[ ] All -> /screen/?lang=en&rankings=1
+[x] Solo -> /screen/?lang=en&rankings=1&round=r2
+[x] Duo -> /screen/?lang=en&rankings=1&round=r1
+[x] Rankings of running rounds -> /screen/?lang=en&round=r1&round=r2`},
+		{"a deleted round and another", "?round=deleted&round=r2", "Duo", `[ ] All -> /screen/?lang=en
+[ ] Solo -> /screen/?lang=en&round=r2&round=r1
+[x] Duo -> /screen/?lang=en
+[ ] Rankings of running rounds -> /screen/?lang=en&rankings=1&round=r2`},
+		{"a deleted round only", "?round=deleted", "Solo", `[x] All -> /screen/?lang=en
+[ ] Solo -> /screen/?lang=en&round=r1
+[ ] Duo -> /screen/?lang=en&round=r2
+[ ] Rankings of running rounds -> /screen/?lang=en&rankings=1`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			page := get(t, router, "/screen/ranking"+c.query).Body.String()
+			if got := roundsShown(page); got != c.shown {
+				t.Errorf("rounds shown: %s, want %s", got, c.shown)
+			}
+			if got := stripOf(page); got != c.strip {
+				t.Errorf("strip:\n%s\nwant:\n%s", got, c.strip)
+			}
+		})
 	}
-
-	solo := get(t, router, "/screen/ranking?round=r1").Body.String()
-	if !strings.Contains(solo, "Anna") || strings.Contains(solo, `title="Duo"`) {
-		t.Errorf("the Solo screen does not show Solo alone:\n%s", solo)
-	}
-	assertPage(t, get(t, router, "/screen/ranking?round=deleted"), http.StatusOK, "Anna", `<a href="/screen/?lang=en" aria-current="page">All</a>`)
+	assertPage(t, get(t, router, "/screen/?round=r2&round=r1&rankings=1", "Accept-Language", "fr"), http.StatusOK,
+		`data-refresh-url="/screen/ranking?lang=fr&amp;rankings=1&amp;round=r2&amp;round=r1"`, "Pas encore commencée.", "Toutes", "Classements des manches en cours")
 }
 
-func TestBigScreenRoundPickerKeepsTheTunnelKey(t *testing.T) {
+func TestOnlyTheChoiceOfAllFollowsARoundStartedLater(t *testing.T) {
 	deps := newDeps(t)
 	runningContest(t, deps)
-	query := url.Values{"key": {screenKeyOf(deps)}, "lang": {"en"}, "round": {"r2"}}.Encode()
-	assertPage(t, get(t, server.NewTunnelRouter(deps), "/screen/ranking?key="+screenKeyOf(deps)), http.StatusOK,
-		`<a href="/screen/?`+strings.ReplaceAll(query, "&", "&amp;")+`">Duo</a>`)
+	router := server.NewLocalhostRouter(deps)
+	record(t, deps, contest.RoundStarted{RoundID: "r2"})
+	if got := roundsShown(get(t, router, "/screen/ranking").Body.String()); got != "Solo, Duo" {
+		t.Errorf("all shows %s", got)
+	}
+	if got := roundsShown(get(t, router, "/screen/ranking?round=r1").Body.String()); got != "Solo" {
+		t.Errorf("Solo alone shows %s", got)
+	}
 }
 
-func TestBigScreenHasNoRoundPickerWithASingleRound(t *testing.T) {
+func TestBigScreenChoicesKeepTheTunnelKey(t *testing.T) {
+	deps := newDeps(t)
+	runningContest(t, deps)
+	key := url.QueryEscape(screenKeyOf(deps))
+	strip := stripOf(get(t, server.NewTunnelRouter(deps), "/screen/ranking?round=r1&key="+key).Body.String())
+	for _, line := range strings.Split(strip, "\n") {
+		if !strings.Contains(line, "/screen/?key="+key+"&lang=en") {
+			t.Errorf("no key in %s", line)
+		}
+	}
+	if !strings.Contains(strip, "&round=r1&round=r2") {
+		t.Errorf("strip:\n%s", strip)
+	}
+}
+
+func TestBigScreenOffersOnlyTheRankingsWithASingleRound(t *testing.T) {
 	deps := newDeps(t)
 	apptest.SetSetup(t, deps, contest.Setup{
 		Contest: contest.Contest{Name: "Puzzle day"},
 		Rounds:  []contest.RoundSetup{{ID: "r1", Name: "Solo", PieceTotal: 500, TimeLimitSeconds: 5400}},
 	})
-	res := get(t, server.NewLocalhostRouter(deps), "/screen/ranking")
-	if strings.Contains(res.Body.String(), "screen-choices") {
-		t.Errorf("a single round has a round picker:\n%s", res.Body.String())
+	if got := stripOf(get(t, server.NewLocalhostRouter(deps), "/screen/ranking").Body.String()); got != "[ ] Rankings of running rounds -> /screen/?lang=en&rankings=1" {
+		t.Errorf("strip:\n%s", got)
 	}
 }
 
-func TestBigScreenClockShowsTheLimitReached(t *testing.T) {
-	deps := newDeps(t)
-	runningContest(t, deps)
-	record(t, deps, contest.RoundStartCorrected{RoundID: "r1", StartedAt: time.Now().Add(-2 * time.Hour)})
-	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/screen/ranking", "Accept-Language", "fr"), http.StatusOK, "Temps limite atteint (1:30:00)")
+func TestBigScreenCountsDownThenShowsTheRankingOnceTheTimeLimitIsReached(t *testing.T) {
+	now := time.Date(2026, 12, 20, 9, 0, 0, 0, time.Local)
+	deps := apptest.NewDepsAt(t, func() time.Time { return now })
+	setupContest(t, deps)
+	addTeam(t, deps, 1, "r1", "Anna")
+	record(t, deps, contest.RoundStarted{RoundID: "r1"})
+	start := now
+	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(10 * time.Minute), Judge: "j1"})
+	router := server.NewLocalhostRouter(deps)
+
+	for _, c := range []struct {
+		elapsed time.Duration
+		want    string
+	}{
+		{-time.Minute, "1:30:00"},
+		{0, "1:30:00"},
+		{time.Millisecond, "1:30:00"},
+		{time.Second, "1:29:59"},
+		{time.Hour, "0:30:00"},
+		{90*time.Minute - time.Millisecond, "0:00:01"},
+	} {
+		now = start.Add(c.elapsed)
+		page := get(t, router, "/screen/ranking").Body.String()
+		if !strings.Contains(page, ">"+c.want+"</p>") || strings.Contains(page, "Anna") {
+			t.Errorf("after %s: want %s and no ranking:\n%s", c.elapsed, c.want, page)
+		}
+	}
+
+	now = start.Add(90 * time.Minute)
+	res := get(t, router, "/screen/ranking", "Accept-Language", "fr")
+	assertPage(t, res, http.StatusOK, ">Temps limite atteint (1:30:00)</p>", "Anna", "0:10:00")
+	if strings.Contains(res.Body.String(), `class="clock"`) {
+		t.Error("a round over still has a countdown")
+	}
 }
 
 func TestJudgesViewGivesTheBigScreenLinksWithQRCodes(t *testing.T) {

@@ -9,49 +9,75 @@
 
 {{define "content"}}
 <main id="screen-ranking" data-refresh-url="{{.RefreshURL}}" data-refresh-ms="{{.RefreshMS}}">
-{{template "ranking" .Ranking}}
+{{template "rounds" .Body}}
 </main>
+<div id="screen-strip">{{template "choices" .Body}}</div>
 {{end}}
 
-{{define "ranking"}}
+{{define "body"}}
+{{template "rounds" .}}
+{{template "choices" .}}
+{{end}}
+
+{{define "rounds"}}
 <div class="screen-rounds" data-laptop-now-ms="{{.LaptopNowMS}}">
-  {{range .Rounds}}
-  <section class="screen-round">
-    <header>
-      <h2 class="screen-round-name" title="{{.Name}}">{{.Name}}</h2>
+  {{if .Countdowns}}
+  <div class="screen-countdowns{{if .Rankings}} beside-rankings{{end}}" data-count="{{len .Countdowns}}" style="--name-length: {{.LongestName}}">
+    {{range .Countdowns}}
+    <section class="screen-countdown">
+      <h2 class="screen-countdown-name">{{.Name}}</h2>
       {{if .Started}}
-      <p class="clock" data-start-ms="{{.StartMS}}" data-limit-ms="{{.LimitMS}}" data-limit-text="{{t "screen.limit_reached" "limit" .Limit}}">{{if .LimitReached}}{{t "screen.limit_reached" "limit" .Limit}}{{else}}{{.Clock}}{{end}}</p>
+      <p class="clock" data-limit-end-ms="{{.LimitEndMS}}" data-limit-ms="{{.LimitMS}}" data-limit-text="{{t "screen.limit_reached" "limit" .Limit}}">{{.TimeLeft}}</p>
+      {{else}}
+      <p class="screen-countdown-text">{{t "screen.not_started"}}</p>
       {{end}}
-    </header>
-    {{if not .Started}}
-    <p class="screen-empty">{{t "screen.not_started"}}</p>
-    {{else if .Rows}}
-    <table class="screen-table">
-      <tbody>
-        {{range .Rows}}
-        <tr>
-          <td class="screen-rank">{{.Rank}}</td>
-          <td class="screen-number">{{.Number}}</td>
-          <td class="screen-names" title="{{.Names}}">{{.Names}}</td>
-          <td class="screen-result">{{if .Finished}}{{.Time}}{{else}}{{t "screen.pieces" "pieces" .PiecesPlaced}}{{end}}</td>
-        </tr>
-        {{end}}
-      </tbody>
-    </table>
-    {{else}}
-    <p class="screen-empty">{{t "screen.no_finish"}}</p>
+    </section>
     {{end}}
-  </section>
-  {{else}}
-  {{with $.ContestName}}<h1 class="screen-contest-name">{{.}}</h1>{{end}}
+  </div>
+  {{end}}
+  {{if .Rankings}}
+  <div class="screen-rankings">
+    {{range .Rankings}}
+    <section class="screen-round">
+      <header>
+        <h2 class="screen-round-name">{{.Name}}</h2>
+        {{if .Over}}<p class="screen-limit">{{t "screen.limit_reached" "limit" .Limit}}</p>{{end}}
+      </header>
+      {{if .Rows}}
+      <table class="screen-table">
+        <tbody>
+          {{range .Rows}}
+          <tr>
+            <td class="screen-rank">{{.Rank}}</td>
+            <td class="screen-number">{{.Number}}</td>
+            <td class="screen-names" title="{{.Names}}">{{.Names}}</td>
+            <td class="screen-result">{{if .Finished}}{{.Time}}{{else}}{{t "screen.pieces" "pieces" .PiecesPlaced}}{{end}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+      {{else}}
+      <p class="screen-empty">{{t "screen.no_finish"}}</p>
+      {{end}}
+    </section>
+    {{end}}
+  </div>
+  {{end}}
+  {{if not (or .Countdowns .Rankings)}}
+  {{with .ContestName}}<h1 class="screen-contest-name">{{.}}</h1>{{end}}
   <p class="screen-empty">{{t "screen.no_round"}}</p>
   {{end}}
 </div>
+{{end}}
+
+{{define "choices"}}
 {{with .Choices}}
 <nav class="screen-choices" aria-label="{{t "screen.choices"}}">
   {{range .}}
-  <a href="{{.URL}}"{{if .Selected}} aria-current="page"{{end}}>{{if .Name}}{{.Name}}{{else}}{{t "screen.all"}}{{end}}</a>
-  {{end}}
+  {{- $name := .Name}}
+  {{- if eq .Kind "all"}}{{$name = t "screen.all"}}{{else if eq .Kind "rankings"}}{{$name = t "screen.running_rankings"}}{{end}}
+  <a href="{{.URL}}" class="screen-choice-{{.Kind}}" title="{{$name}}" data-choice="{{.Kind}} {{.RoundID}}"{{if .Selected}} aria-current="true"{{end}}>{{$name}}</a>
+  {{- end}}
 </nav>
 {{end}}
 {{end}}

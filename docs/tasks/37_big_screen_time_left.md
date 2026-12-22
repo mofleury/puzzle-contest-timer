@@ -1,4 +1,4 @@
-Status: todo; depends on: 34_ux_review_fixes/03_big_screen_log_rounds
+Status: done; depends on: 34_ux_review_fixes/03_big_screen_log_rounds; countdowns fill the screen, rankings come at the time limit, rounds picked in the strip
 Labels:
 
 # 37: Big screen: the time left first, several rounds at once
@@ -37,10 +37,20 @@ Covered by browser tests; `./test.sh` passes.
   `screen.no_round` and `judges.screen_text` in the translations, `docs/images/big_screen.png`.
 
 ## State
-Not started.
+Done.
 
 ## Open questions
 None.
 
 ## Outcome
-(filled when done)
+- Every running round shows its name and a countdown in a grid filling the window (`screenCountdown`, `.screen-countdowns`);
+  names wrap and are never cut. The time left is rounded up to the second, on the server (`timeLeftText`) and in
+  `screen.js` alike; the browser turns it to "Time limit reached" itself, the ranking comes with the next refresh.
+- With rankings below, the countdowns keep the top 42 % of the window and the page scrolls under them. Nothing scrolls by
+  itself: a long ranking shows its first five to seven rows.
+- The strip: "All", each round, "Rankings of running rounds", plain links with a box on or off. The address carries
+  `round=` once per round and `rankings=1`. From "All", a tap on a round shows that round alone, the next ones add to it;
+  turning the last one off is "All" again. With a single round the strip has the rankings only.
+- `screen.js` keeps the strip outside the refreshed element and replaces it only when it changes: the focus and a tap
+  under way survive a refresh, and the focus no longer stops the refreshes.
+- The Rounds page's cards round the time left down: they can show one second less than the big screen.
