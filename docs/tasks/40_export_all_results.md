@@ -12,7 +12,8 @@ participants. Asked after the first demo to Emi.
 - Team name and participants' names are in separate columns, beside the rank, number, time, pieces placed and flagged.
 - It opens in Excel in a French locale as the round export does, and its name carries the contest's.
 - With open flags the export is not blocked: the button warns, and the file marks the flagged teams.
-- The export of a single round stays, with the same columns.
+- The export of a single round stays, with the same columns: its format may change, nothing depends on it yet.
+- A solo participant's team name is empty.
 
 Covered by tests; `./test.sh` passes.
 
@@ -25,7 +26,7 @@ Covered by tests; `./test.sh` passes.
 Not started.
 
 ## Open questions
-- Where the button goes. Default: on the Rounds page, near the round cards.
+None. Settled 2026-12-22: the button goes on the Rounds page, near the round cards.
 
 ## Outcome
 (filled when done)

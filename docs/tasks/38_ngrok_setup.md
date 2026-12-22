@@ -7,7 +7,8 @@ Labels:
 
 ## Done when
 - The dialog's links lead to https://dashboard.ngrok.com/get-started/your-authtoken (already so) and
-  https://dashboard.ngrok.com/endpoints (today `/domains`).
+  https://dashboard.ngrok.com/endpoints; the step to find the address also links to
+  https://dashboard.ngrok.com/domains, for an account whose endpoints page does not list it.
 - The help beside each link matches what its page shows, in French and English.
 - The dialog says that the authtoken and the address are saved in `config.json`, with the file's full path, and that the
   file is to be kept private.
@@ -25,8 +26,8 @@ Covered by a test; `./test.sh` passes.
 Not started.
 
 ## Open questions
-- What the endpoints page shows on a new account, before any tunnel was opened: to check while signed in to ngrok. If the
-  address is not there yet, the help must say where to find it.
+None. Settled 2026-12-22: ngrok gave the user and Emi an address when they created their accounts, and the user saw it on
+the endpoints page. Whether it is always listed there is not known, hence both links.
 
 ## Outcome
 (filled when done)

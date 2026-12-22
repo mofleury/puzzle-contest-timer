@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: todo; depends on: 34_ux_review_fixes/03_big_screen_log_rounds
 Labels:
 
 # 35: Start several rounds at the same time
@@ -28,7 +28,8 @@ Covered by tests; `./test.sh` passes.
 - Dialog: `src/web/templates/rounds.html`, `start-dialog`.
 
 ## State
-Not started.
+The prototype goes first, on the branch `prototype/start-rounds-together`; it does not wait for 34/03, which edits the
+same round cards. The real change does.
 
 ## Open questions
 - Does a start correction of one of these rounds offer to correct the others too? Default: no, one at a time.

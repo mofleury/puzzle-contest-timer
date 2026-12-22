@@ -15,8 +15,10 @@ after the first demo to Emi: what to do about a gap, and what "-1 s" meant, was 
 - The judge page no longer asks to turn on automatic date and time for a gap that is corrected.
 - Judges and devices says the gap in words, "phone 1 s behind, corrected", never as a signed number; the header raises no
   alert for it.
-- A large gap, or a gap that changed suddenly, is pointed out to the organizer; finishes possibly stamped with a wrong gap
-  are flagged, never refused.
+- A gap over 1 minute, or one that moved by more than 1 s between two measures, is pointed out to the organizer. Below
+  that, neither the judge page nor the header warns.
+- A finish possibly stamped with a wrong gap (the phone's clock changed while offline) gets a new flag, "uncertain time":
+  it still counts in the ranking, and the organizer accepts it, corrects its time or discards it from the to-do list.
 
 Covered by tests, a phone ahead, a phone behind and a clock changed while offline included; `./test.sh` passes.
 
@@ -35,8 +37,7 @@ Covered by tests, a phone ahead, a phone behind and a clock changed while offlin
 Not started.
 
 ## Open questions
-- From what gap to alert the organizer? Defaults: a gap over 1 minute, or one that moved by more than 1 s between two
-  measures.
+None. The thresholds and the flag were settled with the user on 2026-12-22.
 
 ## Outcome
 (filled when done)
