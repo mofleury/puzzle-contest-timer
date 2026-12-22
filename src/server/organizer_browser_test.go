@@ -258,6 +258,18 @@ func TestABigRoundAtItsTimeLimitKeepsTheFlagsInView(t *testing.T) {
 	}
 
 	l.click(`[data-filter="all"]`)
+	l.click(`.round-card[data-round="r2"] .card-todo`)
+	if shown := eval[string](l.browserPage, `[...document.querySelectorAll(".todo-list > li")].filter((li) => !li.hidden).map((li) => li.id).join(" ")`); shown != "todo-e1" {
+		t.Errorf("the Duos card's count shows %q", shown)
+	}
+	if !eval[bool](l.browserPage, `document.querySelector('[data-filter="r2"]').getAttribute("aria-pressed") === "true"`) {
+		t.Error("the Duos filter is not shown as chosen after a tap on its card's count")
+	}
+	if !eval[bool](l.browserPage, `document.querySelector('.round-card[data-round="r3"] .card-todo').disabled`) {
+		t.Error("a card with nothing to do offers its count as a button")
+	}
+
+	l.click(`[data-filter="all"]`)
 	l.click(`#todo-missing-r1 [data-toggle]`)
 	if teams := eval[int](l.browserPage, `document.querySelectorAll("#todo-missing-r1 .todo-team-row").length`); teams != 40 {
 		t.Errorf("%v teams unfolded, want 40", teams)

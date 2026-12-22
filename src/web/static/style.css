@@ -946,13 +946,20 @@ body.organizer main.rounds-view {
   gap: 0.5rem;
 }
 
-.card-todo {
+.rounds-view .card-todo {
+  border: 0;
   border-radius: 999px;
-  padding: 0.1rem 0.6rem;
+  padding: 0 0.9rem;
   background: #e5e7eb;
+  color: inherit;
 }
 
-.card-todo-open {
+.rounds-view .card-todo:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.rounds-view .card-todo-open {
   background: #b91c1c;
   color: #fff;
   font-weight: 600;

@@ -1,6 +1,7 @@
-// The rounds view: the cards' clocks, the start dialogs and the to-do list. The list is fetched again every data-refresh-ms
-// and merged in place: a line the organizer has open, or has decided, stays where it is with what is typed in it, until
-// the page is reloaded. Decisions are sent with fetch, so a refused one keeps what was typed and shows why beside it.
+// The rounds view: the cards' clocks, the start dialogs and the to-do list; a card's to-do count filters the list on its
+// round. The list is fetched again every data-refresh-ms and merged in place: a line the organizer has open, or has
+// decided, stays where it is with what is typed in it, until the page is reloaded. Decisions are sent with fetch, so a
+// refused one keeps what was typed and shows why beside it.
 
 const todoBody = document.getElementById("todo-body");
 const todoRefreshMs = Number(todoBody?.dataset.refreshMs);
@@ -183,7 +184,7 @@ async function undo(line, button) {
 }
 
 document.addEventListener("click", (event) => {
-  const target = event.target.closest("[data-open-dialog], [data-open-details], [data-toggle], [data-open-form], [data-filter], [data-undo]");
+  const target = event.target.closest("[data-open-dialog], [data-open-details], [data-toggle], [data-open-form], [data-filter], [data-show-round], [data-undo]");
   if (!target) return;
   const line = target.closest("[data-line]");
   if (target.matches("[data-open-dialog]")) {
@@ -197,6 +198,10 @@ document.addEventListener("click", (event) => {
   } else if (target.matches("[data-filter]")) {
     filter = target.dataset.filter;
     applyFilter();
+  } else if (target.matches("[data-show-round]")) {
+    filter = target.dataset.showRound;
+    applyFilter();
+    document.getElementById("todo").scrollIntoView({ block: "nearest" });
   } else if (target.matches("[data-undo]")) {
     undo(line, target);
   }

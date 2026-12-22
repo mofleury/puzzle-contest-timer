@@ -79,7 +79,7 @@
   <p class="round-stage">{{t "rounds.stage_over" "time" .StartTime}}</p>
   {{end}}
   <div class="round-card-row">
-    <span class="card-todo{{if .ToDo}} card-todo-open{{end}}">{{t "rounds.to_do" "count" .ToDo}}</span>
+    <button type="button" class="card-todo{{if .ToDo}} card-todo-open{{end}}" data-show-round="{{.ID}}"{{if not .ToDo}} disabled{{end}}>{{t "rounds.to_do" "count" .ToDo}}</button>
     {{if eq .Stage "waiting"}}
     <button type="button" class="primary" data-open-dialog="start-{{.ID}}">{{t "rounds.start"}}</button>
     {{else}}
