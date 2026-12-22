@@ -654,12 +654,6 @@ func checkContestName(nameText string) (string, error) {
 	return name, nil
 }
 
-// formInt reads a whole number field; one that cannot be read is 0, which the setup's rules refuse.
-func formInt(r *http.Request, name string) int {
-	n, _ := strconv.Atoi(strings.TrimSpace(r.FormValue(name)))
-	return n
-}
-
 func (h handlers) addRound(w http.ResponseWriter, r *http.Request) {
 	store := h.Contests.Current()
 	name := strings.TrimSpace(r.FormValue("name"))
@@ -667,8 +661,8 @@ func (h handlers) addRound(w http.ResponseWriter, r *http.Request) {
 		setup.Rounds = append(setup.Rounds, contest.RoundSetup{
 			ID:               setup.NewRoundID(),
 			Name:             name,
-			PieceTotal:       formInt(r, "piece_total"),
-			TimeLimitSeconds: formInt(r, "time_limit_minutes") * 60,
+			PieceTotal:       numberOr(r, "piece_total", 0),
+			TimeLimitSeconds: numberOr(r, "time_limit_minutes", 0) * 60,
 		})
 		return setup, notice("round_added", "round", name), nil
 	})
@@ -687,10 +681,10 @@ func (h handlers) saveRound(w http.ResponseWriter, r *http.Request) {
 		round := &setup.Rounds[i]
 		round.Name = strings.TrimSpace(r.FormValue("name"))
 		if r.Form.Has("piece_total") {
-			round.PieceTotal = formInt(r, "piece_total")
+			round.PieceTotal = numberOr(r, "piece_total", 0)
 		}
 		if r.Form.Has("time_limit_minutes") {
-			round.TimeLimitSeconds = formInt(r, "time_limit_minutes") * 60
+			round.TimeLimitSeconds = numberOr(r, "time_limit_minutes", 0) * 60
 		}
 		return setup, notice("round", "round", round.Name), nil
 	})

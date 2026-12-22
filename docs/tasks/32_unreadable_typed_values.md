@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: done; depends on: none; times past 23:59:59 and numbers too large to read are refused
 Labels:
 
 # 32: Impossible typed values are refused
@@ -16,9 +16,12 @@ Labels:
   too large. Found by reading during task 30, not reproduced. `numberOr` (`server/organizer.go`) does it right.
 
 ## State
-Not started.
+Done.
 
 ## Open questions
 
 ## Outcome
-(filled when done)
+`parseTimeOfDay` refuses hours past 23 and minutes or seconds past 59, without a message, like any unreadable time.
+The setup forms read numbers with `numberOr`; `formInt` is gone. A too large number of pieces was accepted before; a too
+large time limit was refused only because it overflowed. Tests: `TestTheJudgesTypedTimeIsOnTheDayClosestToTheTap`,
+`TestARoundNumberTooLargeToReadIsRefused`.

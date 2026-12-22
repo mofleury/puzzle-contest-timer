@@ -31,6 +31,9 @@ func TestTheJudgesTypedTimeIsOnTheDayClosestToTheTap(t *testing.T) {
 		{"forward over midnight", time.Date(2026, 12, 20, 23, 58, 0, 0, time.UTC), "0h02", time.Date(2026, 12, 21, 0, 2, 0, 0, time.UTC), "UTC"},
 		{"the same day", time.Date(2026, 12, 20, 15, 0, 0, 0, time.UTC), "14:59:30", time.Date(2026, 12, 20, 14, 59, 30, 0, time.UTC), "UTC"},
 		{"back over the clocks' change", time.Date(2026, 10, 25, 4, 0, 0, 0, zurich), "23:58:00", time.Date(2026, 10, 24, 23, 58, 0, 0, zurich), "Europe/Zurich"},
+		{"an hour and minutes past the last ones, refused", time.Date(2026, 12, 20, 15, 0, 0, 0, time.UTC), "25:99", time.Date(2026, 12, 20, 15, 0, 0, 0, time.UTC), "UTC"},
+		{"24:00, refused", time.Date(2026, 12, 20, 23, 58, 0, 0, time.UTC), "24:00", time.Date(2026, 12, 20, 23, 58, 0, 0, time.UTC), "UTC"},
+		{"seconds past the last ones, refused", time.Date(2026, 12, 20, 15, 0, 0, 0, time.UTC), "14:58:60", time.Date(2026, 12, 20, 15, 0, 0, 0, time.UTC), "UTC"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			deps := apptest.NewDepsAt(t, func() time.Time { return test.tapped })

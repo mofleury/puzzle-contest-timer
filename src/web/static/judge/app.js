@@ -326,7 +326,7 @@ async function switchLang() {
 // laptop has the same rule.
 function parseTimeOfDay(text, near) {
   const m = text?.trim().match(/^(\d{1,2})[:h](\d{2})(?::(\d{2}))?$/);
-  if (!m) return null;
+  if (!m || +m[1] > 23 || +m[2] > 59 || +(m[3] ?? 0) > 59) return null;
   const day = new Date(near);
   const onDay = shift =>
     new Date(day.getFullYear(), day.getMonth(), day.getDate() + shift, +m[1], +m[2], +(m[3] ?? 0)).getTime();

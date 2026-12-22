@@ -3,6 +3,7 @@ package server_test
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -70,6 +71,22 @@ func TestTheFirstContestHasADefaultNameToRename(t *testing.T) {
 		t.Fatalf("contest %+v", got.Contest)
 	}
 	assertPage(t, get(t, router, "/setup?undo=1"), http.StatusOK, `value="Puzzle day"`, "Contest saved.")
+}
+
+func TestARoundNumberTooLargeToReadIsRefused(t *testing.T) {
+	deps := newDeps(t)
+	setupContest(t, deps)
+	router := server.NewLocalhostRouter(deps)
+	before := deps.Contests.Current().Setup().Rounds
+	const tooLarge = "99999999999999999999"
+
+	for _, path := range []string{"/setup/rounds", "/setup/rounds/r1"} {
+		assertRefused(t, router, post(t, router, path, url.Values{"name": {"Trio"}, "piece_total": {tooLarge}, "time_limit_minutes": {"60"}}), "The number of pieces")
+		assertRefused(t, router, post(t, router, path, url.Values{"name": {"Trio"}, "piece_total": {"300"}, "time_limit_minutes": {tooLarge}}), "The time limit")
+	}
+	if after := deps.Contests.Current().Setup().Rounds; !slices.Equal(after, before) {
+		t.Errorf("rounds %+v, want %+v", after, before)
+	}
 }
 
 func TestRoundFieldsSaveAndLockOnceTheRoundStarted(t *testing.T) {
