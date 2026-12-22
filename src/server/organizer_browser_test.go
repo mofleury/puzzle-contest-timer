@@ -293,6 +293,59 @@ func TestRankingPanelOpensFromItsCardAndItsFlagMarkLeadsToTheLine(t *testing.T) 
 	l.waitFor(`document.getElementById("todo-f1").classList.contains("open")`)
 }
 
+const rankingShown = `getComputedStyle(document.getElementById("ranking-r1")).display !== "none"`
+
+func TestEscapeClosesTheRankingPanelAsItsCloseLinkDoes(t *testing.T) {
+	deps := newFastDeps(t)
+	liveContest(t, deps)
+	l := openRoundsView(t, deps, "/")
+	openRanking := func() {
+		t.Helper()
+		l.click(`.round-card[data-round="r1"] a[href="#ranking-r1"]`)
+		l.waitFor(rankingShown)
+	}
+
+	openRanking()
+	pagesVisited := eval[int](l.browserPage, `history.length`)
+	l.click(`#ranking-r1 summary`)
+	l.typeInto(`#ranking-r1 input[name=note]`, "pressed late")
+	l.do(chromedp.KeyEvent(kb.Escape))
+	l.waitFor(`!(` + rankingShown + `)`)
+	if hash := eval[string](l.browserPage, `location.hash`); hash != "#round-cards" {
+		t.Errorf("Escape leads to %q, the Close link to #round-cards", hash)
+	}
+	if now := eval[int](l.browserPage, `history.length`); now != pagesVisited {
+		t.Errorf("Escape made the history go from %d to %d entries", pagesVisited, now)
+	}
+	if typed := eval[string](l.browserPage, `document.querySelector("#ranking-r1 input[name=note]").value`); typed != "pressed late" {
+		t.Errorf("Escape left %q in the note", typed)
+	}
+	l.run(`document.getElementById("round-cards").addEventListener("refreshed", () => window.cardsRefreshed = true)`)
+	l.waitFor(`window.cardsRefreshed === true`)
+	l.do(chromedp.KeyEvent(kb.Tab))
+	if !eval[bool](l.browserPage, `document.getElementById("round-cards").contains(document.activeElement)`) {
+		t.Error("the next Tab does not lead to the round cards")
+	}
+
+	openRanking()
+	l.click(`.contest-button`)
+	l.waitFor(`document.querySelector(".contest-menu .contest-menu-body") !== null`)
+	l.do(chromedp.KeyEvent(kb.Escape))
+	l.waitFor(`document.querySelector(".contest-menu").hidden`)
+	if !eval[bool](l.browserPage, rankingShown) {
+		t.Error("the Escape that closed the contest menu closed the ranking too")
+	}
+
+	l.run(`document.getElementById("start-r2").showModal()`)
+	l.do(chromedp.KeyEvent(kb.Escape))
+	l.waitFor(`!document.getElementById("start-r2").open`)
+	if !eval[bool](l.browserPage, rankingShown) {
+		t.Error("the Escape that closed a dialog closed the ranking too")
+	}
+	l.do(chromedp.KeyEvent(kb.Escape))
+	l.waitFor(`!(` + rankingShown + `)`)
+}
+
 func TestCorrectingTheStartFromAFinishBeforeItOpensTheStartCorrection(t *testing.T) {
 	deps := newDeps(t)
 	start := liveContest(t, deps)
@@ -318,8 +371,8 @@ func TestARoundsClockStopsAtItsLimitAndItsCardCalmsDownOnceEveryTeamHasAResult(t
 
 	l.waitFor(card + `.querySelector(".round-clock").textContent === "1:30:00"`)
 	l.waitFor(card + `.classList.contains("over-open")`)
-	if text := eval[string](l.browserPage, card+`.querySelector(".round-stage").textContent`); text != "1 équipe à compter" {
-		t.Errorf("the warning says %q", text)
+	if text := eval[string](l.browserPage, card+`.querySelector(".round-stage").textContent`); !strings.HasPrefix(text, "Terminée · démarrée à ") {
+		t.Errorf("the line of a round over with a team to count says %q", text)
 	}
 	if clock := eval[string](l.browserPage, card+`.querySelector(".round-clock").textContent`); clock != "1:30:00" {
 		t.Errorf("the clock went on to %s", clock)

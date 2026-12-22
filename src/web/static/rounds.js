@@ -284,6 +284,14 @@ document.addEventListener("submit", (event) => {
   if (button) submit(form, button);
 });
 
+// On the window, so that a menu closed by the same key has said so with preventDefault. A dialog closes after its keydown.
+// The focus is not put on the card's link: the cards are not refreshed while they hold it.
+addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+  const close = document.querySelector(".ranking-panel:target .ranking-head a");
+  if (close) location.replace(close.href);
+});
+
 tickClocks();
 setInterval(tickClocks, 1000);
 if (todoBody) {

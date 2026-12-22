@@ -1,7 +1,9 @@
 package server_test
 
 import (
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -140,5 +142,64 @@ func TestAFinishIsAddedForATeamReachedByTypingItsNumberInTheLog(t *testing.T) {
 		if team.Number == 3 && !team.Finished {
 			t.Error("team 3 has no finish in the ranking")
 		}
+	}
+}
+
+func TestTheLogsRowsSayWhatHappenedUncutAtTheSmallestScreenInFrench(t *testing.T) {
+	deps := newDeps(t)
+	start := liveContest(t, deps)
+	at := func(minutes int) time.Time { return start.Add(time.Duration(minutes) * time.Minute) }
+	record(t, deps,
+		contest.JudgeSignedIn{JudgeID: "j1", Name: "Jade", TokenHash: "h1"},
+		contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: at(40), AdjustedTime: at(39), Judge: "j1"},
+		contest.FinishTimeCorrected{ID: "t1", FinishID: "f1", Corrects: "f1", Time: at(41)},
+		contest.FinishNumberCorrected{ID: "n1", FinishID: "f1", Corrects: "t1", Number: 2},
+		contest.FinishDiscarded{FinishID: "f1"},
+		contest.FinishRestored{FinishID: "f1"},
+		contest.FinishAdded{FinishID: "f2", Number: 1, Time: at(95)},
+		contest.ReportAccepted{ReportID: "f2", Version: "f2"},
+		contest.ReportAcceptanceWithdrawn{ReportID: "f2", Version: "f2"},
+		contest.FinishRecorded{FinishID: "f3", Number: 3, TapTime: at(50), Judge: "j1"},
+		contest.FinishCancelled{ID: "x3", FinishID: "f3", Judge: "j1"},
+		contest.CountRecorded{ID: "c1", Number: 3, Pieces: 312, Mode: contest.CountRemaining, Judge: "j1", CountedAt: at(80)},
+		contest.ReportAccepted{ReportID: "c1", Version: "c1"},
+		contest.CountDiscarded{CountID: "c1"},
+		contest.CountRestored{CountID: "c1"},
+		contest.CountAdded{ID: "c2", Number: 3, Pieces: 1000, Mode: contest.CountPlaced},
+	)
+	l := openLaptop(t, deps, "/log?lang=fr&round=r1", ".log-table")
+
+	rows := eval[[]string](l.browserPage, `[...document.querySelectorAll(".log-table tbody tr")].reverse().map((row) => {
+		const [, , kind, number, detail] = row.cells;
+		return [kind, number, detail].map((cell) => cell.textContent).join(" | ");
+	})`)
+	want := []string{
+		"Manche démarrée |  | Solo",
+		"Départ corrigé |  | 09:00:00",
+		"Arrivée | 2 | 09:39:00",
+		"Heure corrigée | 2 | 09:39:00 → 09:41:00",
+		"Numéro corrigé | 2 | numéro 1 → 2",
+		"Arrivée écartée | 2 | écarté",
+		"Arrivée rétablie | 2 | rétabli",
+		"Arrivée ajoutée | 1 | 10:35:00",
+		"Arrivée acceptée | 1 | accepté",
+		"Acceptation retirée | 1 | acceptation retirée",
+		"Arrivée | 3 | 09:50:00",
+		"Arrivée annulée | 3 | annulée",
+		"Comptage | 3 | 312 pièces restantes",
+		"Comptage accepté | 3 | accepté",
+		"Comptage écarté | 3 | écarté",
+		"Comptage rétabli | 3 | rétabli",
+		"Comptage ajouté | 3 | 1000 pièces posées",
+	}
+	if !slices.Equal(rows, want) {
+		t.Errorf("rows, oldest first:\n%s\nwant:\n%s", strings.Join(rows, "\n"), strings.Join(want, "\n"))
+	}
+	cut := eval[[]string](l.browserPage, `[...document.querySelectorAll(".log-table td")].filter((cell) => cell.scrollWidth > cell.clientWidth).map((cell) => cell.textContent + " " + cell.scrollWidth + "/" + cell.clientWidth)`)
+	if len(cut) > 0 {
+		t.Errorf("cut texts: %q", cut)
+	}
+	if title := eval[string](l.browserPage, `document.querySelector(".log-table tr:nth-last-child(3) td:last-child").title`); title != "numéro 1, heure 09:39:00" {
+		t.Errorf("the finish's full text is %q", title)
 	}
 }

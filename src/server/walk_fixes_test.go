@@ -17,7 +17,7 @@ func TestAnOrganizerEventShowsTheOrganizerAsItsSenderTheRoundStartIncluded(t *te
 	router := server.NewLocalhostRouter(deps)
 	cases := []struct{ lang, kind, sender string }{
 		{"en", "Round started", "Organizer"},
-		{"en", "Round start corrected", "Organizer"},
+		{"en", "Start corrected", "Organizer"},
 		{"fr", "Round started", "Organisateur"},
 	}
 	for _, c := range cases {

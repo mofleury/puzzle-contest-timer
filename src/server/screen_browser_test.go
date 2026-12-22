@@ -44,32 +44,69 @@ func TestBigScreenKeepsThePickedRoundAcrossRefreshes(t *testing.T) {
 	}
 }
 
-func TestBigScreenRoundPickerStaysInViewOverALongRanking(t *testing.T) {
+func TestBigScreenRoundPickerIsAStripUnderTheResults(t *testing.T) {
 	deps := newFastDeps(t)
-	runningContest(t, deps)
+	setup := contest.Setup{Contest: contest.Contest{Name: "Puzzle day"}}
+	for i := range 10 {
+		setup.Rounds = append(setup.Rounds, contest.RoundSetup{
+			ID: fmt.Sprintf("r%d", i), Name: fmt.Sprintf("%d. Qualifications individuelles du samedi matin", i), PieceTotal: 500, TimeLimitSeconds: 5400,
+		})
+	}
+	apptest.SetSetup(t, deps, setup)
+	record(t, deps, contest.RoundStarted{RoundID: "r0"}, contest.RoundStarted{RoundID: "r1"})
 	start := deps.Contests.Current().State().Rounds[0].Start()
 	for number := 10; number < 40; number++ {
-		addTeam(t, deps, number, "r1", fmt.Sprintf("Player %d", number))
+		addTeam(t, deps, number, "r0", fmt.Sprintf("Player %d", number))
 		record(t, deps, contest.FinishRecorded{FinishID: fmt.Sprintf("f%d", number), Number: number, TapTime: start.Add(time.Duration(number) * time.Minute), Judge: "j1"})
 	}
 	base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
-	p := openPage(t, 1920, 1080)
-	p.do(chromedp.Navigate(base+"/screen/"), chromedp.WaitVisible(".screen-choices"))
 
-	inView := `(() => { const r = document.querySelector(".screen-choices").getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()`
-	if !eval[bool](p, `document.documentElement.scrollHeight > innerHeight`) {
-		t.Fatal("the ranking fits the screen, the test proves nothing")
-	}
-	if !eval[bool](p, inView) {
-		t.Error("the round picker is off screen at the top of a long ranking")
-	}
-	p.run(`scrollTo(0, document.documentElement.scrollHeight)`)
-	if !eval[bool](p, inView) {
-		t.Error("the round picker is off screen at the end of a long ranking")
-	}
-	lastRowClear := `document.querySelector(".screen-table tr:last-child").getBoundingClientRect().bottom <= document.querySelector(".screen-choices").getBoundingClientRect().top`
-	if !eval[bool](p, lastRowClear) {
-		t.Error("the round picker covers the last row when scrolled to the end")
+	const stripProblems = `(() => {
+		const strip = document.querySelector(".screen-choices");
+		const box = strip.getBoundingClientRect();
+		const problems = [];
+		if (box.left > 0 || box.right < document.documentElement.clientWidth) problems.push("results show beside it: " + box.left + " to " + box.right);
+		if (Math.abs(box.bottom - innerHeight) > 1) problems.push("its bottom is at " + box.bottom + " of " + innerHeight);
+		if (box.height > innerHeight / 4) problems.push("it is " + box.height + " px tall");
+		for (const link of strip.querySelectorAll("a")) {
+			const r = link.getBoundingClientRect();
+			if (r.height < 44) problems.push(link.textContent + " is " + r.height + " px tall");
+			if (!link.contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2))) problems.push(link.textContent + " is out of reach");
+		}
+		return problems.join("; ");
+	})()`
+	for _, size := range []struct{ width, height int64 }{{1920, 1080}, {1280, 720}} {
+		t.Run(fmt.Sprintf("%dx%d", size.width, size.height), func(t *testing.T) {
+			p := openPage(t, size.width, size.height)
+			check := func(when string) {
+				t.Helper()
+				if problems := eval[string](p, stripProblems); problems != "" {
+					t.Errorf("%s: %s", when, problems)
+				}
+			}
+			p.do(chromedp.Navigate(base+"/screen/?round=r1"), chromedp.WaitVisible(".screen-choices"))
+			check("no result")
+			if eval[bool](p, `document.documentElement.scrollHeight > innerHeight`) {
+				t.Error("a round with no result scrolls")
+			}
+
+			p.do(chromedp.Navigate(base+"/screen/?round=r0"), chromedp.WaitVisible(".screen-table"))
+			if !eval[bool](p, `document.documentElement.scrollHeight > innerHeight`) {
+				t.Fatal("the ranking fits the screen, the test proves nothing")
+			}
+			check("top of a long ranking")
+			p.run(`scrollTo(0, document.documentElement.scrollHeight)`)
+			check("end of a long ranking")
+			if gap := eval[float64](p, `document.querySelector(".screen-choices").getBoundingClientRect().top - document.querySelector(".screen-table tr:last-child").getBoundingClientRect().bottom`); gap < 0 {
+				t.Errorf("the strip covers %.0f px of the last row", -gap)
+			}
+
+			p.run(`window.scrolledTo = scrollY; window.refreshes = 0; document.getElementById("screen-ranking").addEventListener("refreshed", () => window.refreshes++)`)
+			p.waitFor(`window.refreshes >= 2`)
+			if moved := eval[float64](p, `scrollY - window.scrolledTo`); moved != 0 {
+				t.Errorf("a refresh scrolled the ranking by %.0f px", moved)
+			}
+		})
 	}
 }
 

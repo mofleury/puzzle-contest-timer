@@ -109,8 +109,9 @@ th {
 }
 
 body.screen {
+  --screen-edge: 1.5vw;
   max-width: none;
-  padding: 1.5vw;
+  padding: var(--screen-edge) var(--screen-edge) 0;
   background: #000;
   color: #fff;
   font-size: 2.6vw;
@@ -120,6 +121,7 @@ body.screen {
   display: flex;
   flex-direction: column;
   gap: 2vw;
+  padding-bottom: var(--screen-edge);
 }
 
 .screen-round header {
@@ -186,20 +188,22 @@ body.screen {
   overflow-wrap: anywhere;
 }
 
-/* Kept dim and small: the room watches the ranking, only whoever runs the screen needs the picker. Fixed in a corner
-   so a long ranking never pushes it off screen; the padding lets the last row scroll clear of it. */
-#screen-ranking:has(.screen-choices) {
-  padding-bottom: 3em;
+#screen-ranking {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - var(--screen-edge));
 }
 
+/* Kept dim and small: the room watches the ranking, only whoever runs the screen needs the picker. Sticky, so it takes
+   its own room after the last row, and the page keeps its scroll position when a refresh replaces the content. */
 .screen-choices {
-  position: fixed;
-  right: 0;
+  position: sticky;
   bottom: 0;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  max-width: 50vw;
+  margin: auto calc(-1 * var(--screen-edge)) 0;
+  border-top: 1px solid #333;
   background: #000;
   font-size: 0.4em;
 }
@@ -207,7 +211,7 @@ body.screen {
 .screen-choices a {
   min-width: 0;
   max-width: 20em;
-  padding: 0.8em 1em;
+  padding: 0 1em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -702,7 +706,7 @@ body.organizer main.log-page {
 
 .log-split {
   display: grid;
-  grid-template-columns: minmax(0, 11fr) minmax(22rem, 9fr);
+  grid-template-columns: minmax(0, 5fr) minmax(22rem, 4fr);
   gap: 1rem;
   align-items: start;
 }
@@ -756,9 +760,14 @@ body.organizer main.log-page {
 
 .log-table th,
 .log-table td {
+  padding: 0.35rem 0.25rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.log-table td {
+  font-size: 0.875rem;
 }
 
 .history-table td {
@@ -767,7 +776,7 @@ body.organizer main.log-page {
 }
 
 .log-table .col-time {
-  width: 5.5rem;
+  width: 4.5rem;
 }
 
 .history-table .col-time {
@@ -775,7 +784,7 @@ body.organizer main.log-page {
 }
 
 .log-table .col-sender {
-  width: 6.5rem;
+  width: 6.25rem;
 }
 
 .history-table .col-sender {
@@ -783,11 +792,11 @@ body.organizer main.log-page {
 }
 
 .log-table .col-kind {
-  width: 7rem;
+  width: 9.15rem;
 }
 
 .log-table .col-number {
-  width: 4.5rem;
+  width: 4.3rem;
 }
 
 .history-table .col-status {
@@ -938,11 +947,6 @@ body.organizer main.rounds-view {
   color: #444;
   font-size: 0.9rem;
   overflow-wrap: anywhere;
-}
-
-.stage-over-text {
-  color: #b45309;
-  font-weight: 600;
 }
 
 .round-card-row {

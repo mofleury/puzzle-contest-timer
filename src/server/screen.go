@@ -155,19 +155,26 @@ func (h handlers) screenQuery(r *http.Request, lang string) url.Values {
 	return query
 }
 
-// newScreenRanking shows the round in the query, started or not, or else every started round; in each only the teams
-// with a time or a count. An unknown round shows all, so a deleted round never leaves the screen blank.
+// newScreenRanking shows the round in the query, started or not, or else every started round, the running ones first; in
+// each only the teams with a time or a count. An unknown round shows all, so a deleted round never leaves the screen blank.
 func newScreenRanking(state contest.State, now time.Time, query url.Values) screenRanking {
 	ranking := screenRanking{LaptopNowMS: now.UnixMilli(), ContestName: state.Contest.Name}
 	chosen := query.Get("round")
 	if !slices.ContainsFunc(state.Rounds, func(r contest.Round) bool { return r.ID == chosen }) {
 		chosen = ""
 	}
+	var over []screenRound
 	for _, round := range state.Rounds {
-		if round.ID == chosen || chosen == "" && round.Started() {
-			ranking.Rounds = append(ranking.Rounds, newScreenRound(state, round, now))
+		if round.ID != chosen && (chosen != "" || !round.Started()) {
+			continue
+		}
+		if view := newScreenRound(state, round, now); view.LimitReached {
+			over = append(over, view)
+		} else {
+			ranking.Rounds = append(ranking.Rounds, view)
 		}
 	}
+	ranking.Rounds = append(ranking.Rounds, over...)
 	if len(state.Rounds) > 1 {
 		ranking.Choices = append(ranking.Choices, newScreenChoice("", "", chosen, query))
 		for _, round := range state.Rounds {
