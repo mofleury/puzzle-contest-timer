@@ -52,6 +52,8 @@
         {{end}}
         </tbody>
       </table>
+      {{else if .EmptyTeam}}
+      <p>{{t "log.empty_team" "number" .EmptyTeam}}</p>
       {{else}}
       <p>{{t "log.empty"}}</p>
       {{end}}
@@ -61,15 +63,10 @@
       {{if or .Detail.Event .Detail.Team}}
       {{with .Detail.Event}}
       <h2>{{.Title}}</h2>
+      {{with .Fix}}{{template "item_fix" .}}{{end}}
       {{if $.Detail.Item}}
       <h3>{{t "log.item_history" "item" $.Detail.ItemName}}</h3>
       {{template "entries" $.Detail.Item}}
-      {{end}}
-      {{if .RestoreURL}}
-      <form method="post" action="{{.RestoreURL}}">
-        <input type="hidden" name="back" value="{{.BackField}}">
-        <button type="submit">{{.Restore}}</button>
-      </form>
       {{end}}
       <details><summary>{{t "log.raw"}}</summary><pre>{{.Raw}}</pre></details>
       {{end}}
@@ -77,11 +74,13 @@
       <h3>{{t "log.team" "number" .Number}}{{if .Name}}, {{.Name}}{{end}}</h3>
       {{if .Known}}
       <p>{{.Round}} · {{t "log.team_result" "result" .Result}}{{if .ToDo}} · <span class="flagged">{{t "log.team_to_do" "count" .ToDo}}</span>{{end}}</p>
+      {{if .CanAdd}}{{template "team_add" .}}{{end}}
       {{else}}
       <p>{{t "log.team_unknown"}}</p>
       {{end}}
       {{range .Items}}
       <h4>{{.Label}} <a class="history-link" href="{{.URL}}">{{t "log.show_item"}}</a></h4>
+      {{with .Fix}}{{template "item_fix" .}}{{end}}
       {{template "entries" .Entries}}
       {{end}}
       {{end}}
@@ -106,4 +105,55 @@
   {{end}}
   </tbody>
 </table>
+{{end}}
+
+{{define "item_state"}}{{if .Cancelled}}{{t "log.state_cancelled"}}{{else if .Discarded}}{{if .Finish}}{{t "log.state_discarded_finish"}}{{else}}{{t "log.state_discarded_count"}}{{end}}{{else if .Finish}}{{t "log.state_finish" "number" .Number "time" .Time}}{{else}}{{t "log.state_count" "number" .Number}}{{end}}{{end}}
+
+{{define "item_fix"}}
+{{if .Cancelled}}
+<p class="fix-state">{{template "item_state" .}}</p>
+{{else}}
+<details class="log-fold">
+  <summary><span class="fold-title">{{if .Finish}}{{t "log.correct_finish"}}{{else}}{{t "log.correct_count"}}{{end}}</span> <span class="fix-state">{{template "item_state" .}}</span></summary>
+  <form class="fold-panel" method="post" action="{{.Action}}{{if .Discarded}}restore{{else}}discard{{end}}" data-fix>
+    <input type="hidden" name="back" value="{{.Back}}">
+    {{if .Finish}}
+    <div class="fold-row"><label>{{t "live.new_time"}} <input name="time" value="{{.Time}}" placeholder="{{t "todo.time_placeholder"}}" inputmode="numeric" size="8" autocomplete="off"></label>
+      <button type="submit" formaction="{{.Action}}correct-time">{{t "live.correct_time"}}</button></div>
+    <div class="fold-row"><label>{{t "live.new_number"}} <input name="number" value="{{.Number}}" inputmode="numeric" size="5" autocomplete="off"></label>
+      <button type="submit" formaction="{{.Action}}correct-number">{{t "live.correct_number"}}</button></div>
+    {{else}}
+    <div class="fold-row"><input type="hidden" name="number" value="{{.Number}}">
+      <label>{{t "add.pieces"}} <input name="pieces" inputmode="numeric" size="5" autocomplete="off"></label>
+      <label>{{t "add.mode"}} <select name="mode"><option value="placed">{{t "add.mode_placed"}}</option><option value="remaining">{{t "add.mode_remaining"}}</option></select></label>
+      <button type="submit" formaction="/add/count">{{t "live.add_organizer_count"}}</button></div>
+    {{end}}
+    <div class="fold-row"><label>{{t "live.note"}} <input name="note" placeholder="{{t "todo.note_placeholder"}}" autocomplete="off"></label>
+      {{if .Discarded}}<button type="submit">{{if .Finish}}{{t "log.restore_finish"}}{{else}}{{t "log.restore_count"}}{{end}}</button>
+      {{else}}<button type="submit" class="danger">{{if .Finish}}{{t "live.discard_finish"}}{{else}}{{t "live.discard_count"}}{{end}}</button>{{end}}</div>
+  </form>
+</details>
+{{end}}
+{{end}}
+
+{{define "team_add"}}
+<details class="log-fold">
+  <summary><span class="fold-title">{{t "log.add_finish"}}</span></summary>
+  <form class="fold-panel" method="post" action="/add/finish" data-fix>
+    <input type="hidden" name="back" value="{{.Back}}"><input type="hidden" name="number" value="{{.Number}}">
+    <div class="fold-row"><label>{{t "add.time"}} <input name="time" placeholder="{{t "todo.time_placeholder"}}" inputmode="numeric" size="8" autocomplete="off" data-now></label></div>
+    <div class="fold-row"><label>{{t "live.note"}} <input name="note" placeholder="{{t "todo.note_placeholder"}}" autocomplete="off"></label>
+      <button type="submit" class="primary">{{t "add.finish_button"}}</button></div>
+  </form>
+</details>
+<details class="log-fold">
+  <summary><span class="fold-title">{{t "log.add_count"}}</span></summary>
+  <form class="fold-panel" method="post" action="/add/count" data-fix>
+    <input type="hidden" name="back" value="{{.Back}}"><input type="hidden" name="number" value="{{.Number}}">
+    <div class="fold-row"><label>{{t "add.pieces"}} <input name="pieces" inputmode="numeric" size="5" autocomplete="off"></label>
+      <label>{{t "add.mode"}} <select name="mode"><option value="placed">{{t "add.mode_placed"}}</option><option value="remaining">{{t "add.mode_remaining"}}</option></select></label></div>
+    <div class="fold-row"><label>{{t "live.note"}} <input name="note" placeholder="{{t "todo.note_placeholder"}}" autocomplete="off"></label>
+      <button type="submit" class="primary">{{t "add.count_button"}}</button></div>
+  </form>
+</details>
 {{end}}

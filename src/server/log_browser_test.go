@@ -1,10 +1,14 @@
 package server_test
 
 import (
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/kb"
 
+	"github.com/mofleury/puzzle-contest-timer/contest"
 	"github.com/mofleury/puzzle-contest-timer/internal/apptest"
 	"github.com/mofleury/puzzle-contest-timer/server"
 )
@@ -48,5 +52,79 @@ func TestLogTabFilterAndDetailPanelWorkInTheBrowser(t *testing.T) {
 	p.waitFor(`document.querySelector(".log-detail").textContent.includes("History of: Finish, number 2") && document.querySelector(".log-detail").textContent.includes("Team 2, Paul") && !!document.querySelector(".log-table tr.selected")`)
 	if got := eval[float64](p, `document.querySelector(".log-detail").getBoundingClientRect().left - document.querySelector(".log-list").getBoundingClientRect().right`); got < 0 {
 		t.Errorf("the detail panel overlaps the list by %.0f px", -got)
+	}
+}
+
+func TestCorrectingAnUnflaggedFinishFromTheLogReordersTheRanking(t *testing.T) {
+	deps := newDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps,
+		contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(40 * time.Minute), Judge: "j1"},
+		contest.FinishRecorded{FinishID: "f2", Number: 2, TapTime: start.Add(45 * time.Minute), Judge: "j1"},
+	)
+	f2 := eventIndex(t, deps, func(p contest.Payload) bool { r, ok := p.(contest.FinishRecorded); return ok && r.FinishID == "f2" })
+	base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
+	p := openPage(t, 1280, 900)
+
+	p.do(chromedp.Navigate(base+"/log?round=r1&event="+strconv.Itoa(f2)), chromedp.WaitVisible(".log-detail .log-fold summary"))
+	p.click(".log-detail .log-fold summary")
+	timeField := `form[data-fix] input[name=time]`
+	p.typeInto(timeField, "09:30:00")
+	p.do(chromedp.SendKeys(timeField, kb.Enter))
+	p.waitFor(`document.querySelector(".log-detail .fix-state")?.textContent.includes("finished at 09:30:00") && location.search.includes("event=` + strconv.Itoa(f2) + `")`)
+
+	corrected, ok := lastEvent(deps).Payload.(contest.FinishTimeCorrected)
+	if !ok || corrected.FinishID != "f2" || !corrected.Time.Equal(start.Add(30*time.Minute)) {
+		t.Fatalf("logged %#v", lastEvent(deps).Payload)
+	}
+	if first := contest.Ranking(deps.Contests.Current().State(), "r1")[0]; first.Number != 2 {
+		t.Errorf("team %d ranks first, want 2 after its time was corrected", first.Number)
+	}
+	if !eval[bool](p, `document.querySelector(".log-detail .history-table").textContent.includes("09:30:00")`) {
+		t.Error("the item's history does not show the correction")
+	}
+
+	p.click(".log-detail .log-fold summary")
+	numberField := `form[data-fix] input[name=number]`
+	p.typeInto(numberField, "3")
+	p.do(chromedp.SendKeys(numberField, kb.Enter))
+	p.waitFor(`document.querySelector(".log-detail .fix-state")?.textContent.includes("Counts as number 3")`)
+	if renumbered, ok := lastEvent(deps).Payload.(contest.FinishNumberCorrected); !ok || renumbered.Number != 3 {
+		t.Errorf("Enter in the number field logged %#v, want the number corrected", lastEvent(deps).Payload)
+	}
+}
+
+func TestAFinishIsAddedForATeamReachedByTypingItsNumberInTheLog(t *testing.T) {
+	deps := newDeps(t)
+	setupContest(t, deps)
+	addTeam(t, deps, 1, "r1", "Anna")
+	addTeam(t, deps, 3, "r1", "Zoé")
+	now := time.Now()
+	record(t, deps, contest.RoundStarted{RoundID: "r1"}, contest.RoundStartCorrected{RoundID: "r1", StartedAt: now.Add(-30 * time.Minute)})
+	started := eventIndex(t, deps, func(p contest.Payload) bool { _, ok := p.(contest.RoundStarted); return ok })
+	base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
+	p := openPage(t, 1280, 900)
+
+	p.do(chromedp.Navigate(base+"/log?round=r1&event="+strconv.Itoa(started)), chromedp.WaitVisible(".log-table"))
+	p.click(`input[name=only]`)
+	p.do(chromedp.SendKeys(`input[name=only]`, "3"))
+	p.waitFor(`location.search.includes("only=3") && !location.search.includes("event=") && document.querySelector(".log-detail h3")?.textContent.includes("Team 3")`)
+
+	add := `form[action="/add/finish"]`
+	p.click(`.log-detail .log-fold summary`)
+	p.waitFor(`/^\d\d:\d\d:\d\d$/.test(document.querySelector('` + add + ` input[name=time]').value)`)
+	at := now.Add(-5 * time.Minute).Format(time.TimeOnly)
+	p.typeInto(add+` input[name=time]`, at)
+	p.click(add + ` button[type=submit]`)
+	p.waitFor(`location.search.includes("only=3") && !document.querySelector('` + add + `') && !!document.querySelector(".log-table .log-pick")`)
+
+	added, ok := lastEvent(deps).Payload.(contest.FinishAdded)
+	if !ok || added.Number != 3 || added.Time.Format(time.TimeOnly) != at {
+		t.Fatalf("logged %#v", lastEvent(deps).Payload)
+	}
+	for _, team := range contest.Ranking(deps.Contests.Current().State(), "r1") {
+		if team.Number == 3 && !team.Finished {
+			t.Error("team 3 has no finish in the ranking")
+		}
 	}
 }

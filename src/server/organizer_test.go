@@ -217,6 +217,10 @@ func TestAddByHandLogsAFinishAndACountWithServerMadeIDs(t *testing.T) {
 		t.Errorf("logged %#v", lastEvent(deps).Payload)
 	}
 	assertPage(t, get(t, router, "/log"), http.StatusOK, "Finish added by hand", "Count added by hand")
+
+	back := "/log?round=r1&only=3"
+	assertRedirect(t, post(t, router, "/add/finish", url.Values{"number": {"3"}, "time": {"09:50:00"}, "back": {back}}), back)
+	assertRedirect(t, post(t, router, "/add/count", url.Values{"number": {"3"}, "pieces": {"1"}, "mode": {"placed"}, "back": {"//elsewhere"}}), "/")
 }
 
 func TestOrganizerFormMistakesAreShownTranslatedNotAsErrors(t *testing.T) {

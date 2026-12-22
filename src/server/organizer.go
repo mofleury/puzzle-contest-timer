@@ -173,7 +173,7 @@ func exactOrTimeOfDay(day time.Time, at, text string) (time.Time, bool) {
 func (h handlers) addFinish(w http.ResponseWriter, r *http.Request) {
 	lang := pickLang(w, r, "en")
 	result, err := h.doAddFinish(r, lang)
-	h.answerDecision(w, r, lang, "/", result, err)
+	h.answerDecision(w, r, lang, cmp.Or(localPath(r.FormValue("back")), "/"), result, err)
 }
 
 func (h handlers) doAddFinish(r *http.Request, lang string) (decided, error) {
@@ -196,7 +196,7 @@ func (h handlers) doAddFinish(r *http.Request, lang string) (decided, error) {
 func (h handlers) addCount(w http.ResponseWriter, r *http.Request) {
 	lang := pickLang(w, r, "en")
 	result, err := h.doAddCount(r, lang)
-	h.answerDecision(w, r, lang, "/", result, err)
+	h.answerDecision(w, r, lang, cmp.Or(localPath(r.FormValue("back")), "/"), result, err)
 }
 
 func (h handlers) doAddCount(r *http.Request, lang string) (decided, error) {

@@ -98,7 +98,7 @@ func TestFiltersApplyAloneAndTogetherWithinATab(t *testing.T) {
 	assertPage(t, get(t, router, "/log?round=r1&only=99"), http.StatusOK, "No event matches")
 }
 
-func TestAnEventShowsItsItemHistoryItsTeamAndRestoreWhereItIsDiscarded(t *testing.T) {
+func TestAnEventShowsItsItemHistoryAndItsTeam(t *testing.T) {
 	deps := newDeps(t)
 	historyContest(t, deps)
 	router := server.NewLocalhostRouter(deps)
@@ -118,7 +118,10 @@ func TestAnEventShowsItsItemHistoryItsTeamAndRestoreWhereItIsDiscarded(t *testin
 
 	f2 := strconv.Itoa(eventIndex(t, deps, isFinish("f2")))
 	res = get(t, router, "/log?round=r1&event="+f2)
-	assertPage(t, res, http.StatusOK, "discarded", "cancelled", "Jules", "Restore this finish", `action="/items/f2/restore"`, "Team 1, Anna")
+	assertPage(t, res, http.StatusOK, "discarded", "cancelled", "Jules", "Cancelled by its judge: not counted.", "Team 1, Anna")
+	if strings.Contains(res.Body.String(), `action="/items/f2/`) {
+		t.Error("a finish its judge cancelled offers corrections, which would change nothing")
+	}
 
 	count := strconv.Itoa(eventIndex(t, deps, func(p contest.Payload) bool { _, ok := p.(contest.CountRecorded); return ok }))
 	assertPage(t, get(t, router, "/log?round=r1&event="+count), http.StatusOK, "History of: Count, number 3", "100 pieces placed")
@@ -214,4 +217,57 @@ func TestTheListSaysWhatACorrectionChangedFromAndTo(t *testing.T) {
 
 	assertPage(t, get(t, router, "/log?round=r1"), http.StatusOK,
 		"number 81 → 18", "number 18 → 2", "time 09:40:13 → 09:40:10")
+}
+
+func TestTheDetailPanelCorrectsAnyFinishOrCountFlaggedOrNot(t *testing.T) {
+	deps := newDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps,
+		contest.FinishRecorded{FinishID: "plain", Number: 1, TapTime: start.Add(40 * time.Minute), Judge: "j1"},
+		contest.FinishRecorded{FinishID: "gone", Number: 2, TapTime: start.Add(45 * time.Minute), Judge: "j1"},
+		contest.FinishDiscarded{FinishID: "gone", Note: "wrong team"},
+		contest.CountRecorded{ID: "c3", Number: 3, Pieces: 120, Mode: contest.CountPlaced, Judge: "j1", CountedAt: start.Add(90 * time.Minute)},
+	)
+	router := server.NewLocalhostRouter(deps)
+	eventOf := func(id string) string {
+		return strconv.Itoa(eventIndex(t, deps, func(p contest.Payload) bool { item, ok := contest.ItemOf(p); return ok && item == id }))
+	}
+
+	res := get(t, router, "/log?round=r1&event="+eventOf("plain"))
+	assertPage(t, res, http.StatusOK, "Correct this finish…", "Counts as number 1, finished at 09:40:00.",
+		`action="/items/plain/discard"`, `formaction="/items/plain/correct-time"`, `formaction="/items/plain/correct-number"`,
+		`name="back" value="/log?event=`+eventOf("plain")+`&amp;round=r1"`)
+
+	res = get(t, router, "/log?round=r1&event="+eventOf("gone"))
+	assertPage(t, res, http.StatusOK, "Discarded: not counted.", `action="/items/gone/restore"`, "Restore this finish")
+
+	res = get(t, router, "/log?round=r1&event="+eventOf("c3"))
+	assertPage(t, res, http.StatusOK, "Correct this count…", "Counts for number 3.", `action="/items/c3/discard"`, `formaction="/add/count"`)
+
+	res = get(t, router, "/log?round=r1&number=1")
+	assertPage(t, res, http.StatusOK, "Team 1, Anna", `action="/items/plain/discard"`)
+}
+
+func TestATeamWithoutAResultIsOfferedAFinishOrACountToAdd(t *testing.T) {
+	deps := newDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps,
+		contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(40 * time.Minute), Judge: "j1"},
+		contest.FinishRecorded{FinishID: "f2", Number: 2, TapTime: start.Add(45 * time.Minute), Judge: "j1"},
+		contest.FinishDiscarded{FinishID: "f2"},
+	)
+	router := server.NewLocalhostRouter(deps)
+
+	res := get(t, router, "/log?round=r1&only=3")
+	assertPage(t, res, http.StatusOK, "No event for team 3 yet.", "Team 3, Zoé", "Add a finish…", "Add a count…",
+		`<input type="hidden" name="number" value="3">`)
+	assertPage(t, get(t, router, "/log?round=r1&only=2"), http.StatusOK, "Add a finish…", "Restore this finish")
+	if res := get(t, router, "/log?round=r1&only=1"); strings.Contains(res.Body.String(), "Add a finish…") {
+		t.Error("a team with a result is offered a finish to add, not a correction of its own")
+	}
+	if res := get(t, router, "/log?round=r1&only=99"); strings.Contains(res.Body.String(), "Add a finish…") {
+		t.Error("a number of no team is offered a finish to add")
+	}
+	assertPage(t, get(t, router, "/log?round=r1&number=1&only=3"), http.StatusOK, "Team 3, Zoé")
+	assertPage(t, get(t, router, "/log?round=r1&only=3&lang=fr"), http.StatusOK, "Aucun événement pour l&#39;équipe 3 pour l&#39;instant.", "Ajouter une arrivée…")
 }

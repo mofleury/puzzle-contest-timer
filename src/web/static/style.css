@@ -824,6 +824,51 @@ body.organizer main.log-page {
   overflow-x: auto;
 }
 
+.log-fold {
+  margin: 0.25rem 0 0.75rem;
+}
+
+.log-fold summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.75rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.log-fold summary::before {
+  content: "▸";
+}
+
+.log-fold[open] summary::before {
+  content: "▾";
+}
+
+.fold-title {
+  font-weight: 600;
+}
+
+.fix-state {
+  color: #555;
+}
+
+.fold-panel {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.6rem;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  background: #fafafa;
+}
+
+.fold-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+}
+
 .ok {
   background: #e6f4ea;
   border: 1px solid #137333;

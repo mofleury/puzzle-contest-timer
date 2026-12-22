@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: done; depends on: none; corrections and additions in folds of the log's detail panel, the Number filter shows the team typed
 Labels:
 
 # 24: Adjust a finish anytime
@@ -35,13 +35,25 @@ list, and add one for a team that has none, from the log (journal in French).
 - Wording: the prototype's `p24.*` texts are drafts; propose options (`UX_GUIDELINES.md`).
 
 ## State
-Prototype done and decided (above); building not started.
+Done.
 
 ## Open questions
-- The list's empty text with a team filtered ("No event matches. Clear the filters…") misleads when the team simply has
-	no events yet: say so instead, e.g. "No event for team 7 yet".
-- The Number filter searches only the current tab's round: a number of another round shows the team in the pane but
-	an empty list. Jump to the team's round tab?
+- The Number filter searching only the open round tab: task 25 (`25_log_number_any_round`).
 
 ## Outcome
-(filled when done)
+- `src/server/log.go`: `itemFix` and `newItemFix` give each finish or count of the detail panel (selected item and the
+	team's items) a fold with its current state; `logTeamView.CanAdd` offers "Add a finish…" and "Add a count…" to a
+	known team without a result; a number typed in the filter chooses the team shown; `EmptyTeam` says "No event for
+	team N yet." when the team filtered has none. The old restore button became part of the fold.
+- A finish its judge cancelled shows its state but no controls (a restore or correction would change nothing); before,
+	it offered Restore when also discarded.
+- `src/server/organizer.go`: `/add/finish` and `/add/count` go back to their `back` field, like `/items/...`.
+- `src/web/templates/log.html` (`item_fix`, `team_add`), `src/web/static/log.js`, styles `.log-fold`, `.fold-panel`,
+	`.fold-row`; texts `log.correct_*`, `log.state_*`, `log.add_*`, `log.empty_team` in both languages.
+- Learned: a form with several actions submits with its first button on Enter, whatever the field. `log.js` sends such
+	a submission again with the button of the field's own row, from the submit event (a test browser's Enter arrives as
+	two events, and a form ignores `requestSubmit` while it handles a submission, hence the deferred call). The to-do
+	list's panels have the same first-button behaviour.
+- Tests: `log_test.go` (corrections flagged or not, add folds only without a result, the typed number), `organizer_test.go`
+	(add forms go back), `log_browser_test.go` (an unflagged finish corrected from the log, including Enter in the number
+	field; a finish added for a team reached by typing its number).

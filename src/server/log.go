@@ -14,7 +14,8 @@ import (
 
 // The organizer's log view (DESIGN.md, The log is a list with a detail panel, a tab per round): a plain page load per
 // choice. The URL holds the whole state, so a number tapped anywhere is a link:
-// /log?round=<round id or "none">&number=<n>&back=<local path>. An event is chosen by its position in the log.
+// /log?round=<round id or "none">&number=<n>&back=<local path>. An event is chosen by its position in the log. The
+// detail panel corrects any finish or count, and adds one for a team without a result; each form comes back here.
 
 const noRoundTab = "none"
 
@@ -25,7 +26,9 @@ type logPage struct {
 	Form     logForm
 	Rows     []logRow
 	ClearURL string
-	Detail   logDetail
+	// EmptyTeam is the team filtered on when no event matches, so the list says it has none yet; 0 otherwise.
+	EmptyTeam int
+	Detail    logDetail
 }
 
 type logTab struct {
@@ -72,11 +75,21 @@ type logDetail struct {
 }
 
 type logEventView struct {
-	Title      string
-	Raw        string
-	RestoreURL string
-	BackField  string
-	Restore    string
+	Title string
+	Raw   string
+	Fix   *itemFix
+}
+
+// itemFix is what the correction fold of a finish or count shows: its current state, and where its forms post and
+// come back to. Action ends with "/", the decision's name follows it.
+type itemFix struct {
+	Action    string
+	Back      string
+	Finish    bool
+	Number    int
+	Time      string
+	Discarded bool
+	Cancelled bool
 }
 
 type logTeamView struct {
@@ -87,12 +100,17 @@ type logTeamView struct {
 	Result string
 	ToDo   int
 	Items  []logTeamItem
+	// CanAdd offers a finish or count added by hand: only a known team without a result, whose fix is otherwise a
+	// correction of its item.
+	CanAdd bool
+	Back   string
 }
 
 type logTeamItem struct {
 	Label   string
 	URL     string
 	Entries []entryView
+	Fix     *itemFix
 }
 
 type entryView struct {
@@ -535,6 +553,12 @@ func (h handlers) logPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	teamNumber, selectedItem := mark, ""
+	if onlyErr == nil && only > 0 {
+		teamNumber = only
+	}
+	if len(page.Rows) == 0 && onlyErr == nil && only > 0 && findTeam(state, only) != nil {
+		page.EmptyTeam = only
+	}
 	if selected >= 0 {
 		selectedItem, _ = contest.ItemOf(events[selected].Payload)
 		page.Detail.Event, page.Detail.ItemName, page.Detail.Item = h.eventDetail(lang, state, events, selected, q)
@@ -583,30 +607,22 @@ func (h handlers) eventDetail(lang string, state contest.State, events []contest
 	if !ok {
 		return view, "", nil
 	}
-	if state.Decisions[id].Discarded.Value {
-		view.RestoreURL = "/items/" + url.PathEscape(id) + "/restore"
-		view.BackField = q.URL()
-		if _, isFinish := state.Finishes[id]; isFinish {
-			view.Restore = h.tr(lang, "log.restore_finish")
-		} else {
-			view.Restore = h.tr(lang, "log.restore_count")
-		}
-	}
+	view.Fix = newItemFix(state, id, q.URL())
 	return view, h.itemLabel(lang, state, id), h.entryViews(lang, state, contest.ItemHistory(events, id))
 }
 
 func (h handlers) teamDetail(lang string, state contest.State, events []contest.Event, number int, q logQuery, shownItem string) *logTeamView {
-	view := &logTeamView{Number: number}
+	view := &logTeamView{Number: number, Back: q.URL()}
 	if team := findTeam(state, number); team != nil {
 		view.Known, view.Name, view.Round = true, team.Name, findRoundName(state, team.RoundID)
-		view.Result = h.tr(lang, "log.team_no_result")
+		view.Result, view.CanAdd = h.tr(lang, "log.team_no_result"), true
 		for _, row := range contest.Ranking(state, team.RoundID) {
 			switch {
 			case row.Number != number:
 			case row.Finished:
-				view.Result = clockText(row.Elapsed)
+				view.Result, view.CanAdd = clockText(row.Elapsed), false
 			case row.Counted:
-				view.Result = h.tr(lang, "log.team_counted", "pieces", row.PiecesPlaced)
+				view.Result, view.CanAdd = h.tr(lang, "log.team_counted", "pieces", row.PiecesPlaced), false
 			}
 		}
 		for _, f := range contest.Flags(state) {
@@ -621,7 +637,7 @@ func (h handlers) teamDetail(lang string, state contest.State, events []contest.
 		}
 		view.Items = append(view.Items, logTeamItem{
 			Label: h.itemLabel(lang, state, item.id), Entries: h.entryViews(lang, state, item.entries),
-			URL: q.withEvent(firstEventOf(events, item.id)).URL(),
+			URL: q.withEvent(firstEventOf(events, item.id)).URL(), Fix: newItemFix(state, item.id, q.URL()),
 		})
 	}
 	return view
@@ -639,4 +655,26 @@ func rawJSON(h handlers, e contest.Event) string {
 		return string(line)
 	}
 	return pretty.String()
+}
+
+// newItemFix gives the fold of a finish or count by its ID, nil for any other ID.
+func newItemFix(state contest.State, id, back string) *itemFix {
+	d := state.Decisions[id]
+	fix := &itemFix{Action: "/items/" + url.PathEscape(id) + "/", Back: back, Discarded: d.Discarded.Value}
+	if f, ok := state.Finishes[id]; ok {
+		if d.Time.Made {
+			f.CorrectedTime = d.Time.Value
+		}
+		fix.Finish, fix.Number, fix.Time = true, f.Number, laptopClock(f.Time())
+		if d.Number.Made {
+			fix.Number = d.Number.Value
+		}
+		_, fix.Cancelled = state.Cancels[id]
+		return fix
+	}
+	if c, ok := state.Counts[id]; ok {
+		fix.Number = c.Number
+		return fix
+	}
+	return nil
 }
