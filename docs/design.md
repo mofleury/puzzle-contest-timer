@@ -127,6 +127,9 @@ with three variants.
   send, so any threshold would alarm every round; a keep-alive was set aside (it spends tunnel traffic).
 - **Log**: a tab per round, the sender in a column of its own, since rounds drive an investigation and who sent an
   event is asked first.
+- **The organizer can fix any item, and give any team a finish or count, from the Log's detail panel**: flags miss a
+  judge who tapped the wrong team or a phone that died. The fixes are the to-do list's decisions, folded beside each
+  item's history. Adding is offered only to a team without a result; otherwise its item is corrected.
 
 ## Judge page and offline
 
