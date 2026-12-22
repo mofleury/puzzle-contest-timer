@@ -1,0 +1,35 @@
+Status: todo; depends on: none
+Labels:
+
+# 27: A corrected line that is still flagged stays to do
+
+**Goal:** a to-do line greys out as decided only when its flag is settled; a correction that leaves the item flagged
+says so and keeps the line open to decide.
+
+## Done when
+- A `late` finish corrected to a time still past the limit: the line stays to do, and says the time was corrected and
+	why the finish is still flagged, with the corrected values.
+- The same for a new number that is unknown or already has a finish, and a time still before the round's start.
+- A correction that settles the flag greys the line with Undo, as today.
+- Browser test: a `late` finish corrected to a time still late, then accepted, with no reload in between.
+
+## Principle
+Only an explicit Accept or Discard, or the organizer's own count, settles a flag by itself. A correction never does: the
+corrected item is checked again like any other.
+
+## Approach
+- Cause: `showDecided` (`src/web/static/rounds.js`) greys the line after any decision that is not refused, and a
+	decided line is kept through the live refreshes (`isKept`), so the still open flag shows only after a reload.
+	Meanwhile the line offers only Undo.
+- The answer to a decision (`decided`, `src/server/organizer.go`) does not say whether the item is still flagged; the
+	flags computed after recording do (`contest.FlagByItem`).
+
+## State
+Not started. Reproduced in Chrome: a `late` finish corrected from 1:40 to 1:35 (limit 1:30) greys as "Time corrected"
+while flagged and out of the ranking; Enter in the note of a `beforeStart` flag does the same with the time unchanged.
+The number cases are from reading the code.
+
+## Open questions
+
+## Outcome
+(filled when done)
