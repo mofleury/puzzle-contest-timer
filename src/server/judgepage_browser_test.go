@@ -543,20 +543,18 @@ func TestJudgeReducerInTheBrowser(t *testing.T) {
 		const confirmEmpty = run(J.initial(), {type: "tap", id: "w", at: 1}, {type: "open_waiting", id: "w"}, {type: "key", key: "0"});
 		check("number 0 cannot be confirmed", J.reduce(confirmEmpty, {type: "confirm_finish", id: "x", cancelId: "y", at: 2}), confirmEmpty);
 
-		s = run(s, {type: "reply", results: {f1: {status: "flagged", flag: {code: "dup"}}}, laptopTime: 20000, rtt: 400, phoneAt: 21000});
+		s = run(s, {type: "reply", results: {f1: {status: "flagged", flag: {code: "dup"}}}, taps: [], laptopTime: 20000, rtt: 400, phoneAt: 21000});
 		check("the reply sets status and flag", [s.outbox[0].status, s.outbox[0].flag.code], ["flagged", "dup"]);
 		check("clock gap allows half the round trip", s.clockGap, 800);
 		check("nothing unsent", J.unsent(s).length, 0);
-		check("800 ms passes the clock check", J.clockOff(s), false);
-		let c = run(J.initial(), {type: "clock", laptopTime: 10000, rtt: 200, phoneAt: 11200});
-		check("beyond 1 s fails the clock check", [J.clockOff(c), J.clockGapSeconds(c)], [true, 1]);
-		c = run(c, {type: "send_started"}, {type: "send_failed", at: 5});
+		let c = run(J.initial(), {type: "clock", taps: [], laptopTime: 10000, rtt: 200, phoneAt: 11200});
+		c = run(c, {type: "send_started"}, {type: "unreachable", at: 5}, {type: "send_ended"});
 		check("a failed send makes the laptop unreachable", [J.laptopUnreachable(c), c.sending], [true, false]);
-		c = run(c, {type: "clock", laptopTime: NaN, rtt: 0, phoneAt: 6});
+		c = run(c, {type: "clock", taps: [], laptopTime: NaN, rtt: 0, phoneAt: 6});
 		check("any reply clears it; one without the laptop time keeps the gap", [J.laptopUnreachable(c), c.clockGap], [false, 1100]);
 		c = run(c, {type: "unreachable", at: 7});
 		check("a failed contest data GET makes the laptop unreachable", J.laptopUnreachable(c), true);
-		s = run(s, {type: "reply", results: {f1: {status: "signed_out"}}, laptopTime: 0, rtt: 0, phoneAt: 0});
+		s = run(s, {type: "reply", results: {f1: {status: "signed_out"}}, taps: [], laptopTime: 0, rtt: 0, phoneAt: 0});
 		check("a signed-out item stays to send", J.unsent(s).map(i => i.id), ["f1"]);
 
 		s = run(s, {type: "fix_open", of: "f1", returnTo: "list"}, {type: "key", key: "⌫"}, {type: "nav", screen: "back"});
@@ -577,6 +575,45 @@ func TestJudgeReducerInTheBrowser(t *testing.T) {
 			{type: "key", key: "5"}, {type: "confirm_count", id: "k2", at: 2000});
 		check("counts keep their mode", s.outbox.map(i => [i.number, i.pieces, i.mode]), [[7, 40, "remaining"], [7, 5, "remaining"]]);
 		check("a recount replaces the earlier count", s.outbox.map(i => J.isReplaced(s, i)), [true, false]);
+
+		const gapOf = s => [s.clockGap, s.clockGapError];
+		const measure = (gap, rtt, taps = []) => ({type: "clock", taps, laptopTime: 1e6, rtt, phoneAt: 1e6 + gap + rtt / 2});
+		c = run(J.initial(), measure(-3000, 80));
+		check("a phone behind has a negative gap, wrong by half the round trip and the rounding", gapOf(c), [-3000, 41]);
+		check("a slow reply that agrees does not replace a better measure", gapOf(run(c, measure(-1200, 4000))), [-3000, 41]);
+		check("a slow reply too far off to agree does", gapOf(run(c, measure(5000, 4000))), [5000, 2001]);
+		check("a better measure replaces a slow one", gapOf(run(J.initial(), measure(-1200, 4000), measure(-3000, 80))), [-3000, 41]);
+		check("a gap saved without its error gives way to any measure within the reply timeout", gapOf(run(J.initial({clockGap: 300}), measure(0, 9000))), [0, 4501]);
+
+		const tapFacts = w => [w.tapTime, w.phoneTapTime, w.clockGap, w.clockGapError, w.nextClockGap ?? null, w.nextClockGapError ?? null];
+		c = run(c, {type: "tap", id: "t1", at: 50000});
+		check("a tap is put on the laptop's clock with the gap known", tapFacts(c.waiting[0]), [53000, 50000, -3000, 41, null, null]);
+		check("a measure asked for before the tap does not check it", J.unchecked(run(c, measure(9000, 80))), ["t1"]);
+		c = run(c, measure(9000, 100, ["t1"]), {type: "tap", id: "t2", at: 70000}, measure(9000, 80, ["t1", "t2"]));
+		check("the first measure after the tap checks it and moves no time; the next tap has the new gap",
+			c.waiting.map(tapFacts), [[53000, 50000, -3000, 41, 9000, 51], [61000, 70000, 9000, 51, 9000, 41]]);
+		c = run(c, {type: "open_waiting", id: "t1"}, {type: "adjust", delta: -5000}, {type: "key", key: "1"},
+			{type: "confirm_finish", id: "g1", cancelId: "x", at: 80000}, {type: "nav", screen: "back"},
+			{type: "fix_open", of: "g1", returnTo: "list"}, {type: "key", key: "2"}, {type: "confirm_finish", id: "g2", cancelId: "x2", at: 90000});
+		const [old, , fix] = c.outbox;
+		check("an adjustment is on the laptop's clock", old.adjustedTime, 48000);
+		check("a finish keeps the facts of its tap", tapFacts(old), [53000, 50000, -3000, 41, 9000, 51]);
+		check("a fix reuses the times as they are", [...tapFacts(fix), fix.adjustedTime], [...tapFacts(old), old.adjustedTime]);
+
+		const { toWire } = await import("/judge/api.js");
+		const oldTap = {id: "o", tapTime: 50000, adjustedTime: null};
+		const oldFinish = {id: "of", kind: "finish", number: 7, tapTime: 40000, adjustedTime: null, clockGap: -700, madeAt: 41000, status: "not_sent", flag: null};
+		c = run(J.initial({waiting: [oldTap], outbox: [oldFinish], clockGap: -700}), measure(-3000, 80, ["o", "of"]));
+		check("what an earlier version recorded is left as it was", [c.waiting[0], c.outbox[0], J.needsCheck([...c.waiting, ...c.outbox])], [oldTap, oldFinish, false]);
+		check("and sent as it was", toWire(c.outbox[0]),
+			{id: "of", kind: "finish", number: 7, tap_time: "1970-01-01T00:00:40.000Z", adjusted_time: "", clock_gap_ms: -700});
+		c = run(c, {type: "open_waiting", id: "o"}, {type: "key", key: "8"}, {type: "confirm_finish", id: "o8", cancelId: "x", at: 60000},
+			{type: "fix_open", of: "of", returnTo: "list"}, {type: "key", key: "9"}, {type: "confirm_finish", id: "o79", cancelId: "x9", at: 61000});
+		check("its tap confirmed, and its finish fixed, keep the phone's time uncorrected",
+			c.outbox.filter(i => i.kind === "finish").map(toWire).map(w => [w.number, w.tap_time, w.phone_tap_time ?? null]),
+			[[7, "1970-01-01T00:00:40.000Z", null], [8, "1970-01-01T00:00:50.000Z", null], [79, "1970-01-01T00:00:40.000Z", null]]);
+		check("a count is on the laptop's clock", run(J.initial({clockGap: -3000}), {type: "nav", screen: "count"}, {type: "key", key: "7"},
+			{type: "count_field", field: "pieces"}, {type: "key", key: "4"}, {type: "confirm_count", id: "k", at: 50000}).outbox[0].madeAt, 53000);
 
 		const fresh = run(J.initial({clockGap: 300}), {type: "contest_seen", contestId: "A"});
 		check("a phone with no contest takes the laptop's", [fresh.contestId, J.foreignCount(J.initial(), "A")], ["A", 0]);

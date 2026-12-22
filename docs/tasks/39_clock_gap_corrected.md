@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: done; depends on: none; phones stamp finishes on the laptop's clock, and a time possibly corrected with a wrong gap is flagged
 Labels:
 
 # 39: The judges' clock gap is corrected automatically
@@ -34,10 +34,17 @@ Covered by tests, a phone ahead, a phone behind and a clock changed while offlin
 - Best done before `07_rehearsal`.
 
 ## State
-Not started.
+Done 2026-12-22.
 
 ## Open questions
 None. The thresholds and the flag were settled with the user on 2026-12-22.
 
 ## Outcome
-(filled when done)
+- The phone stamps each tap once with the gap it knows, and measures the gap again before sending the finish (an empty
+  batch, when no reply came since the tap). Two gaps more than 1 s apart, beyond their errors, give the flag.
+- Logged with each finish: `phone_tap_time`, whose absence means a finish of the old kind, `clock_gap_error_ms` and
+  `next_clock_gap`, beside `clock_gap_ms`.
+- Counts are stamped on the laptop's clock too, with nothing more logged and no flag.
+- `performance.now()` is used only to time round trips: it may stop while a phone sleeps, so it cannot tell a clock change.
+- A judge's row does not call an uncertain time "flagged": it says the finish is received and the organizer checks it.
+- Left out: a phone set to another time zone shows and reads times of day in its own zone, as before.

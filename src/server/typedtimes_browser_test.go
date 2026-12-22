@@ -65,7 +65,7 @@ func TestTheJudgesTypedTimeIsOnTheDayClosestToTheTap(t *testing.T) {
 				if _, err := cdp.Call(ctx, target, emulation.SetTimezoneOverride, emulation.SetTimezoneOverrideParams{TimezoneID: test.phoneInZone}); err != nil {
 					return err
 				}
-				script := fmt.Sprintf(`Date.now = () => %d; window.prompt = () => %q;`, test.tapped.UnixMilli(), test.typed)
+				script := fmt.Sprintf(`Date.now = () => %d; performance.now = () => 0; window.prompt = () => %q;`, test.tapped.UnixMilli(), test.typed)
 				_, err := cdp.Call(ctx, target, page.AddScriptToEvaluateOnNewDocument, page.AddScriptToEvaluateOnNewDocumentParams{Source: script})
 				return err
 			}))

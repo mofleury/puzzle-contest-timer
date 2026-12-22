@@ -62,6 +62,7 @@ h2 { margin: 18px 0 8px; font-size: 15px; text-transform: uppercase; letter-spac
 .b-flagged { background: #fde8e8; color: var(--bad); }
 .b-error, .b-invalid { background: var(--bad); color: #fff; }
 .flag { flex-basis: 100%; color: var(--bad); font-size: 14px; overflow-wrap: anywhere; }
+.flag.calm { color: var(--mute); }
 .actions { flex-basis: 100%; display: flex; gap: 6px; justify-content: flex-end; }
 .danger { color: var(--bad); }
 .armed { background: var(--bad); color: #fff; border-color: var(--bad); }

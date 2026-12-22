@@ -76,8 +76,16 @@ The moment a judge taps Finish for a team whose puzzle is complete; the team's n
 _Avoid_: Scan, completion, result
 
 **Judge tap time**:
-The judge's phone clock at the moment the judge taps Finish; it never changes.
+The moment the judge taps Finish, on the laptop's clock: the phone's own time corrected, once, with the clock gap known at the tap; it never changes. Finishes recorded before phones corrected their times keep the phone's own time.
 _Avoid_: Scan time, phone time, raw time
+
+**Clock gap**:
+How far a phone's clock is from the laptop's, said in words: phone ahead, or phone behind. In French: écart d'horloge.
+_Avoid_: Offset, drift, a signed number
+
+**Uncertain time**:
+The finish time of a phone whose clock gap changed around the tap, so that it may have been corrected with the wrong one; it counts until the organizer decides. In French: heure incertaine.
+_Avoid_: Wrong time, suspicious time
 
 **Finish time**:
 The time a finish counts with: the organizer's correction if any, else the time the judge adjusted before confirming, else the judge tap time.
@@ -108,7 +116,7 @@ A finish or a count, when what is said holds for both, whoever recorded it and w
 _Avoid_: Item, entry, record, result
 
 **Flag**:
-A mark on a report that needs the organizer's decision, such as a number already finished or a finish past the time limit; flagged reports are kept, never refused.
+A mark on a report that needs the organizer's decision, such as a number already finished, a finish past the time limit or an uncertain time; flagged reports are kept, never refused.
 _Avoid_: Error, rejection, warning
 
 **Correction**:

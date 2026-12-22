@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -85,6 +86,15 @@ func (j *simJudge) at(minutes float64) time.Time {
 func (j *simJudge) finish(number int, tap time.Time) {
 	f := item{"id": j.id(), "kind": "finish", "number": number, "tap_time": tap.Format(simTimeLayout), "clock_gap_ms": j.rng.IntN(800) - 400}
 	p := contest.FinishRecorded{FinishID: f["id"].(string), Number: number, TapTime: tap, ClockGapMS: f["clock_gap_ms"].(int), Judge: j.judgeID}
+	if j.rng.IntN(3) > 0 {
+		next := contest.ClockGap{MS: p.ClockGapMS, ErrorMS: 20}
+		if j.rng.IntN(5) == 0 {
+			next.MS += 5000
+		}
+		p.PhoneTapTime, p.ClockGapErrorMS, p.NextClockGap = tap.Add(time.Duration(p.ClockGapMS)*time.Millisecond), 30, next
+		f["phone_tap_time"], f["clock_gap_error_ms"] = p.PhoneTapTime.Format(simTimeLayout), 30
+		f["next_clock_gap"] = map[string]int{"ms": next.MS, "error_ms": next.ErrorMS}
+	}
 	if j.rng.IntN(5) == 0 {
 		p.AdjustedTime = tap.Add(-time.Second)
 		f["adjusted_time"] = p.AdjustedTime.Format(simTimeLayout)
@@ -341,6 +351,9 @@ func TestSimulatedJudgesGetEveryItemLoggedExactlyOnce(t *testing.T) {
 	}
 	if len(wantFlags) == 0 {
 		t.Error("no flag at all: the simulation does not exercise the flags")
+	}
+	if !slices.ContainsFunc(wantFlags, func(f contest.Flag) bool { return f.Code == contest.FlagUncertain }) {
+		t.Error("no uncertain time: the simulation does not exercise the clock gaps")
 	}
 	t.Logf("%d items, %d requests, %d flags", made, requests.Load(), len(wantFlags))
 }

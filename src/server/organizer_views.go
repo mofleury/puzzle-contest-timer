@@ -11,10 +11,6 @@ import (
 
 // The results exports, built from the state and the events (for arrival times).
 
-const (
-	clockGapLimitMS = 1000
-)
-
 // tapTimeIfChanged is the judge tap time, as elapsed time, of a finish whose time was adjusted or corrected.
 func tapTimeIfChanged(state contest.State, round contest.Round, finishID string) string {
 	finish, _ := state.Report(finishID)

@@ -322,30 +322,6 @@ func TestRestoreGoesBackToTheLocalPathOfTheForm(t *testing.T) {
 	}
 }
 
-func TestJudgesPanelShowsTheClockGapInRedBeyondOneSecond(t *testing.T) {
-	deps := newDeps(t)
-	start := liveContest(t, deps)
-	record(t, deps,
-		contest.JudgeSignedIn{JudgeID: "j1", Name: "Judith", TokenHash: "h1"},
-		contest.JudgeSignedIn{JudgeID: "j2", Name: "Paul", TokenHash: "h2"},
-		contest.JudgeSignedIn{JudgeID: "j3", Name: "Silent", TokenHash: "h3"},
-		contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(10 * time.Minute), ClockGapMS: 200, Judge: "j1"},
-		contest.FinishRecorded{FinishID: "f2", Number: 2, TapTime: start.Add(11 * time.Minute), ClockGapMS: -1500, Judge: "j1"},
-		contest.FinishRecorded{FinishID: "f3", Number: 3, TapTime: start.Add(12 * time.Minute), ClockGapMS: 900, Judge: "j2"},
-		contest.CountRecorded{ID: "c1", Number: 3, Pieces: 5, Mode: contest.CountPlaced, Judge: "j2", CountedAt: start},
-	)
-	router := server.NewLocalhostRouter(deps)
-	res := get(t, router, "/judges/part/table")
-	body := res.Body.String()
-	assertPage(t, res, http.StatusOK, "Judith", "Paul", "Silent", `action="/judges/j1/sign-out"`, "Last message", "Clock gap", "-1.5 s", "&#43;0.9 s", "Nothing yet", "set the phone&#39;s time to automatic")
-	if n := strings.Count(body, "clock-gap-bad"); n != 1 || !strings.Contains(body, `<span class="clock-gap clock-gap-bad">-1.5 s</span>`) {
-		t.Errorf("%d red gaps, want only -1.5 s:\n%s", n, pageInfo(t, body))
-	}
-	if !strings.Contains(body, "<td>2</td>") {
-		t.Errorf("no report count of 2:\n%s", pageInfo(t, body))
-	}
-}
-
 func TestJudgesTableCountsWhatTheirJudgeDidNotCancel(t *testing.T) {
 	deps := newDeps(t)
 	start := liveContest(t, deps)

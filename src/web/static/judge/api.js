@@ -11,6 +11,7 @@ async function call(path, { method = "GET", token = "", body } = {}) {
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const sentAt = Date.now();
+  const sentTick = performance.now();
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), replyTimeoutMs);
   try {
@@ -19,10 +20,13 @@ async function call(path, { method = "GET", token = "", body } = {}) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const phoneAt = Date.now();
+    // The longer of the two: a clock set back during the call shortens the first, a phone asleep may stop the second,
+    // and a round trip taken for shorter than it was would pass a bad measure of the clock gap for a good one.
+    const rtt = Math.max(phoneAt - sentAt, performance.now() - sentTick);
     if (res.headers.get(appHeader) !== "1") throw new Error(`not from the app: HTTP ${res.status}`);
     let json = null;
     try { json = await res.json(); } catch { json = null; }
-    return { status: res.status, body: json, rtt: phoneAt - sentAt, phoneAt };
+    return { status: res.status, body: json, rtt, phoneAt };
   } finally {
     clearTimeout(timer);
   }
@@ -41,7 +45,10 @@ export function toWire(item) {
   switch (item.kind) {
     case "finish":
       return { id: item.id, kind: "finish", number: item.number, tap_time: iso(item.tapTime),
-        adjusted_time: item.adjustedTime == null ? "" : iso(item.adjustedTime), clock_gap_ms: item.clockGap };
+        adjusted_time: item.adjustedTime == null ? "" : iso(item.adjustedTime), clock_gap_ms: item.clockGap,
+        ...(item.phoneTapTime == null ? {} : { phone_tap_time: iso(item.phoneTapTime),
+          clock_gap_error_ms: item.clockGapError,
+          next_clock_gap: { ms: item.nextClockGap, error_ms: item.nextClockGapError } }) };
     case "cancel":
       return { id: item.id, kind: "cancel", finish_id: item.of };
     case "count":

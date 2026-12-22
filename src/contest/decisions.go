@@ -37,6 +37,7 @@ func (s *State) settleReports() {
 			case FinishNumberCorrected:
 				r.Number = p.Number
 			case FinishTimeCorrected:
+				r.UncertainTime = r.UncertainTime && p.Time.Equal(r.Time)
 				r.Time, r.TimeChanged = p.Time, true
 			}
 		}
@@ -198,7 +199,7 @@ func (p FinishTimeCorrected) apply(state *State, at time.Time) {
 	state.storeDecision(at, p)
 }
 
-// ReportAccepted accepts one version of a late finish or an early count.
+// ReportAccepted accepts one version of a finish, late or of uncertain time, or of an early count.
 type ReportAccepted struct {
 	ReportID string `json:"item_id"`
 	Version  string `json:"version"`
@@ -215,8 +216,7 @@ func (p ReportAccepted) apply(state *State, at time.Time) {
 	state.storeDecision(at, p)
 }
 
-// ReportAcceptanceWithdrawn takes back the acceptance of one version of a late finish or an early count: it is flagged
-// again.
+// ReportAcceptanceWithdrawn takes back the acceptance of one version of a finish or count: it is flagged again.
 type ReportAcceptanceWithdrawn struct {
 	ReportID string `json:"item_id"`
 	Version  string `json:"version"`

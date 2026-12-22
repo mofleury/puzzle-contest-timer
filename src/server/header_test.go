@@ -55,7 +55,7 @@ func TestHeaderStatusLeadsToWhereEachThingIsHandled(t *testing.T) {
 
 	record(t, deps,
 		contest.JudgeSignedIn{JudgeID: "j1", Name: "Judith", TokenHash: "h1"},
-		contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), ClockGapMS: -1500, Judge: "j1"},
+		contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), ClockGapMS: -61_000, Judge: "j1"},
 	)
 	assertPage(t, get(t, router, "/header/status"), http.StatusOK, `href="/#todo" title="To do: 2"`, `href="/judges#judge-j1" title="Clock off: Judith"`)
 	assertPage(t, get(t, router, "/judges"), http.StatusOK, `<tr id="judge-j1">`, `id="judges"`, `id="tunnel"`)
@@ -63,7 +63,7 @@ func TestHeaderStatusLeadsToWhereEachThingIsHandled(t *testing.T) {
 
 	record(t, deps,
 		contest.JudgeSignedIn{JudgeID: "j2", Name: "Jules", TokenHash: "h2"},
-		contest.FinishRecorded{FinishID: "f2", Number: 2, TapTime: start.Add(20 * time.Minute), ClockGapMS: 2000, Judge: "j2"},
+		contest.FinishRecorded{FinishID: "f2", Number: 2, TapTime: start.Add(20 * time.Minute), ClockGapMS: 62_000, Judge: "j2"},
 	)
 	assertPage(t, get(t, router, "/header/status?lang=fr"), http.StatusOK, `href="/judges#judges" title="2 horloges décalées"`, "À faire : 2", "Sans tunnel")
 }

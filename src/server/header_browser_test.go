@@ -69,7 +69,7 @@ func TestHeaderKeepsOneRowAndItsStatusKeepsItsSize(t *testing.T) {
 
 	record(t, deps,
 		contest.JudgeSignedIn{JudgeID: "j1", Name: "Jean-Baptiste Delacroix-Montandon", TokenHash: "h1"},
-		contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), ClockGapMS: 4500, Judge: "j1"},
+		contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), ClockGapMS: 64_500, Judge: "j1"},
 	)
 	for _, width := range []int{1024, 1600} {
 		for _, lang := range []string{"fr", "en"} {

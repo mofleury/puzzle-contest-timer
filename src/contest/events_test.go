@@ -19,6 +19,7 @@ func TestEveryKindOfEventSurvivesTheLogAndStatesItsFacts(t *testing.T) {
 		{RoundStartCorrected{RoundID: "r1", StartedAt: at, Note: "n"}, Facts{RoundID: "r1", Author: Organizer, Note: "n"}},
 		{FinishRecorded{FinishID: "f1", Number: 1, TapTime: at, ClockGapMS: 20, Judge: "j1"}, Facts{ReportID: "f1", Author: "j1"}},
 		{FinishRecorded{FinishID: "f1", Number: 1, TapTime: at, AdjustedTime: at.Add(-time.Minute), Judge: "j1"}, Facts{ReportID: "f1", Author: "j1"}},
+		{FinishRecorded{FinishID: "f1", Number: 1, TapTime: at, ClockGapMS: -3000, PhoneTapTime: at.Add(-3 * time.Second), ClockGapErrorMS: 20, NextClockGap: ClockGap{MS: 0, ErrorMS: 30}, Judge: "j1"}, Facts{ReportID: "f1", Author: "j1"}},
 		{FinishCancelled{ID: "x1", FinishID: "f1", Judge: "j1"}, Facts{ReportID: "f1", Author: "j1"}},
 		{CountRecorded{ID: "k1", Number: 2, Pieces: 40, Mode: CountPlaced, Judge: "j1", CountedAt: at}, Facts{ReportID: "k1", Author: "j1"}},
 		{FinishDiscarded{FinishID: "f1", Note: "n"}, Facts{ReportID: "f1", Author: Organizer, Note: "n", Decision: DecisionDiscard}},

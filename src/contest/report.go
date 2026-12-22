@@ -26,6 +26,12 @@ type Report struct {
 	TapTime time.Time
 	// TimeChanged tells a time adjusted by the judge or corrected, even back to its first value.
 	TimeChanged bool
+	// PhoneTapTime, ClockGap and NextClockGap are as in FinishRecorded.
+	PhoneTapTime           time.Time
+	ClockGap, NextClockGap ClockGap
+	// UncertainTime tells a finish time possibly corrected with a wrong clock gap. A time the organizer corrected is
+	// certain, unless it is the recorded one put back by an Undo.
+	UncertainTime bool
 	// RecordedAt is the laptop time of the event that recorded the report.
 	RecordedAt time.Time
 	// Pieces and Mode are a count's only.

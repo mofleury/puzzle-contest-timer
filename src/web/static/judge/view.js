@@ -150,14 +150,17 @@ function itemRow(s, i, ui) {
       <div class="small">${names} · ${esc(t("counted_at", { time: timeOfDay(i.madeAt) }))}</div>`;
   }
   const live = i.kind === "finish" && !gone;
+  // The phone's clock is no mistake of the judge's: said calmly, as a finish that is sent.
+  const isClockDoubt = i.flag?.code === "uncertain";
+  const status = isClockDoubt ? "sent" : i.status;
   const armed = ui.armed === `cancel:${i.id}`;
   return `<div class="row item ${gone ? "gone" : ""}" data-item="${esc(i.id)}">
     <div class="grow">${what}</div>
     <div class="marks">
-      <span class="badge b-${esc(i.status)}">${esc(t(`status_${i.status}`))}</span>
+      <span class="badge b-${esc(status)}">${esc(t(`status_${status}`))}</span>
       ${gone ? `<span class="small">${esc(gone)}</span>` : ""}
     </div>
-    ${i.flag ? `<div class="flag">⚑ ${esc(flagText(i.flag, ui))}</div>` : ""}
+    ${i.flag ? `<div class="flag ${isClockDoubt ? "calm" : ""}">${isClockDoubt ? "" : "⚑ "}${esc(flagText(i.flag, ui))}</div>` : ""}
     ${i.status === "error" || i.status === "invalid" ? `<div class="flag">${esc(t("error_line"))}</div>` : ""}
     ${live ? `<div class="actions">
       <button data-act="fix" data-id="${esc(i.id)}">${esc(t("fix"))}</button>
@@ -185,6 +188,8 @@ export function flagText(flag, ui) {
         : t("flag_early_not_started", { round });
     case "beforeStart":
       return t("flag_before_start", { round, time: flag.start ? timeOfDay(Date.parse(flag.start)) : "" });
+    case "uncertain":
+      return t("flag_uncertain");
     case "hasFinish":
       return t("flag_has_finish", { number: flag.number, judge: by, time: otherTime });
     case "counted":

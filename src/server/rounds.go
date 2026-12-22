@@ -198,6 +198,17 @@ type flagRow struct {
 	Start      string
 	LimitEnd   string
 	Other      flagOtherRow
+	// Clock is set when the finish time is uncertain, whatever the flag.
+	Clock *clockDoubt
+}
+
+// clockDoubt is a finish whose phone's clock may have moved before the tap: the gap its time was corrected with, the
+// one measured next and the tap time that one would give.
+type clockDoubt struct {
+	PhoneTime string
+	Gap       string
+	NextGap   string
+	TapTime   string
 }
 
 type flagOtherRow struct {
@@ -257,6 +268,13 @@ func (h handlers) flagLine(lang string, state contest.State, names map[int]strin
 			ReportID: f.Other.ReportID, Judge: h.judgeName(lang, state, f.Other.Judge), Time: laptopClock(f.Other.Time),
 			Elapsed: clockText(f.Other.Elapsed), Pieces: f.Other.Pieces, Mode: f.Other.Mode,
 		},
+	}
+	if report.UncertainTime {
+		row.Clock = &clockDoubt{
+			PhoneTime: laptopClock(report.PhoneTapTime),
+			Gap:       h.clockGapWords(lang, report.ClockGap), NextGap: h.clockGapWords(lang, report.NextClockGap),
+			TapTime: laptopClock(report.PhoneTapTime.Add(-report.NextClockGap.Duration())),
+		}
 	}
 	if f.Code == contest.FlagUnknown {
 		row.AddTeam = "/setup/teams?team=new&number=" + strconv.Itoa(f.Number)

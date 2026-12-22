@@ -79,7 +79,6 @@ function newId() {
 
 function issues() {
   const lines = [];
-  if (Judge.clockOff(state)) lines.push({ text: texts.t("clock_off", { n: Judge.clockGapSeconds(state) }) });
   if (Judge.laptopUnreachable(state)) lines.push({ text: texts.t("laptop_unreachable") });
   if (otherContestDeleted && !form) {
     lines.push({ text: texts.tn("other_contest_deleted", otherContestDeleted), act: "dismiss_notice", button: texts.t("dismiss") });
@@ -89,7 +88,7 @@ function issues() {
 }
 
 function ui() {
-  return { texts, contest: contestView(contest?.data), name: signIn?.name ?? "", armed, now: Date.now(), issues: issues() };
+  return { texts, contest: contestView(contest?.data), name: signIn?.name ?? "", armed, now: Judge.laptopTime(state, Date.now()), issues: issues() };
 }
 
 // A render replaces the buttons; one landing between a press and its release would swallow the tap, so it waits.
@@ -235,12 +234,15 @@ async function keepContest(reply) {
   render();
 }
 
-function laptopTimeOf(reply) {
-  return Date.parse(reply.body?.laptop_time);
+// What a reply says of the clocks. taps are those unchecked when the call was made: a measure tells nothing of the taps
+// made since.
+function measureOf(reply, taps) {
+  return { laptopTime: Date.parse(reply.body?.laptop_time), rtt: reply.rtt, phoneAt: reply.phoneAt, taps };
 }
 
 async function refreshContest() {
   if (!signIn) return;
+  const taps = Judge.unchecked(state);
   let reply;
   try {
     reply = await api.fetchContest(signIn.token);
@@ -248,7 +250,7 @@ async function refreshContest() {
     await dispatch({ type: "unreachable", at: Date.now() });
     return;
   }
-  await dispatch({ type: "clock", laptopTime: laptopTimeOf(reply), rtt: reply.rtt, phoneAt: reply.phoneAt });
+  await dispatch({ type: "clock", ...measureOf(reply, taps) });
   if (reply.status === 401) {
     signedOut = true;
     render();
@@ -271,35 +273,57 @@ const send = () => sender.send();
 
 // sendOnce sends what is unsent in one batch. True when items queued meanwhile are left to send.
 async function sendOnce() {
-  const items = Judge.unsent(state);
+  const ids = new Set(Judge.unsent(state).map(i => i.id));
+  let taken = false;
   await dispatch({ type: "send_started" });
+  try {
+    taken = await checkAndSend(ids);
+  } finally {
+    await dispatch({ type: "send_ended" });
+  }
+  return taken && Judge.unsent(state).some(i => !ids.has(i.id));
+}
+
+async function checkAndSend(ids) {
+  const itemsToSend = () => Judge.unsent(state).filter(i => ids.has(i.id));
+  // An empty batch is the lightest call that measures the clock gap.
+  if (Judge.needsCheck(itemsToSend()) && !await sendItems([])) return false;
+  const items = itemsToSend();
+  // Still unchecked: the phone could not save the check.
+  if (Judge.needsCheck(items)) return false;
+  return items.length === 0 || sendItems(items);
+}
+
+// False when the laptop did not take the batch.
+async function sendItems(items) {
+  const taps = Judge.unchecked(state);
   let reply;
   try {
     reply = await api.sendBatch(signIn.token, items, contest?.dataVersion ?? "");
   } catch {
-    await dispatch({ type: "send_failed", at: Date.now() });
+    await dispatch({ type: "unreachable", at: Date.now() });
     return false;
   }
   if (reply.status === 401) {
     signedOut = true;
-    await dispatch({ type: "reply", results: {}, laptopTime: laptopTimeOf(reply), rtt: reply.rtt, phoneAt: reply.phoneAt });
+    await dispatch({ type: "clock", ...measureOf(reply, taps) });
     return false;
   }
   if (reply.status !== 200 || !reply.body?.results) {
-    await dispatch({ type: "send_failed", at: Date.now() });
+    await dispatch({ type: "unreachable", at: Date.now() });
     return false;
   }
   const results = reply.body.results;
-  signedOut = Object.values(results).some(r => r.status === "signed_out");
-  await dispatch({ type: "reply", results, laptopTime: laptopTimeOf(reply), rtt: reply.rtt, phoneAt: reply.phoneAt });
+  if (items.length > 0) signedOut = Object.values(results).some(r => r.status === "signed_out");
+  await dispatch({ type: "reply", results, ...measureOf(reply, taps) });
   await keepContest(reply);
-  const sentIds = new Set(items.map(i => i.id));
-  return Judge.unsent(state).some(i => !sentIds.has(i.id));
+  return true;
 }
 
 async function submitSignIn(name, pin) {
   form = { ...form, name, pin, busy: true, error: "" };
   render();
+  const taps = Judge.unchecked(state);
   let reply;
   try {
     reply = await api.signIn(name, pin);
@@ -320,6 +344,7 @@ async function submitSignIn(name, pin) {
     render();
     return;
   }
+  await dispatch({ type: "clock", ...measureOf(reply, taps) });
   const next = { token: reply.body.token, judgeId: reply.body.judge_id, name: reply.body.name, contestId: reply.body.contest_id, pin };
   try {
     await store.saveSignIn(next);
@@ -385,8 +410,8 @@ root.addEventListener("click", event => {
     case "signin_cancel": form = null; render(); break;
     case "send": send(); break;
     case "tap": {
-      const at = Date.now();
-      dispatch({ type: "tap", id: newId(), at }, () => toast(t("toast_tap", { time: timeOfDay(at) })));
+      dispatch({ type: "tap", id: newId(), at: Date.now() },
+        next => toast(t("toast_tap", { time: timeOfDay(next.waiting.at(-1).tapTime) })));
       break;
     }
     case "open": dispatch({ type: "open_waiting", id }); break;

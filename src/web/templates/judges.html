@@ -126,7 +126,7 @@
       <td class="judge-name"><strong class="ellipsis" title="{{.Name}}">{{.Name}}</strong>
         <span class="muted">{{with .Route}}{{.}} · {{end}}{{t "judges.signed_in_at" "time" .SignedInAt}}</span></td>
       <td>{{if .LastMessage}}{{.LastMessage}}{{else}}{{t "judges.nothing_yet"}}{{end}}</td>
-      <td>{{if .HasGap}}<span class="clock-gap{{if .ClockGapBad}} clock-gap-bad{{end}}">{{.ClockGap}}</span>{{if .ClockGapBad}}<span class="muted clock-hint">{{t "judges.clock_hint"}}</span>{{end}}{{else}}-{{end}}</td>
+      <td>{{if .ClockGap}}<span class="clock-gap{{if .ClockAlert}} clock-gap-bad{{end}}">{{.ClockGap}}</span>{{with .ClockAlert}}<span class="muted clock-hint">{{.}}</span>{{end}}{{else}}-{{end}}</td>
       <td>{{.Reports}}</td>
       <td class="judge-actions">
         <button type="button" data-open-dialog="sign-out-{{.ID}}">{{t "judges.sign_out"}}</button>

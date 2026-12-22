@@ -88,8 +88,26 @@ may be lost and every decision is traced; the setup needs editing, CSV round tri
 
 ## Timing
 
-- A round's start is stamped by the laptop clock; finishes by the judge's phone clock. No clock offset is applied:
-  every reply carries the laptop's time and the judge page asks to turn on automatic date and time beyond 1 s of gap.
+- Every time is the laptop's. A round's start is stamped by the laptop; a finish or a count by the phone, which knows how
+  far its own clock is from the laptop's: every reply carries the laptop's time. Why correct, when automatic date and
+  time was asked for before: a gap in seconds meant nothing to the organizer or the judges, and nobody should have a
+  clock to set during a contest.
+- **The phone corrects each tap once, at the tap**, with the gap it knows then, offline too. A later measure never moves a
+  time the judge has seen, and a fix of a finish reuses its times. The page shows the laptop's time, so a time typed or
+  adjusted is on that clock too.
+- **A measure is off by half its round trip at most**, and carries that error. One less precise than the gap known, and
+  that does not contradict it, does not replace it; two measures show that a clock moved only beyond their errors.
+- **Each finish is checked before it is sent**: the gap is measured once more after the tap, by an empty batch when no
+  other reply came meanwhile. If the two gaps differ by more than 1 s beyond their errors, the phone's clock changed
+  between them, maybe before the tap: the finish time is uncertain. Why on every send and not only after a cut: a clock
+  may change at any time, and the browser's own steady timer, which may stop while a phone sleeps, cannot tell a change
+  from a sleep. Tapping never waits for it. The check goes with the finish and never changes after, so a resend stays
+  identical.
+- Not caught: a clock changed and changed back between two measures, a change hidden in the error of a slow reply, and a
+  time typed on a phone set to another time zone than the laptop's. A count's time is corrected but not checked: it only
+  tells an early count and the latest one.
+- The log keeps, with each finish, the phone's own time at the tap, the gap applied and the one measured next. A finish
+  without the phone's own time was recorded before phones corrected anything: its times are never corrected afterwards.
 - The judge may adjust the time before confirming only; the judge tap time never changes and every value stays in
   the log.
 - Nobody types a date: a typed time is on the day that puts it closest to a reference, on the laptop and on the phone.
@@ -125,6 +143,13 @@ correction back, an acceptance withdrawn): the log never loses what was decided.
 A flag clears when the facts change (a start correction, a team added) or when the organizer decides; there is no
 "flag raised" or "flag resolved" event.
 
+- **A report has one flag at most**, the first that applies: unknown number, before the start, number already finished,
+  past the time limit, then uncertain time. What keeps a finish out of the ranking comes before what only casts a doubt
+  on one that counts. Whatever its flag, the line of a finish with an uncertain time says so, since accepting it accepts
+  its time too.
+- An uncertain time counts until decided: it is wrong only if the clock changed before the tap, and the line gives the
+  time the other gap would make. A time the organizer corrects is certain; an Undo back to the recorded one is not.
+
 ## Organizer views
 
 Split by the organizer's jobs, not by kind of data: Rounds, Judges and devices, Log, Setup, under one shared header.
@@ -156,6 +181,9 @@ with three variants.
   added only in their own tab, so a typo in a team panel cannot create a duplicate person. A team edit is never
   dropped silently: leaving it asks Save / Discard / Keep editing (saving on its own would skip the whole-team check,
   and drafts kept per team would pile up unseen).
+- **Clock gaps are said in words** ("phone 1 s behind, corrected"), and alert no one while they are corrected. Only a gap
+  over 1 minute, or one that moved between the judge's last two measures, is pointed out, there and in the header: the
+  finish times deserve a look. The laptop knows only the gaps that come with finishes.
 - **Judges and devices** shows one QR code at a time (a phone camera picks up the first code it sees), routes always
   in the same order, a colour per network. No "silent judge" status: phones send only when they have something to
   send, so any threshold would alarm every round; a keep-alive was set aside (it spends tunnel traffic).
@@ -173,7 +201,10 @@ with three variants.
 - The phone keeps the contest ID with its outbox and deletes an outbox of another contest: it can never be sent, and
   sent to the new contest its numbers would land on other teams. Phones reach every contest at the same address.
 - IDs come from `crypto.getRandomValues()`: `randomUUID` needs a secure context, which the local network lacks.
-- Nothing is sent while the outbox is empty: no polling (see the free plan's limits in [Tunnel](#tunnel)).
+- Nothing is sent while the outbox is empty: no polling (see the free plan's limits in [Tunnel](#tunnel)). A finish may
+  take two requests, one to check the clock gap ([Timing](#timing)).
+- The judge's own list shows an uncertain time as sent, with a plain line saying that the organizer checks it: the phone's
+  clock is no mistake of the judge's.
 - No Home Screen icon: judges stay in their browser tab and reopen the link or the QR code.
 - Offline support is on in every configuration: the outbox and resending work on every route. The service worker
   (reloading the page offline) is registered wherever the browser allows one, a secure context: the tunnel, or the

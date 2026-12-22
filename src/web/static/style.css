@@ -378,6 +378,7 @@ body.organizer main {
 }
 
 .clock-gap-bad {
+  display: inline-block;
   background: #c00;
   color: #fff;
   font-weight: bold;
@@ -477,11 +478,11 @@ body.judges-view main {
 }
 
 .judges-table th:nth-child(2) {
-  width: 9rem;
+  width: 8rem;
 }
 
 .judges-table th:nth-child(3) {
-  width: 10rem;
+  width: 13rem;
 }
 
 .judges-table th:nth-child(4) {

@@ -93,7 +93,7 @@ func (h handlers) headerStatus(lang string, store *contest.Store, state contest.
 	status.TunnelText = h.tr(lang, "tunnel.status."+status.Tunnel)
 	var off []judgeRow
 	for _, row := range h.newJudgesView(lang, state, store.Events(), h.Now()).Rows {
-		if row.ClockGapBad {
+		if row.ClockAlert != "" {
 			off = append(off, row)
 		}
 	}

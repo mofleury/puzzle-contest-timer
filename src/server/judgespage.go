@@ -22,6 +22,8 @@ const (
 	// screenShowingFor is how long after its last fetch a big screen still counts as showing: longer than the
 	// tunnel's 10 s refresh.
 	screenShowingFor = 30 * time.Second
+	// maxUsualClockGap is the gap beyond which a phone is pointed out, though its times are corrected.
+	maxUsualClockGap = time.Minute
 )
 
 type judgesPage struct {
@@ -286,16 +288,15 @@ type judgeRow struct {
 	SignedInAt  string
 	LastMessage string
 	ClockGap    string
-	ClockGapBad bool
-	HasGap      bool
-	Reports     int
+	// ClockAlert says what is unusual with the phone's clock, empty when nothing is.
+	ClockAlert string
+	Reports    int
 }
 
 func (h handlers) newJudgesView(lang string, state contest.State, events []contest.Event, now time.Time) judgesView {
 	type seen struct {
 		last   time.Time
-		gapMS  int
-		hasGap bool
+		finish *contest.FinishRecorded
 	}
 	byJudge := map[string]*seen{}
 	touch := func(judge string, at time.Time) *seen {
@@ -312,8 +313,7 @@ func (h handlers) newJudgesView(lang string, state contest.State, events []conte
 	for _, e := range events {
 		switch p := e.Payload.(type) {
 		case contest.FinishRecorded:
-			s := touch(p.Judge, e.At)
-			s.gapMS, s.hasGap = p.ClockGapMS, true
+			touch(p.Judge, e.At).finish = &p
 		case contest.FinishCancelled:
 			touch(p.Judge, e.At)
 		case contest.CountRecorded:
@@ -335,13 +335,51 @@ func (h handlers) newJudgesView(lang string, state contest.State, events []conte
 		}
 		if s := byJudge[judge.ID]; s != nil {
 			row.LastMessage = h.ago(lang, now.Sub(s.last))
-			if s.hasGap {
-				row.HasGap = true
-				row.ClockGap = fmt.Sprintf("%+.1f s", float64(s.gapMS)/1000)
-				row.ClockGapBad = s.gapMS > clockGapLimitMS || s.gapMS < -clockGapLimitMS
+			if s.finish != nil {
+				row.ClockGap, row.ClockAlert = h.clockOf(lang, *s.finish)
 			}
 		}
 		view.Rows = append(view.Rows, row)
 	}
 	return view
+}
+
+// clockOf words the clock gap of a phone at its last finish, and what is unusual with it, if anything.
+func (h handlers) clockOf(lang string, p contest.FinishRecorded) (gap, alert string) {
+	latest := p.ClockGap().Latest(p.NextClockGap)
+	gap = h.clockGapWords(lang, latest)
+	if p.ClockCorrected() && wholeSeconds(latest) != 0 {
+		gap = h.tr(lang, "clock.corrected", "gap", gap)
+	}
+	switch {
+	case p.ClockMoved():
+		alert = h.tr(lang, "judges.clock_moved")
+	case latest.Duration().Abs() > maxUsualClockGap:
+		alert = h.tr(lang, "judges.clock_far")
+	}
+	return gap, alert
+}
+
+func wholeSeconds(gap contest.ClockGap) time.Duration { return gap.Duration().Round(time.Second) }
+
+// clockGapWords never gives a signed number: nobody could tell which clock it was about.
+func (h handlers) clockGapWords(lang string, gap contest.ClockGap) string {
+	switch d := wholeSeconds(gap); {
+	case d > 0:
+		return h.tr(lang, "clock.ahead", "gap", gapLength(d))
+	case d < 0:
+		return h.tr(lang, "clock.behind", "gap", gapLength(-d))
+	}
+	return h.tr(lang, "clock.right")
+}
+
+func gapLength(d time.Duration) string {
+	hours, minutes, seconds := int(d/time.Hour), int(d/time.Minute)%60, int(d/time.Second)%60
+	switch {
+	case hours > 0:
+		return fmt.Sprintf("%d\u00a0h %d\u00a0min", hours, minutes)
+	case minutes > 0:
+		return fmt.Sprintf("%d\u00a0min %d\u00a0s", minutes, seconds)
+	}
+	return fmt.Sprintf("%d\u00a0s", seconds)
 }

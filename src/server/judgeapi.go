@@ -230,10 +230,14 @@ type batchItem struct {
 	TapTime      string `json:"tap_time"`
 	AdjustedTime string `json:"adjusted_time"`
 	ClockGapMS   int    `json:"clock_gap_ms"`
-	FinishID     string `json:"finish_id"`
-	Pieces       *int   `json:"pieces"`
-	Mode         string `json:"mode"`
-	CountedAt    string `json:"counted_at"`
+	// PhoneTapTime and the two fields after it come only from phones that correct their times.
+	PhoneTapTime    string           `json:"phone_tap_time"`
+	ClockGapErrorMS int              `json:"clock_gap_error_ms"`
+	NextClockGap    contest.ClockGap `json:"next_clock_gap"`
+	FinishID        string           `json:"finish_id"`
+	Pieces          *int             `json:"pieces"`
+	Mode            string           `json:"mode"`
+	CountedAt       string           `json:"counted_at"`
 }
 
 type itemResult struct {
@@ -361,13 +365,21 @@ func parseItem(raw json.RawMessage) message {
 		if item.AdjustedTime != "" {
 			adjusted, adjustedOK = parseAPITime(item.AdjustedTime)
 		}
-		if item.Number > 0 && tapOK && adjustedOK {
+		var phoneTap time.Time
+		phoneTapOK := true
+		if item.PhoneTapTime != "" {
+			phoneTap, phoneTapOK = parseAPITime(item.PhoneTapTime)
+		}
+		if item.Number > 0 && tapOK && adjustedOK && phoneTapOK {
 			m.payload = contest.FinishRecorded{
-				FinishID:     item.ID,
-				Number:       item.Number,
-				TapTime:      tap,
-				AdjustedTime: adjusted,
-				ClockGapMS:   item.ClockGapMS,
+				FinishID:        item.ID,
+				Number:          item.Number,
+				TapTime:         tap,
+				AdjustedTime:    adjusted,
+				ClockGapMS:      item.ClockGapMS,
+				PhoneTapTime:    phoneTap,
+				ClockGapErrorMS: item.ClockGapErrorMS,
+				NextClockGap:    item.NextClockGap,
 			}
 		}
 	case "cancel":

@@ -1,5 +1,12 @@
-// The judge page's logic, pure: reduce(state, action) gives the next state. Times are epoch milliseconds of the
-// phone's clock. Only waiting, outbox and clockGap outlive the page (see persisted); the rest is the screen.
+// The judge page's logic, pure: reduce(state, action) gives the next state. Actions carry the phone's time, a tap is
+// put on the laptop's clock once, with the clock gap known then, and every time kept is the laptop's but phoneTapTime.
+// Times are epoch milliseconds; gaps are milliseconds, phone minus laptop. What outlives the page is in persisted; the
+// rest is the screen.
+//
+// A tap with no phoneTapTime was recorded by a version of the page that corrected nothing: its times stay as they are.
+
+// Of a gap saved by such a version, or never measured: no reply was awaited longer than twice this.
+const unknownGapError = 5000;
 
 export function initial(saved = {}) {
   return {
@@ -11,16 +18,20 @@ export function initial(saved = {}) {
     fixing: null,
     draft: { number: "", countNumber: "", pieces: "", mode: "placed", field: "number" },
     clockGap: saved.clockGap ?? 0,
+    clockGapError: saved.clockGapError ?? unknownGapError,
     lastReplyAt: null,
     lastFailAt: null,
     sending: false,
   };
 }
 
-export const persisted = s => ({ waiting: s.waiting, outbox: s.outbox, clockGap: s.clockGap, contestId: s.contestId });
+export const persisted = s => ({ waiting: s.waiting, outbox: s.outbox, clockGap: s.clockGap,
+  clockGapError: s.clockGapError, contestId: s.contestId });
 
-export const persistedChanged = (a, b) =>
-  a.waiting !== b.waiting || a.outbox !== b.outbox || a.clockGap !== b.clockGap || a.contestId !== b.contestId;
+export const persistedChanged = (a, b) => {
+  const [before, after] = [persisted(a), persisted(b)];
+  return Object.keys(after).some(key => before[key] !== after[key]);
+};
 
 // What the phone holds of another contest, or of none it knows: sent to this one, its numbers would land on other
 // teams.
@@ -36,10 +47,12 @@ export const current = s => (s.editing === "fix" ? s.fixing : s.waiting.find(w =
 export const oldestWaiting = s => [...s.waiting].sort((a, b) => a.tapTime - b.tapTime)[0];
 export const liveFinishFor = (s, number, except = null) => s.outbox.find(i =>
   i.kind === "finish" && i.number === number && i.id !== except && !isCancelled(s, i.id));
-// Beyond this gap the phone asks for automatic date and time; the laptop accepts finishes within it.
-const maxClockGapMs = 1000;
-export const clockOff = s => Math.abs(s.clockGap) > maxClockGapMs;
-export const clockGapSeconds = s => Math.round(Math.abs(s.clockGap) / 1000);
+export const laptopTime = (s, phoneTime) => phoneTime - s.clockGap;
+// A tap is unchecked until the clock gap is measured after it, which tells whether the phone's clock moved. A finish is
+// sent only once checked, and nothing it says changes after that: the laptop refuses a resend that differs.
+const isUnchecked = w => w.phoneTapTime != null && w.nextClockGapError == null;
+export const unchecked = s => [...s.waiting, ...s.outbox].filter(isUnchecked).map(w => w.id);
+export const needsCheck = items => items.some(isUnchecked);
 // The last contact failed (no reply, too late, or not from the app) and none came back since.
 export const laptopUnreachable = s => s.lastFailAt !== null;
 export const latestCountFor = (s, number) => s.outbox.findLast(i => i.kind === "count" && i.number === number);
@@ -52,9 +65,11 @@ export function reduce(s, a) {
   switch (a.type) {
     case "contest_seen":
       if (s.contestId === a.contestId) return s;
-      return { ...initial({ clockGap: s.clockGap }), contestId: a.contestId, lastFailAt: s.lastFailAt };
+      return { ...initial({ clockGap: s.clockGap, clockGapError: s.clockGapError }), contestId: a.contestId,
+        lastFailAt: s.lastFailAt, sending: s.sending };
     case "tap":
-      return { ...s, waiting: [...s.waiting, { id: a.id, tapTime: a.at, adjustedTime: null }] };
+      return { ...s, waiting: [...s.waiting, { id: a.id, tapTime: laptopTime(s, a.at), adjustedTime: null,
+        phoneTapTime: a.at, clockGap: s.clockGap, clockGapError: s.clockGapError }] };
     case "open_waiting":
       return openNumber(s, a.id);
     case "delete_waiting": {
@@ -81,11 +96,12 @@ export function reduce(s, a) {
     case "confirm_finish": {
       const w = current(s);
       if (!w || !(+d.number > 0)) return s;
-      const item = { id: a.id, kind: "finish", number: +d.number, tapTime: w.tapTime,
-        adjustedTime: w.adjustedTime, clockGap: s.clockGap, madeAt: a.at, status: "not_sent", flag: null };
+      const tap = s.editing === "fix" ? finishOf(s, w.of) : w;
+      const item = { ...stampOf(tap), adjustedTime: w.adjustedTime, clockGap: tap.clockGap ?? s.clockGap,
+        id: a.id, kind: "finish", number: +d.number, madeAt: laptopTime(s, a.at), status: "not_sent", flag: null };
       if (s.editing === "fix") {
-        // A fix is a cancel of the old finish plus a new finish with the same judge tap time, queued together.
-        const cancel = { id: a.cancelId, kind: "cancel", of: w.of, forFix: true, madeAt: a.at,
+        // A fix is a cancel of the old finish plus a new finish with the same times, queued together.
+        const cancel = { id: a.cancelId, kind: "cancel", of: w.of, forFix: true, madeAt: laptopTime(s, a.at),
           status: "not_sent", flag: null };
         return { ...s, outbox: [...s.outbox, cancel, item], fixing: null, editing: null, screen: w.returnTo,
           draft: { ...d, number: "" } };
@@ -98,7 +114,7 @@ export function reduce(s, a) {
     case "cancel_finish": {
       const f = finishOf(s, a.of);
       if (!f || isCancelled(s, a.of)) return s;
-      const cancel = { id: a.id, kind: "cancel", of: f.id, forFix: false, madeAt: a.at,
+      const cancel = { id: a.id, kind: "cancel", of: f.id, forFix: false, madeAt: laptopTime(s, a.at),
         status: "not_sent", flag: null };
       return { ...s, outbox: [...s.outbox, cancel] };
     }
@@ -112,7 +128,7 @@ export function reduce(s, a) {
     case "confirm_count": {
       if (!(+d.countNumber > 0) || d.pieces === "") return s;
       const item = { id: a.id, kind: "count", number: +d.countNumber, mode: d.mode, pieces: +d.pieces,
-        madeAt: a.at, status: "not_sent", flag: null };
+        madeAt: laptopTime(s, a.at), status: "not_sent", flag: null };
       return { ...s, outbox: [...s.outbox, item],
         draft: { ...d, countNumber: "", pieces: "", field: "number" } };
     }
@@ -125,25 +141,40 @@ export function reduce(s, a) {
     }
     case "send_started":
       return { ...s, sending: true };
-    case "send_failed":
-      return { ...s, sending: false, lastFailAt: a.at };
+    case "send_ended":
+      return { ...s, sending: false };
     case "unreachable":
       return { ...s, lastFailAt: a.at };
     case "clock":
-      return { ...s, clockGap: clockGap(s, a), lastReplyAt: a.phoneAt, lastFailAt: null };
-    case "reply":
-      return { ...s, sending: false, lastReplyAt: a.phoneAt, lastFailAt: null, clockGap: clockGap(s, a),
-        outbox: s.outbox.map(i => a.results[i.id]
+      return { ...measured(s, a), lastReplyAt: a.phoneAt, lastFailAt: null };
+    case "reply": {
+      const s2 = measured(s, a);
+      return { ...s2, lastReplyAt: a.phoneAt, lastFailAt: null,
+        outbox: s2.outbox.map(i => a.results[i.id]
           ? { ...i, status: a.results[i.id].status, flag: a.results[i.id].flag ?? null } : i) };
+    }
     default:
       return s;
   }
 }
 
-// The laptop stamped its time about half the round trip before the phone got the reply. A reply without the laptop's
-// time measures nothing.
-const clockGap = (s, a) =>
-  Number.isFinite(a.laptopTime) ? Math.round(a.phoneAt - (a.laptopTime + a.rtt / 2)) : s.clockGap;
+const stampOf = ({ tapTime, phoneTapTime, clockGap, clockGapError, nextClockGap, nextClockGapError }) =>
+  ({ tapTime, phoneTapTime, clockGap, clockGapError, nextClockGap, nextClockGapError });
+
+// The laptop stamped its time somewhere in the round trip, so taking the middle is wrong by half of it at most, plus the
+// rounding to milliseconds. A less precise measure that does not contradict the gap known says nothing new about it. The
+// measure checks the taps made before it was asked for (a.taps). A reply without the laptop's time measures nothing.
+function measured(s, a) {
+  if (!Number.isFinite(a.laptopTime)) return s;
+  const gap = Math.round(a.phoneAt - (a.laptopTime + a.rtt / 2));
+  const error = Math.ceil(a.rtt / 2) + 1;
+  const check = list => list.some(w => isUnchecked(w) && a.taps.includes(w.id))
+    ? list.map(w => isUnchecked(w) && a.taps.includes(w.id) ? { ...w, nextClockGap: gap, nextClockGapError: error } : w)
+    : list;
+  const checked = { ...s, waiting: check(s.waiting), outbox: check(s.outbox) };
+  const saysNothingNew = error > s.clockGapError && Math.abs(gap - s.clockGap) <= s.clockGapError + error;
+  return saysNothingNew ? checked : { ...checked, clockGap: gap, clockGapError: error };
+}
 
 function openNumber(s, id) {
   return { ...s, screen: "number", editing: id, fixing: null, draft: { ...s.draft, number: "" } };

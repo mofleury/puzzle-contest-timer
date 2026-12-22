@@ -6,7 +6,8 @@ import (
 	"time"
 )
 
-// Flags are computed from the state on every call, never stored. The same assessment decides each team's counting
+// Flags are computed from the state on every call, never stored. A report has one flag at most: what keeps it out of the
+// ranking comes before what only casts a doubt on it. The same assessment decides each team's counting
 // finish or count, so the ranking applies each flag's provisional rule.
 
 const (
@@ -17,6 +18,7 @@ const (
 	FlagHasFinish   = "hasFinish"
 	FlagEarly       = "early"
 	FlagBeforeStart = "beforeStart"
+	FlagUncertain   = "uncertain"
 )
 
 // Flag is an open flag on one finish or count, with what a phone needs to word it. Time is the report's finish time or
@@ -136,6 +138,9 @@ func assess(state State) assessment {
 				a.flags = append(a.flags, reportFlag(FlagLate, round, first))
 			} else {
 				out.finished, out.finish, out.lateAccepted = true, first, late
+				if first.UncertainTime && !first.Accepted {
+					a.flags = append(a.flags, reportFlag(FlagUncertain, round, first))
+				}
 			}
 		}
 		counts := countsByNumber[team.Number]
