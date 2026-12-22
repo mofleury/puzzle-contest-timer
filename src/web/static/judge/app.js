@@ -103,6 +103,43 @@ for (const type of ["pointerup", "pointercancel"]) {
   }, true);
 }
 
+// Replacing the page would scroll it back to the top, and a line coming or going above would move the list under the
+// finger. So the bottom of one anchor stays where it was: the finish button or the keypad if in view, else the buttons
+// pressed last, else the first anchor in view.
+let shownScreen = null;
+let pressed = null;
+root.addEventListener("pointerdown", event => {
+  const buttons = event.target.closest(".actions, [data-waiting]");
+  pressed = buttons && anchorId(buttons);
+});
+
+function anchorId(el) {
+  if (el.matches(".finish, .keypad")) return "fixed";
+  if (el.matches(".actions")) return `actions ${el.closest("[data-item]").dataset.item}`;
+  return el.dataset.waiting ?? el.dataset.item;
+}
+
+function anchorBoxes(main) {
+  const anchors = main.querySelectorAll(".finish, .keypad, [data-waiting], [data-item], .actions");
+  return new Map([...anchors].map(el => [anchorId(el), el.getBoundingClientRect()]));
+}
+
+function renderInPlace(screen, html) {
+  const old = shownScreen === screen ? root.querySelector(".main") : null;
+  const scrollTop = old?.scrollTop ?? 0;
+  const view = old?.getBoundingClientRect();
+  const before = old ? anchorBoxes(old) : new Map();
+  root.innerHTML = html;
+  shownScreen = screen;
+  const main = root.querySelector(".main");
+  main.scrollTop = scrollTop;
+  const after = anchorBoxes(main);
+  const inView = id => before.has(id) && after.has(id)
+    && before.get(id).bottom > view.top && before.get(id).top < view.bottom;
+  const anchor = ["fixed", pressed, ...before.keys()].find(inView);
+  if (anchor) main.scrollTop += after.get(anchor).bottom - before.get(anchor).bottom;
+}
+
 function render() {
   if (pointerDown) {
     renderPending = true;
@@ -115,9 +152,10 @@ function render() {
     const focused = document.activeElement?.id;
     root.innerHTML = renderSignIn(form, ui());
     if (focused) document.getElementById(focused)?.focus();
+    shownScreen = null;
     return;
   }
-  root.innerHTML = renderApp(state, ui());
+  renderInPlace(state.screen, renderApp(state, ui()));
 }
 
 function tick() {

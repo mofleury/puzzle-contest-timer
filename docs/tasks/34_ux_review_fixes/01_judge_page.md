@@ -1,4 +1,4 @@
-Status: active; depends on: none
+Status: done; depends on: none; every tap lands, the keypad stays still, the reason shows above it
 Labels:
 
 # 01: Judge page: no lost tap, nothing moves
@@ -37,9 +37,18 @@ And `./test.sh` passes.
 - The judge card's draft, on the prototype branch, is left alone: `07_rehearsal` revises it.
 
 ## State
+Done. The user confirmed the wording of the short reasons.
 
 ## Open questions
 None.
 
 ## Outcome
-(filled when done)
+- The message sits over the tabs for its 2.5 s, and taps go through it.
+- A redraw of the same screen keeps its scroll, corrected so that the buttons under the finger stay there when a line
+  above comes or goes (`renderInPlace` in `app.js`).
+- Keys are 44 px high and equal in width, the confirm key's text 14 px instead of 17 so that "Valider quand même" takes
+  two lines. The short reason shows above the keypad; while fixing a finish too, though the key says "Enregistrer".
+- The pill reads "1 non envoyé ↻". `07_rehearsal` updated with it.
+- Left as is: at 360×640 with two issue lines (clock off and laptop unreachable), the footer covers the lower 15 px of
+  the number screen's last row of keys.
+- Tests: `src/server/judgepage_layout_browser_test.go`.

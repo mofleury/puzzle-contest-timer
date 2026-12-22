@@ -21,9 +21,9 @@ const (
 )
 
 func notSent(n int) string {
-	label := fmt.Sprintf("%d non envoyé · Envoyer", n)
+	label := fmt.Sprintf("%d non envoyé ↻", n)
 	if n > 1 {
-		label = fmt.Sprintf("%d non envoyés · Envoyer", n)
+		label = fmt.Sprintf("%d non envoyés ↻", n)
 	}
 	return fmt.Sprintf(`document.querySelector(".top .pill.warn")?.innerText === %q`, label)
 }

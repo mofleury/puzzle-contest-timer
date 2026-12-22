@@ -12,7 +12,7 @@ What users expect from the interface. Follow these when adding or changing UI; t
 - **The action taken under time pressure stays one tap and opens nothing**: the judge's Terminé records a tap, the
   number comes after.
 - **What the thumb aims at never moves**: a keypad keeps its place whatever shows around it; a line above it has a
-  fixed height, warnings go below.
+  fixed height and may give a short reason, full warnings go below.
 
 ## Saving and losing work
 

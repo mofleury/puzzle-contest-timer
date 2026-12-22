@@ -205,16 +205,11 @@ function numberScreen(s, ui) {
   const others = s.waiting.length - (fixing ? 0 : 1);
   const mine = num ? Judge.liveFinishFor(s, +num, fixing ? w.of : null) : null;
   const old = fixing ? Judge.finishOf(s, w.of) : null;
-  const warned = num && (!team || mine);
+  const reason = !num ? "" : !team ? "reason_unknown" : mine ? "reason_finished" : "";
   const armed = ui.armed === `delete:${w.id}`;
-  let nameLine = `<span class="hint">${esc(t("type_number"))}</span>`;
-  if (num && team) {
-    const round = contest.round(team.round_id)?.name ?? "";
-    nameLine = `<div class="names">${esc(team.names)}</div>
-      <div class="small">${esc(t("round_elapsed", { round, elapsed: contest.elapsed(+num, Judge.timeOf(w)) }))}</div>`;
-  } else if (num) {
-    nameLine = `<div class="names unknown">?</div>`;
-  }
+  const round = contest.round(team?.round_id)?.name ?? "";
+  const teamText = !num ? `<span class="hint">${esc(t("type_number"))}</span>`
+    : teamLines(team, reason, t("round_elapsed", { round, elapsed: contest.elapsed(+num, Judge.timeOf(w)) }), ui);
   return `
     <div class="entry-head">
       <button data-act="nav" data-screen="back">${esc(t("back"))}</button>
@@ -235,8 +230,8 @@ function numberScreen(s, ui) {
       <button data-act="set_time">${esc(t("type_time"))}</button>
     </div>
     <div class="display focus" data-display="number">${esc(num) || "&nbsp;"}</div>
-    <div class="team">${nameLine}</div>
-    ${keypad("confirm_finish", fixing ? t("save_fix") : warned ? t("confirm_anyway") : t("confirm"), !(+num > 0))}
+    <div class="team">${teamText}</div>
+    ${keypad("confirm_finish", fixing ? t("save_fix") : reason ? t("confirm_anyway") : t("confirm"), !(+num > 0))}
     <div class="warns">
       ${num && !team ? `<div class="warnbox">${esc(t("unknown_warning", { number: num }))}</div>` : ""}
       ${mine ? `<div class="warnbox">${esc(t("already_warning", { number: num, time: timeOfDay(Judge.timeOf(mine)) }))}</div>` : ""}
@@ -244,6 +239,12 @@ function numberScreen(s, ui) {
     ${fixing ? `<p class="small center">${esc(t("fix_note", { number: old.number }))}</p>`
       : `<div class="center"><button class="${armed ? "armed" : "danger"}" data-act="delete_waiting" data-id="${esc(w.id)}">${
         esc(armed ? t("delete_tap_confirm") : t("delete_tap"))}</button></div>`}`;
+}
+
+// A reason to check before confirming takes the place of the detail, so the line keeps its height.
+function teamLines(team, reason, detail, ui) {
+  return `${team ? `<div class="names">${esc(team.names)}</div>` : ""}
+    ${reason ? `<div class="reason">${esc(ui.texts.t(reason))}</div>` : `<div class="small">${esc(detail)}</div>`}`;
 }
 
 function countScreen(s, ui) {
@@ -260,19 +261,15 @@ function countScreen(s, ui) {
   const counted = d.countNumber ? Judge.latestCountFor(s, number) : null;
   const derived = round && d.pieces !== "" ? round.piece_total - +d.pieces : null;
   const recent = s.outbox.filter(i => i.kind === "count").slice(-3).reverse();
-  const warned = (d.countNumber && !team) || early || notStarted || finished || counted;
+  const reason = !d.countNumber ? "" : !team ? "reason_unknown" : finished ? "reason_finished"
+    : counted ? "reason_counted" : notStarted ? "reason_not_started" : early ? "reason_early" : "";
   const other = d.mode === "placed" ? "remaining" : "placed";
-  let nameLine = "";
-  if (team) {
-    nameLine = `<div class="names">${esc(team.names)}</div>
-      <div class="small">${esc(t("round_pieces", { round: round?.name ?? "", pieces: round?.piece_total ?? "?" }))}</div>`;
-  } else if (d.countNumber) {
-    nameLine = `<div class="names unknown">?</div>`;
-  }
+  const teamText = !d.countNumber ? ""
+    : teamLines(team, reason, t("round_pieces", { round: round?.name ?? "", pieces: round?.piece_total ?? "?" }), ui);
   return `
     <div class="display ${d.field === "number" ? "focus" : ""}" data-act="count_field" data-field="number" data-display="count-number">${
       esc(d.countNumber) || `<span class="hint">${esc(t("number_placeholder"))}</span>`}</div>
-    <div class="team">${nameLine}</div>
+    <div class="team">${teamText}</div>
     <div class="toggle">
       <button data-act="count_mode" data-mode="placed" class="${d.mode === "placed" ? "on" : ""}">${esc(t("placed"))}</button>
       <button data-act="count_mode" data-mode="remaining" class="${d.mode === "remaining" ? "on" : ""}">${esc(t("remaining"))}</button>
@@ -283,7 +280,7 @@ function countScreen(s, ui) {
       ? esc(t(`derived_${other}`, { pieces: derived, total: round.piece_total })) : ""}</div>
     ${d.field === "number"
       ? keypad("count_next", t("next"), !(number > 0))
-      : keypad("confirm_count", warned ? t("confirm_anyway") : t("confirm"), !(number > 0) || d.pieces === "")}
+      : keypad("confirm_count", reason ? t("confirm_anyway") : t("confirm"), !(number > 0) || d.pieces === "")}
     <div class="warns">
       ${d.countNumber && !team ? `<div class="warnbox">${esc(t("unknown_warning", { number: d.countNumber }))}</div>` : ""}
       ${notStarted ? `<div class="warnbox">${esc(t("not_started_warning", { round: round.name }))}</div>` : ""}

@@ -14,7 +14,7 @@ Labels: ready-for-human
   4. A typo in a number: **Corriger**. A team found not done: **Supprimer**.
   5. Tapped late: adjust the time before confirming. Tapped by mistake: delete the waiting tap.
   6. A count at the time limit, with the placed/remaining toggle.
-  7. 30 s of airplane mode: "1 non envoyé", then **Envoyer**.
+  7. 30 s of airplane mode: "1 non envoyé ↻", then tap it to send.
   8. Leave one finish unsent, switch the laptop to the real contest, sign in again: the phone says the training's
      messages are deleted, and nothing reaches the real contest.
 - Next 15 min, on the iPhone:

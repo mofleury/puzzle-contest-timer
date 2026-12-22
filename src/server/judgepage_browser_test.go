@@ -246,8 +246,8 @@ func TestJudgeRecordsAFinishAndAnUnknownNumber(t *testing.T) {
 	p.click(`.row.waiting button[data-act=open]`)
 	keypadTop := eval[float64](p.browserPage, `document.querySelector(".keypad").getBoundingClientRect().top`)
 	p.keys("77")
-	if names := p.text(".team .names"); names != "?" {
-		t.Errorf("name line %q for an unknown number, want ?", names)
+	if line := p.text(".team"); line != "Numéro absent de la liste" {
+		t.Errorf("name line %q for an unknown number, want the reason", line)
 	}
 	if warning := p.text(".warns"); !strings.Contains(warning, "77 n'est pas dans la liste. Vérifiez le badge.") {
 		t.Errorf("warning %q", warning)

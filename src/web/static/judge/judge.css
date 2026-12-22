@@ -1,5 +1,5 @@
-/* The judge page, phone first: fits 360 px wide in French. The keypad never moves: the name line above it has a
-   fixed height and every warning sits below it. */
+/* The judge page, phone first: fits 360 px wide in French. The keypad never moves: every line above it has a
+   fixed height, where a short reason can show; the full warnings go below. */
 
 :root {
   --bg: #f6f6f4; --card: #fff; --ink: #1d1d1f; --mute: #6b6b70; --line: #e2e2e0;
@@ -27,7 +27,7 @@ h2 { margin: 18px 0 8px; font-size: 15px; text-transform: uppercase; letter-spac
 .clock { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .name { font-size: 13px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pill { border-radius: 999px; padding: 6px 10px; font-size: 14px; font-weight: 600; border: 0; max-width: 60%;
-  text-align: center; }
+  text-align: center; white-space: nowrap; }
 .pill.ok { background: #e6f4ea; color: var(--ok); }
 .pill.warn { background: #fff0e0; color: var(--warn); }
 .lang { padding: 6px 8px; font-size: 13px; font-weight: 700; }
@@ -71,18 +71,21 @@ h2 { margin: 18px 0 8px; font-size: 15px; text-transform: uppercase; letter-spac
 .tap-time { text-align: center; margin-top: 6px; }
 .adjust { display: flex; gap: 6px; justify-content: center; margin: 6px 0; }
 .adjust button { padding: 6px 8px; flex: 0 1 auto; }
-.display { font-size: 36px; font-weight: 800; text-align: center; min-height: 52px; letter-spacing: .05em;
+.display { display: flex; align-items: center; justify-content: center; height: 52px;
+  font-size: 36px; font-weight: 800; letter-spacing: .05em;
   background: var(--card); border: 2px solid var(--line); border-radius: 12px; margin: 8px 0 4px;
   font-variant-numeric: tabular-nums; }
 .display.focus { border-color: var(--accent); }
-.display .hint { font-size: 15px; font-weight: 400; letter-spacing: 0; line-height: 48px; }
+.display .hint { font-size: 15px; font-weight: 400; letter-spacing: 0; }
 .team { text-align: center; height: 46px; overflow: hidden; }
 .team .names { font-size: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.team .names.unknown { color: var(--mute); }
+.team .reason { font-size: 14px; font-weight: 700; color: var(--warn); white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; }
 .derived { text-align: center; height: 18px; }
-.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
-.keypad button { font-size: 26px; font-weight: 700; padding: 8px 0; }
-.keypad .confirm { background: var(--ok); color: #fff; border: 0; font-size: 17px; line-height: 1.1; padding: 0 4px; }
+.keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 44px; gap: 6px;
+  margin-top: 6px; }
+.keypad button { font-size: 26px; font-weight: 700; padding: 0; }
+.keypad .confirm { background: var(--ok); color: #fff; border: 0; font-size: 14px; line-height: 1.1; }
 .warns { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .warnbox { background: #fff0e0; color: var(--warn); border-radius: 8px; padding: 6px 8px; text-align: center;
   overflow-wrap: anywhere; }
@@ -90,12 +93,10 @@ h2 { margin: 18px 0 8px; font-size: 15px; text-transform: uppercase; letter-spac
 .toggle button { flex: 1; border: 0; border-radius: 0; }
 .toggle button.on { background: var(--accent); color: #fff; font-weight: 700; }
 
-/* The issues footer takes room from the bottom: shorter keys keep the confirm key above it. */
-#app:has(.issues) .keypad { gap: 6px; }
-#app:has(.issues) .keypad button { padding: 3px 0; }
-
-.toast { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); background: var(--ink); color: #fff;
-  padding: 10px 14px; border-radius: 10px; max-width: 90vw; z-index: 20; font-weight: 600; text-align: center; }
+/* Over the tabs, off the keypad; taps go through it. */
+.toast { position: fixed; left: 0; right: 0; bottom: 4px; width: fit-content; max-width: 95vw; margin: 0 auto;
+  pointer-events: none; background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 10px; z-index: 20;
+  font-weight: 600; text-align: center; }
 .toast[hidden] { display: none; }
 
 .signin { padding: 16px; max-width: 420px; margin: 0 auto; width: 100%; }
