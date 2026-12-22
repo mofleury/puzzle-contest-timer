@@ -44,6 +44,10 @@ func In(dir string) File {
 	return File{path: filepath.Join(dir, fileName)}
 }
 
+func (f File) Path() string {
+	return f.path
+}
+
 // Load gives the saved config, or the default one (no tunnel, the default local port) if none was saved.
 func (f File) Load() (Config, error) {
 	config := Config{}

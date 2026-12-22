@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: done; depends on: none; the tunnel dialog links to the right ngrok pages and says where the settings are kept
 Labels:
 
 # 38: Easier ngrok setup
@@ -23,11 +23,16 @@ Covered by a test; `./test.sh` passes.
 - `06_organizer_guide` describes the same steps.
 
 ## State
-Not started.
+Done 2026-12-22.
 
 ## Open questions
 None. Settled 2026-12-22: ngrok gave the user and Emi an address when they created their accounts, and the user saw it on
 the endpoints page. Whether it is always listed there is not known, hence both links.
 
 ## Outcome
-(filled when done)
+- Step 3 links to the endpoints page, with the domains page as a fallback on its own line; the address error says "ngrok
+  address" instead of "domain".
+- The path is shown below the test's result, so the result stays in view.
+- The dialog is wider and tighter: it fits 1024×768 in French without scrolling, with a long Windows path and a two-line
+  ngrok error. A longer path or error makes it scroll.
+- Not checked: what ngrok's dashboard pages show, as they need an account.

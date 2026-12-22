@@ -1,8 +1,11 @@
 package server_test
 
 import (
+	"os"
 	"testing"
+	"time"
 
+	"github.com/mofleury/puzzle-contest-timer/config"
 	"github.com/mofleury/puzzle-contest-timer/contest"
 	"github.com/mofleury/puzzle-contest-timer/server"
 	"github.com/mofleury/puzzle-contest-timer/tunnel"
@@ -90,4 +93,33 @@ func TestJudgesViewFitsAt1024InFrenchAndOpensTheTunnelDialogFromItsTile(t *testi
 	if !eval[bool](l.browserPage, `(() => { const i = document.querySelector('#tunnel-dialog input[name="address"]'); return i.scrollWidth <= i.clientWidth && i.getBoundingClientRect().width > 300; })()`) {
 		t.Error("the address field is too narrow for its placeholder (L15)")
 	}
+}
+
+func TestTheTunnelDialogFitsAt1024InFrenchWithALongWindowsPath(t *testing.T) {
+	deps := newDeps(t)
+	t.Chdir(t.TempDir())
+	folder := `C:\Users\Anne-Laure Baechler-Schwarzenbach\OneDrive - Association\Documents\Concours de puzzle 2027\puzzle-contest-timer-windows-amd64`
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	deps.Tunnel.Config = config.In(folder)
+	deps.Tunnel.TestTimeout = 50 * time.Millisecond
+	openWith(&deps, newFake(t, tunnel.State{Status: tunnel.Reconnecting,
+		Reason: "authentication failed: The authtoken you specified does not look like a proper ngrok tunnel authtoken. ERR_NGROK_105"}))
+	l := openJudgesView(t, deps, "/judges/tunnel?lang=fr")
+	assertDialogFits := func(when string) {
+		t.Helper()
+		l.waitFor(`document.getElementById("tunnel-dialog").open`)
+		l.assertFits("#tunnel-dialog")
+		l.assertFits("#tunnel-dialog .config-path")
+		if !eval[bool](l.browserPage, `(() => { const d = document.getElementById("tunnel-dialog"); return d.scrollHeight <= d.clientHeight; })()`) {
+			t.Errorf("the tunnel dialog scrolls at 1024x768 %s", when)
+		}
+	}
+	assertDialogFits("before the test")
+	l.typeInto(`#tunnel-dialog input[name="authtoken"]`, "token")
+	l.typeInto(`#tunnel-dialog input[name="address"]`, "name.ngrok-free.dev")
+	l.click(`#tunnel-dialog .tunnel-form button`)
+	l.waitFor(`!!document.querySelector("#tunnel-dialog .tunnel-result")`)
+	assertDialogFits("with ngrok's error")
 }

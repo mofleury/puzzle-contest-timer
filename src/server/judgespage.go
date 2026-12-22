@@ -60,6 +60,7 @@ type tunnelForm struct {
 	Open         bool
 	AuthtokenSet bool
 	Address      string
+	ConfigPath   string
 	Result       *tunnelTestResult
 	Error        string
 }
@@ -100,6 +101,7 @@ func (h handlers) renderJudges(w http.ResponseWriter, r *http.Request, lang stri
 	state := store.State()
 	cfg := h.loadConfig()
 	form.AuthtokenSet = cfg.Authtoken != ""
+	form.ConfigPath = h.Tunnel.Config.Path()
 	if form.Address == "" {
 		form.Address = cfg.Address
 	}

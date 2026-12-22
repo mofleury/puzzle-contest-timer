@@ -193,7 +193,9 @@ func TestTunnelSetupDialogGuidesTheOrganizer(t *testing.T) {
 	assertPage(t, res, http.StatusOK,
 		`href="https://dashboard.ngrok.com/signup"`,
 		`href="https://dashboard.ngrok.com/get-started/your-authtoken"`,
+		`href="https://dashboard.ngrok.com/endpoints"`,
 		`href="https://dashboard.ngrok.com/domains"`,
+		"Keep this file private", deps.Tunnel.Config.Path(),
 		`name="authtoken" type="password"`, "No authtoken saved yet.", `name="address"`,
 		"Save and test the tunnel", "allow it on private networks", `id="tunnel-dialog" class="route-dialog tunnel-dialog" data-open-on-load`,
 		"Open one of these addresses on a phone to test it")
@@ -204,7 +206,18 @@ func TestTunnelSetupDialogGuidesTheOrganizer(t *testing.T) {
 		t.Error("the tunnel dialog opens on its own on the plain view")
 	}
 	assertPage(t, get(t, server.NewLocalhostRouter(deps), "/judges/tunnel?lang=fr"), http.StatusOK,
-		"Enregistrer et tester le tunnel", "réseaux privés")
+		"Enregistrer et tester le tunnel", "réseaux privés", "Gardez ce fichier privé", deps.Tunnel.Config.Path())
+}
+
+func TestPhonePagesNeverShowTheConfigPath(t *testing.T) {
+	deps := newDeps(t)
+	for _, router := range []http.Handler{server.NewLocalNetworkRouter(deps), server.NewTunnelRouter(deps)} {
+		for _, path := range []string{"/", "/judge/", "/screen/", "/judges", "/judges/tunnel"} {
+			if strings.Contains(get(t, router, path).Body.String(), deps.Tunnel.Config.Path()) {
+				t.Errorf("%s shows the config path", path)
+			}
+		}
+	}
 }
 
 func TestSaveAndTestWritesTheConfigAndShowsTheTunnelUp(t *testing.T) {
@@ -293,9 +306,9 @@ func TestSaveAndTestRefusesAMissingAuthtokenOrAddress(t *testing.T) {
 		want string
 	}{
 		{url.Values{"authtoken": {""}, "address": {"https://name.ngrok-free.dev"}}, "Paste your authtoken first."},
-		{url.Values{"authtoken": {"token"}, "address": {""}}, "Paste your domain as the address"},
-		{url.Values{"authtoken": {"token"}, "address": {"http://name.ngrok-free.dev"}}, "Paste your domain as the address"},
-		{url.Values{"authtoken": {"token"}, "address": {"https://name.ngrok-free.dev/judge/"}}, "Paste your domain as the address"},
+		{url.Values{"authtoken": {"token"}, "address": {""}}, "Paste your ngrok address"},
+		{url.Values{"authtoken": {"token"}, "address": {"http://name.ngrok-free.dev"}}, "Paste your ngrok address"},
+		{url.Values{"authtoken": {"token"}, "address": {"https://name.ngrok-free.dev/judge/"}}, "Paste your ngrok address"},
 	} {
 		deps := newDeps(t)
 		deps.Tunnel.Open = func(config.Config) tunnel.Tunnel {

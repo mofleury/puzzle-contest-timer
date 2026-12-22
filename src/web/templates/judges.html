@@ -52,7 +52,8 @@
     <ol class="tunnel-steps">
       <li><a href="https://dashboard.ngrok.com/signup" target="_blank" rel="noopener">{{t "tunnel_setup.signup_link"}}</a>: {{t "tunnel_setup.signup_help"}}</li>
       <li><a href="https://dashboard.ngrok.com/get-started/your-authtoken" target="_blank" rel="noopener">{{t "tunnel_setup.authtoken_link"}}</a>: {{t "tunnel_setup.authtoken_help"}}</li>
-      <li><a href="https://dashboard.ngrok.com/domains" target="_blank" rel="noopener">{{t "tunnel_setup.domains_link"}}</a>: {{t "tunnel_setup.domains_help"}}</li>
+      <li><a href="https://dashboard.ngrok.com/endpoints" target="_blank" rel="noopener">{{t "tunnel_setup.endpoints_link"}}</a>: {{t "tunnel_setup.endpoints_help"}}
+        <span class="tunnel-step-fallback">{{t "tunnel_setup.domains_help"}} <a href="https://dashboard.ngrok.com/domains" target="_blank" rel="noopener">{{t "tunnel_setup.domains_link"}}</a></span></li>
     </ol>
     {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
     <form class="tunnel-form" method="post" action="/judges/tunnel">
@@ -67,6 +68,7 @@
       <p class="muted">{{t "tunnel_setup.save_and_test_help"}}</p>
     </form>
     {{with .Result}}<p class="tunnel-result {{if .Up}}ok{{else}}error{{end}}" role="status">{{.Message}}</p>{{end}}
+    <p class="muted">{{t "tunnel_setup.config_file"}} <code class="config-path">{{.ConfigPath}}</code></p>
     <p class="muted">{{t "tunnel_setup.firewall"}}</p>
     <div class="dialog-actions"><form method="dialog"><button type="submit">{{t "judges.close"}}</button></form></div>
   </dialog>
