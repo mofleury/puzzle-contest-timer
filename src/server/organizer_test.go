@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/internal/apptest"
 	"github.com/mofleury/puzzle-contest-timer/server"
 )
 
@@ -389,18 +390,18 @@ func TestExportGivesTheRoundAsAnExcelFriendlyCSVAndWarnsAboutOpenFlags(t *testin
 	if res.Code != http.StatusOK || !strings.HasPrefix(res.Header().Get("Content-Type"), "text/csv") || !strings.Contains(res.Header().Get("Content-Disposition"), "attachment") {
 		t.Fatalf("status %d, headers %v", res.Code, res.Header())
 	}
-	want := "\xEF\xBB\xBFRank;Number;Names;Time;Pieces placed;Flagged\r\n" +
-		"1;2;Paul;0:10:05;;yes\r\n" +
-		"2;1;Anna;;400;\r\n" +
-		";3;Zoé;;;\r\n"
+	want := "\xEF\xBB\xBFRound;Rank;Number;Team name;Participants;Time;Pieces placed;Flagged\r\n" +
+		"Solo;1;2;;Paul;0:10:05;;yes\r\n" +
+		"Solo;2;1;;Anna;;400;\r\n" +
+		"Solo;;3;;Zoé;;;\r\n"
 	if res.Body.String() != want {
 		t.Errorf("csv:\n%q\nwant:\n%q", res.Body.String(), want)
 	}
 	assertPage(t, get(t, router, "/rounds/ranking/r1"), http.StatusOK, "1 open flag: the file marks the flagged teams.")
-	assertPage(t, get(t, router, "/export/r1.csv", "Accept-Language", "fr"), http.StatusOK, "Rang;Numéro;Noms;Temps;Pièces posées;Alerte", ";oui\r\n")
+	assertPage(t, get(t, router, "/export/r1.csv", "Accept-Language", "fr"), http.StatusOK, "Manche;Rang;Numéro;Nom d'équipe;Participants;Temps;Pièces posées;Alerte", ";oui\r\n")
 
 	record(t, deps, contest.FinishDiscarded{FinishID: "f2"})
-	assertPage(t, get(t, router, "/export/r1.csv"), http.StatusOK, "1;2;Paul;0:10:05;;\r\n")
+	assertPage(t, get(t, router, "/export/r1.csv"), http.StatusOK, "Solo;1;2;;Paul;0:10:05;;\r\n")
 	if strings.Contains(get(t, router, "/rounds/ranking/r1").Body.String(), "export-warning") {
 		t.Error("the export warns without an open flag")
 	}
@@ -416,14 +417,59 @@ func TestExportNeverBlocksAndNamesTheOpenFlagsOfAManyFlagRound(t *testing.T) {
 	}
 	router := server.NewLocalhostRouter(deps)
 	assertPage(t, get(t, router, "/rounds/ranking/r1"), http.StatusOK, "3 open flags")
-	assertPage(t, get(t, router, "/export/r1.csv"), http.StatusOK, ";1;Anna;;;yes\r\n")
+	assertPage(t, get(t, router, "/export/r1.csv"), http.StatusOK, "Solo;;1;;Anna;;;yes\r\n")
+}
+
+func TestExportOfAllTheResultsHoldsTheStartedRoundsInTheSetupsOrder(t *testing.T) {
+	deps := newDeps(t)
+	apptest.SetSetup(t, deps, contest.Setup{
+		Contest: contest.Contest{Name: "Fête / du \"Puzzle\" 2026"},
+		Rounds: []contest.RoundSetup{
+			{ID: "r3", Name: "Quatuors", PieceTotal: 1000, TimeLimitSeconds: 7200},
+			{ID: "r1", Name: "Solo", PieceTotal: 500, TimeLimitSeconds: 5400},
+			{ID: "r2", Name: "Duos", PieceTotal: 1000, TimeLimitSeconds: 7200},
+		},
+		Participants: []contest.Participant{{ID: "p1", Name: "Anna"}, {ID: "p2", Name: "Paul"}, {ID: "p3", Name: "Zoé"}},
+		Teams: []contest.TeamSetup{
+			{Number: 101, RoundID: "r1", MemberIDs: []string{"p1"}},
+			{Number: 102, RoundID: "r1", Name: "Paulo", MemberIDs: []string{"p2"}},
+			{Number: 201, RoundID: "r2", Name: "Les pièces", MemberIDs: []string{"p1", "p2"}},
+			{Number: 301, RoundID: "r3", Name: "Les trois", MemberIDs: []string{"p1", "p2", "p3"}},
+		},
+	})
+	router := server.NewLocalhostRouter(deps)
+	start := time.Now().Add(-time.Hour).Truncate(time.Second)
+	record(t, deps,
+		contest.RoundStarted{RoundID: "r1"}, contest.RoundStartCorrected{RoundID: "r1", StartedAt: start},
+		contest.RoundStarted{RoundID: "r3"}, contest.RoundStartCorrected{RoundID: "r3", StartedAt: start},
+		contest.FinishRecorded{FinishID: "f1", Number: 102, TapTime: start.Add(10 * time.Minute), Judge: "j1"},
+		contest.FinishRecorded{FinishID: "f2", Number: 102, TapTime: start.Add(20 * time.Minute), Judge: "j1"},
+		contest.FinishRecorded{FinishID: "f3", Number: 301, TapTime: start.Add(30 * time.Minute), Judge: "j1"},
+	)
+
+	res := get(t, router, "/export/results.csv")
+	want := "\xEF\xBB\xBFRound;Rank;Number;Team name;Participants;Time;Pieces placed;Flagged\r\n" +
+		"Quatuors;1;301;Les trois;Anna, Paul, Zoé;0:30:00;;\r\n" +
+		"Solo;1;102;;Paul;0:10:00;;yes\r\n" +
+		"Solo;;101;;Anna;;;\r\n"
+	if res.Body.String() != want {
+		t.Errorf("csv:\n%q\nwant:\n%q", res.Body.String(), want)
+	}
+	if got := res.Header().Get("Content-Disposition"); got != `attachment; filename="fete-du-puzzle-2026-results.csv"` {
+		t.Errorf("disposition %s", got)
+	}
+	french := get(t, router, "/export/results.csv?lang=fr")
+	if got := french.Header().Get("Content-Disposition"); got != `attachment; filename="fete-du-puzzle-2026-resultats.csv"` {
+		t.Errorf("French disposition %s", got)
+	}
+	assertPage(t, french, http.StatusOK, "Manche;Rang;", ";oui\r\n")
 }
 
 func TestOrganizerRoutesAreOnTheLocalhostRouterOnly(t *testing.T) {
 	deps := newDeps(t)
 	liveContest(t, deps)
 	for _, router := range []http.Handler{server.NewLocalNetworkRouter(deps), server.NewTunnelRouter(deps)} {
-		for _, path := range []string{"/live", "/judges", "/judges/part/table", "/judges/tunnel", "/rounds/todo", "/rounds/cards", "/rounds/ranking/r1", "/export/r1.csv", "/setup"} {
+		for _, path := range []string{"/live", "/judges", "/judges/part/table", "/judges/tunnel", "/rounds/todo", "/rounds/cards", "/rounds/ranking/r1", "/export/r1.csv", "/export/results.csv", "/rounds/results-button", "/rounds/results-warning", "/setup"} {
 			if res := get(t, router, path); res.Code != http.StatusNotFound {
 				t.Errorf("GET %s answered %d", path, res.Code)
 			}

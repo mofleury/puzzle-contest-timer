@@ -139,6 +139,11 @@ with three variants.
   organizer; the ranking is not crucial and sits in a side panel. One list keeps two running rounds workable without
   splitting the screen, and gives unknown numbers a place (a line with no round). A live feed and progress counts on
   the cards were not wanted.
+- **All the results export as one table with a round column**, not a file per round: it is filtered, sorted and pasted at
+  once when publishing to the participants. Only started rounds are in it; a round's own export has the same columns. A
+  team of one has no team name in it, even when it was given one: its participant says who it is. The warning beside
+  the button counts every open flag, an unknown number included, as it may be the finish a ranked team lacks; the file
+  can only mark the teams it lists.
 - **The list stays still under the finger**: a new line lands at the end of its round's flags, and a decided line
   stays greyed with Undo until the next reload. Newest first would push the line about to be tapped; removing a line
   at once makes a second tap hit the wrong one; an Undo in a passing message fades before it is read. A line whose

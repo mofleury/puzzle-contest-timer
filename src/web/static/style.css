@@ -898,6 +898,26 @@ body.organizer main.rounds-view {
   max-width: 75rem;
 }
 
+.rounds-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.rounds-head h1 {
+  margin: 0;
+}
+
+.results-warning {
+  flex: 1;
+  min-width: 0;
+  max-height: 2.75rem;
+  margin: 0;
+  font-size: 0.9rem;
+  text-align: right;
+}
+
 .round-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));

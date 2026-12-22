@@ -131,7 +131,7 @@ func (c *Contests) Create(name string) (string, error) {
 	if strings.TrimSpace(name) == "" {
 		return "", errors.New("a contest needs a name")
 	}
-	folder, err := c.newFolder(slug(name))
+	folder, err := c.newFolder(Slug(name))
 	if err != nil {
 		return "", err
 	}
@@ -287,7 +287,8 @@ func (c *Contests) writeOpen(folder string) error {
 	return os.Rename(temp.Name(), filepath.Join(c.dataDir, openFile))
 }
 
-func slug(name string) string {
+// Slug is a contest name as a part of a file or folder name: lower case letters without accents, digits and dashes.
+func Slug(name string) string {
 	var out strings.Builder
 	for _, r := range folderAccents.Replace(strings.ToLower(name)) {
 		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {

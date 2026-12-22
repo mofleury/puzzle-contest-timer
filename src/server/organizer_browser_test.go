@@ -790,3 +790,38 @@ func TestUndoOfADecisionOnAFinishCorrectedSinceIsRefusedAndShowsItAsItNowIs(t *t
 		t.Error("the line still shows the decision as made")
 	}
 }
+
+func TestTheResultsExportFollowsTheStartsAndTheOpenFlagsWithoutMoving(t *testing.T) {
+	deps := newFastDeps(t)
+	setupContest(t, deps)
+	addTeam(t, deps, 1, "r1", "Anna")
+	l := openRoundsView(t, deps, "/?lang=fr")
+	const button = `.rounds-head a[href^="/export/results.csv"]`
+	place := func(selector string) string {
+		return eval[string](l.browserPage, fmt.Sprintf(`JSON.stringify(document.querySelector(%q).getBoundingClientRect())`, selector))
+	}
+	disabledAt, cardsAt := place(".rounds-head button:disabled"), place("#round-cards")
+
+	start := time.Now().Add(-time.Hour)
+	record(t, deps, contest.RoundStarted{RoundID: "r1"}, contest.RoundStartCorrected{RoundID: "r1", StartedAt: start})
+	l.waitFor(fmt.Sprintf(`document.querySelector(%q) !== null`, button))
+	if text := l.text(".results-warning"); text != "" {
+		t.Errorf("without a flag it warns %q", text)
+	}
+
+	l.run(fmt.Sprintf(`document.querySelector(%q).focus()`, button))
+	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 99, TapTime: start.Add(time.Minute), Judge: "j1"})
+	l.waitFor(`document.querySelector(".results-warning").innerText === "Provisoire : 1 alerte ouverte"`)
+	if !eval[bool](l.browserPage, fmt.Sprintf(`document.activeElement === document.querySelector(%q)`, button)) {
+		t.Error("the refresh took the focus from the export")
+	}
+	if now := place(button); now != disabledAt {
+		t.Errorf("the export moved from %s to %s", disabledAt, now)
+	}
+	if now := place("#round-cards"); now != cardsAt {
+		t.Errorf("the cards moved from %s to %s", cardsAt, now)
+	}
+
+	record(t, deps, contest.FinishDiscarded{FinishID: "f1"})
+	l.waitFor(`document.querySelector(".results-warning").innerText === ""`)
+}

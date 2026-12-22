@@ -9,7 +9,14 @@
 {{define "content"}}
 {{template "app_header" .Header}}
 <main class="rounds-view">
-  <h1>{{t "nav.rounds"}}</h1>
+  <div class="rounds-head">
+    <h1>{{t "nav.rounds"}}</h1>
+    {{if .Cards}}
+    {{/* Two parts: a clicked link keeps the focus, which stops its part's refresh but not the warning's. */}}
+    <p class="results-warning" data-refresh-url="/rounds/results-warning?lang={{lang}}" data-refresh-ms="{{$.Header.RefreshMS}}">{{template "results_warning" .Results}}</p>
+    <div data-refresh-url="/rounds/results-button?lang={{lang}}" data-refresh-ms="{{$.Header.RefreshMS}}">{{template "results_button" .Results}}</div>
+    {{end}}
+  </div>
   {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
 
   {{if not .Cards}}
@@ -60,6 +67,10 @@
 </main>
 {{template "app_footer"}}
 {{end}}
+
+{{define "results_warning"}}{{if and .Ready .OpenFlags}}<span class="export-warning">{{if eq .OpenFlags 1}}{{t "rounds.export_warning_one"}}{{else}}{{t "rounds.export_warning" "count" .OpenFlags}}{{end}}</span>{{end}}{{end}}
+
+{{define "results_button"}}{{if .Ready}}<a class="button" href="/export/results.csv?lang={{lang}}" download>{{t "rounds.export"}}</a>{{else}}<button type="button" disabled>{{t "rounds.export"}}</button>{{end}}{{end}}
 
 {{define "round_cards"}}
 {{range .}}

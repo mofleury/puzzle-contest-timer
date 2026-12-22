@@ -1,16 +1,15 @@
 package server
 
 import (
-	"bytes"
-	"encoding/csv"
-	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/contests"
 )
 
-// The round export, built from the state and the events (for arrival times).
+// The results exports, built from the state and the events (for arrival times).
 
 const (
 	clockGapLimitMS = 1000
@@ -25,46 +24,71 @@ func tapTimeIfChanged(state contest.State, round contest.Round, finishID string)
 	return clockText(contest.Elapsed(round, finish.TapTime))
 }
 
-// exportRound is the round's ranking as a CSV file Excel opens in a French locale: UTF-8 with a BOM, semicolons.
 func (h handlers) exportRound(w http.ResponseWriter, r *http.Request) {
-	store := h.Contests.Current()
 	lang := pickLang(w, r, "en")
-	state := store.State()
+	state := h.Contests.Current().State()
 	roundID, ok := strings.CutSuffix(r.PathValue("file"), ".csv")
-	if !ok || findRound(state, roundID) == nil {
+	round := findRound(state, roundID)
+	if !ok || round == nil {
 		http.NotFound(w, r)
 		return
 	}
+	writeCSV(w, roundID+".csv", h.resultsHeader(lang), h.resultRows(lang, state, *round))
+}
+
+// exportResults is one table for all the started rounds, so that it is filtered, sorted and pasted at once.
+func (h handlers) exportResults(w http.ResponseWriter, r *http.Request) {
+	lang := pickLang(w, r, "en")
+	state := h.Contests.Current().State()
+	var rows [][]string
+	for _, round := range state.Rounds {
+		if round.Started() {
+			rows = append(rows, h.resultRows(lang, state, round)...)
+		}
+	}
+	filename := contests.Slug(state.Contest.Name) + "-" + h.tr(lang, "export.file") + ".csv"
+	writeCSV(w, filename, h.resultsHeader(lang), rows)
+}
+
+func (h handlers) resultsHeader(lang string) []string {
+	return []string{
+		h.tr(lang, "export.round"), h.tr(lang, "export.rank"), h.tr(lang, "export.number"),
+		h.tr(lang, "export.team_name"), h.tr(lang, "export.participants"),
+		h.tr(lang, "export.time"), h.tr(lang, "export.pieces"), h.tr(lang, "export.flagged"),
+	}
+}
+
+// resultRows is the round's ranking in the columns of resultsHeader.
+func (h handlers) resultRows(lang string, state contest.State, round contest.Round) [][]string {
 	flagged := map[int]bool{}
-	for _, f := range contest.RoundFlags(state, roundID) {
+	for _, f := range contest.RoundFlags(state, round.ID) {
 		flagged[f.Number] = true
 	}
-	var body bytes.Buffer
-	body.WriteString("\xEF\xBB\xBF")
-	out := csv.NewWriter(&body)
-	out.Comma = ';'
-	out.UseCRLF = true
-	out.Write([]string{
-		h.tr(lang, "export.rank"), h.tr(lang, "export.number"), h.tr(lang, "export.names"),
-		h.tr(lang, "export.time"), h.tr(lang, "export.pieces"), h.tr(lang, "export.flagged"),
-	})
-	for _, team := range contest.Ranking(state, roundID) {
-		record := []string{"", fmt.Sprint(team.Number), team.Names, "", "", ""}
-		if team.Rank > 0 {
-			record[0] = fmt.Sprint(team.Rank)
-		}
-		if team.Finished {
-			record[3] = clockText(team.Elapsed)
-		} else if team.Counted {
-			record[4] = fmt.Sprint(team.PiecesPlaced)
-		}
-		if flagged[team.Number] {
-			record[5] = h.tr(lang, "export.yes")
-		}
-		out.Write(record)
+	teams := map[int]contest.Team{}
+	for _, team := range state.Teams {
+		teams[team.Number] = team
 	}
-	out.Flush()
-	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", roundID+".csv"))
-	body.WriteTo(w)
+	var rows [][]string
+	for _, ranked := range contest.Ranking(state, round.ID) {
+		team := teams[ranked.Number]
+		var rank, teamName, elapsed, pieces, flag string
+		if ranked.Rank > 0 {
+			rank = strconv.Itoa(ranked.Rank)
+		}
+		if len(team.Members) > 1 {
+			teamName = team.Name
+		}
+		if ranked.Finished {
+			elapsed = clockText(ranked.Elapsed)
+		} else if ranked.Counted {
+			pieces = strconv.Itoa(ranked.PiecesPlaced)
+		}
+		if flagged[ranked.Number] {
+			flag = h.tr(lang, "export.yes")
+		}
+		rows = append(rows, []string{
+			round.Name, rank, strconv.Itoa(ranked.Number), teamName, strings.Join(team.Members, ", "), elapsed, pieces, flag,
+		})
+	}
+	return rows
 }

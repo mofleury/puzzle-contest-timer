@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
@@ -19,8 +20,16 @@ type roundsPage struct {
 	Header   headerView
 	Error    string
 	Cards    []roundCard
+	Results  resultsExport
 	ToDo     toDoView
 	Rankings []rankingPanel
+}
+
+// resultsExport is what the button exporting every started round's results shows. OpenFlags counts the flags with no
+// round too: an unknown number may be the finish a ranked team lacks.
+type resultsExport struct {
+	Ready     bool
+	OpenFlags int
 }
 
 type roundCard struct {
@@ -40,6 +49,8 @@ type roundCard struct {
 func (h handlers) addRounds(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", h.roundsPage)
 	mux.HandleFunc("GET /rounds/cards", h.roundCardsPart)
+	mux.HandleFunc("GET /rounds/results-button", h.resultsPart("results_button"))
+	mux.HandleFunc("GET /rounds/results-warning", h.resultsPart("results_warning"))
 	mux.HandleFunc("GET /rounds/todo", h.toDoPart)
 	mux.HandleFunc("GET /rounds/ranking/{id}", h.rankingPart)
 }
@@ -51,10 +62,11 @@ func (h handlers) roundsPage(w http.ResponseWriter, r *http.Request) {
 	now := h.Now()
 	toDo := contest.ToDoAt(state, now)
 	page := roundsPage{
-		Header: h.header(lang, r, store, viewRounds),
-		Error:  h.errorMessage(lang, r),
-		Cards:  newRoundCards(state, toDo, now),
-		ToDo:   h.newToDoView(lang, state, toDo),
+		Header:  h.header(lang, r, store, viewRounds),
+		Error:   h.errorMessage(lang, r),
+		Cards:   newRoundCards(state, toDo, now),
+		Results: newResultsExport(state),
+		ToDo:    h.newToDoView(lang, state, toDo),
 	}
 	for _, round := range state.Rounds {
 		page.Rankings = append(page.Rankings, newRankingPanel(state, round))
@@ -67,6 +79,18 @@ func (h handlers) roundCardsPart(w http.ResponseWriter, r *http.Request) {
 	lang := pickLang(w, r, "en")
 	state, now := store.State(), h.Now()
 	h.renderPart(w, lang, "rounds", "round_cards", newRoundCards(state, contest.ToDoAt(state, now), now))
+}
+
+func (h handlers) resultsPart(name string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		store := h.Contests.Current()
+		lang := pickLang(w, r, "en")
+		h.renderPart(w, lang, "rounds", name, newResultsExport(store.State()))
+	}
+}
+
+func newResultsExport(state contest.State) resultsExport {
+	return resultsExport{Ready: slices.ContainsFunc(state.Rounds, contest.Round.Started), OpenFlags: len(contest.Flags(state))}
 }
 
 func (h handlers) toDoPart(w http.ResponseWriter, r *http.Request) {

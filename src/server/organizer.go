@@ -20,6 +20,7 @@ func (h handlers) addOrganizer(mux *http.ServeMux) {
 	mux.HandleFunc("POST /reports/{id}/{action}", h.decideReport)
 	mux.HandleFunc("POST /add/finish", h.addFinish)
 	mux.HandleFunc("POST /add/count", h.addCount)
+	mux.HandleFunc("GET /export/results.csv", h.exportResults)
 	mux.HandleFunc("GET /export/{file}", h.exportRound)
 	h.addHistory(mux)
 	h.addHeader(mux)
