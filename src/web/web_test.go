@@ -152,8 +152,7 @@ func TestRenderPartGivesOneTemplateWithoutTheLayout(t *testing.T) {
 	if err := w.RenderPart(&out, "fr", "screen", "body", struct {
 		LaptopNowMS int64
 		ContestName string
-		Countdowns  []struct{}
-		Rankings    []struct{}
+		Cards       []struct{}
 		Choices     []struct{}
 	}{}); err != nil {
 		t.Fatal(err)

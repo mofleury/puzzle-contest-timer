@@ -21,54 +21,42 @@
 
 {{define "rounds"}}
 <div class="screen-rounds" data-laptop-now-ms="{{.LaptopNowMS}}">
-  {{if .Countdowns}}
-  <div class="screen-countdowns{{if .Rankings}} beside-rankings{{end}}" data-count="{{len .Countdowns}}" style="--name-length: {{.LongestName}}">
-    {{range .Countdowns}}
-    <section class="screen-countdown">
-      <h2 class="screen-countdown-name">{{.Name}}</h2>
-      {{if .Started}}
-      <p class="clock" data-limit-end-ms="{{.LimitEndMS}}" data-limit-ms="{{.LimitMS}}" data-limit-text="{{t "screen.limit_reached" "limit" .Limit}}">{{.TimeLeft}}</p>
-      {{else}}
-      <p class="screen-countdown-text">{{t "screen.not_started"}}</p>
-      {{end}}
-    </section>
-    {{end}}
-  </div>
-  {{end}}
-  {{if .Rankings}}
-  <div class="screen-rankings">
-    {{range .Rankings}}
-    <section class="screen-round">
+  {{if .Cards}}
+  <div class="screen-cards" data-count="{{len .Cards}}">
+    {{range .Cards}}
+    <section class="screen-card{{if .Over}} over{{else if .Started}} running{{end}}{{if .WithRanking}} with-ranking{{end}}" style="--name-length: {{.NameLength}}">
       <header>
-        <h2 class="screen-round-name">{{.Name}}</h2>
-        {{if .Over}}<p class="screen-limit">{{t "screen.limit_reached" "limit" .Limit}}</p>{{end}}
+        <h2 title="{{.Name}}">{{.Name}}</h2>
+        {{if .Over}}<p class="screen-over">{{t "screen.over"}}</p>{{else if .WithRanking}}{{template "clock" .}}{{end}}
       </header>
-      {{if .Rows}}
-      <table class="screen-table">
-        <tbody>
-          {{range .Rows}}
-          <tr>
-            <td class="screen-rank">{{.Rank}}</td>
-            <td class="screen-number">{{.Number}}</td>
-            <td class="screen-names" title="{{.Names}}">{{.Names}}</td>
-            <td class="screen-result">{{if .Finished}}{{.Time}}{{else}}{{t "screen.pieces" "pieces" .PiecesPlaced}}{{end}}</td>
-          </tr>
-          {{end}}
-        </tbody>
-      </table>
+      {{if not .WithRanking}}
+      <div class="screen-card-middle">{{if .Started}}{{template "clock" .}}{{else}}<p class="screen-card-text">{{t "screen.not_started"}}</p>{{end}}</div>
+      {{else if .Rows}}
+      <ol class="screen-ranking">
+        {{range .Rows}}
+        <li>
+          <span class="screen-rank">{{.Rank}}</span>
+          <span class="screen-number">{{.Number}}</span>
+          <span class="screen-names" title="{{.Names}}">{{.Names}}</span>
+          <span class="screen-result">{{if .Finished}}{{.Time}}{{else}}{{t "screen.pieces" "pieces" .PiecesPlaced}}{{end}}</span>
+        </li>
+        {{end}}
+        <li class="screen-more" data-text="{{t "screen.more_teams" "count" "%N"}}" data-text-one="{{t "screen.more_teams_one"}}" hidden></li>
+      </ol>
       {{else}}
-      <p class="screen-empty">{{t "screen.no_finish"}}</p>
+      <div class="screen-card-middle"><p class="screen-empty">{{if .Over}}{{t "screen.no_result"}}{{else}}{{t "screen.no_finish"}}{{end}}</p></div>
       {{end}}
     </section>
     {{end}}
   </div>
-  {{end}}
-  {{if not (or .Countdowns .Rankings)}}
+  {{else}}
   {{with .ContestName}}<h1 class="screen-contest-name">{{.}}</h1>{{end}}
   <p class="screen-empty">{{t "screen.no_round"}}</p>
   {{end}}
 </div>
 {{end}}
+
+{{define "clock"}}<p class="clock" data-limit-end-ms="{{.LimitEndMS}}" data-limit-ms="{{.LimitMS}}" data-limit-text="{{if .WithRanking}}{{t "screen.over"}}{{else}}{{t "screen.limit_reached" "limit" .Limit}}{{end}}">{{.TimeLeft}}</p>{{end}}
 
 {{define "choices"}}
 {{with .Choices}}

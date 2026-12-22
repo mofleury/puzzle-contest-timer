@@ -18,7 +18,7 @@ func TestBigScreenShowsANewFinishWithoutAReload(t *testing.T) {
 	runningContest(t, deps)
 	base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
 	p := openPage(t, 1920, 1080)
-	p.do(chromedp.Navigate(base+"/screen/?rankings=1"), chromedp.WaitVisible(".screen-table"))
+	p.do(chromedp.Navigate(base+"/screen/?rankings=1"), chromedp.WaitVisible(".screen-ranking"))
 	p.run(`window.notReloaded = true`)
 	start := deps.Contests.Current().State().Rounds[0].Start()
 	record(t, deps, contest.FinishRecorded{FinishID: "f3", Number: 3, TapTime: start.Add(20 * time.Minute), Judge: "j1"})
@@ -44,15 +44,15 @@ func TestBigScreenKeepsTheChoicesAcrossRefreshesAndReloads(t *testing.T) {
 	p.do(chromedp.Navigate(base+"/screen/"), chromedp.WaitVisible(".clock"))
 	choose("Duo", "Duo", "Duo")
 	choose("Solo", "Solo,Duo", "Solo,Duo")
-	choose("Rankings of running rounds", "Solo,Duo,Rankings of running rounds", "Solo,Duo,Solo")
+	choose("Rankings of running rounds", "Solo,Duo,Rankings of running rounds", "Solo,Duo")
 	p.do(chromedp.Reload(), chromedp.WaitVisible(".clock"))
 	p.run(`window.notReloaded = true`)
 	record(t, deps, contest.RoundStarted{RoundID: "r2"})
-	p.waitFor(shown + ` === "Solo,Duo,Solo,Duo"`)
+	p.waitFor(`document.querySelectorAll(".clock").length === 2`)
 	if !eval[bool](p, `window.notReloaded === true && `+on+` === "Solo,Duo,Rankings of running rounds"`) {
 		t.Error("the screen was reloaded or lost its choices")
 	}
-	choose("Solo", "Duo,Rankings of running rounds", "Duo,Duo")
+	choose("Solo", "Duo,Rankings of running rounds", "Duo")
 	choose("Rankings of running rounds", "Duo", "Duo")
 	choose("All", "All", "Solo,Duo")
 }
@@ -112,109 +112,162 @@ func TestBigScreenTurnsToTheRankingWhenTheTimeLimitIsReached(t *testing.T) {
 
 	record(t, deps, contest.RoundStartCorrected{RoundID: "r1", StartedAt: time.Now().Add(-90 * time.Minute)})
 	p.run(`window.fetch = window.realFetch`)
-	p.waitFor(`document.querySelector(".clock") === null && document.querySelector(".screen-limit")?.textContent === "Time limit reached (1:30:00)" && document.querySelector(".screen-table").textContent.includes("Paul")`)
+	p.waitFor(`document.querySelector(".clock") === null && document.querySelector(".screen-over")?.textContent === "Over" && document.querySelector(".screen-ranking").textContent.includes("Paul")`)
 	if !eval[bool](p, `window.notReloaded === true`) {
 		t.Error("the page was reloaded")
 	}
 }
 
-func TestBigScreenShowsUpToSixCountdownsWholeAndLargeWithoutScrolling(t *testing.T) {
-	const problems = `(() => {
-		const problems = [];
-		if (document.documentElement.scrollHeight > innerHeight) problems.push("the page scrolls");
-		const bottom = document.getElementById("screen-strip").getBoundingClientRect().top;
-		const cards = [...document.querySelectorAll(".screen-countdown")];
-		for (const card of cards) {
-			const box = card.getBoundingClientRect();
-			if (box.top < 0 || box.bottom > bottom + 1) problems.push("a card is under the strip or out of the window");
-			for (const part of card.children) {
-				const range = document.createRange();
-				range.selectNodeContents(part);
-				const text = range.getBoundingClientRect();
-				if (text.left < box.left || text.right > box.right || part.getBoundingClientRect().top < box.top - 1 || part.getBoundingClientRect().bottom > box.bottom + 1) problems.push(part.textContent + " is cut");
-			}
-			const size = (selector) => parseFloat(getComputedStyle(card.querySelector(selector)).fontSize) / innerHeight;
-			if (size(".clock") < 0.13) problems.push("a countdown is only " + size(".clock") + " of the height");
-			if (size("h2") < 0.035) problems.push("a name is only " + size("h2") + " of the height");
+func TestBigScreenRankingStaysWholeWhenItsTimeLimitIsReached(t *testing.T) {
+	deps := newFastDeps(t)
+	roundsOnScreen(t, deps, 0, 5, 24)
+	record(t, deps, contest.RoundStartCorrected{RoundID: "r0", StartedAt: time.Now().Add(-time.Hour)})
+	base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
+	p := openPage(t, 1280, 720)
+	p.do(chromedp.Navigate(base+"/screen/?lang=fr&rankings=1"), chromedp.WaitVisible(".clock"))
+	p.run(`window.fetch = () => Promise.reject(new Error("offline"))`)
+	time.Sleep(300 * time.Millisecond)
+	p.run(`document.querySelector(".clock").dataset.limitEndMs = Date.now()`)
+	p.waitFor(`document.querySelector(".clock").textContent === "Terminée"`)
+	if got := eval[string](p, layoutProblems); got != "5 cards; " {
+		t.Error(got)
+	}
+}
+
+// roundsOnScreen starts the rounds; the over ones have the teams given, each with a finish.
+func roundsOnScreen(t *testing.T, deps server.Deps, running, over, teams int) {
+	t.Helper()
+	setup := contest.Setup{Contest: contest.Contest{Name: "Puzzle day"}}
+	for i := range running + over {
+		setup.Rounds = append(setup.Rounds, contest.RoundSetup{
+			ID: fmt.Sprintf("r%d", i), Name: fmt.Sprintf("%d. Qualifications individuelles du samedi matin", i), PieceTotal: 500, TimeLimitSeconds: 5400,
+		})
+	}
+	apptest.SetSetup(t, deps, setup)
+	for i, round := range setup.Rounds {
+		record(t, deps, contest.RoundStarted{RoundID: round.ID})
+		if i < running {
+			continue
 		}
-		return cards.length + " countdowns; " + problems.join("; ");
-	})()`
-	for _, rounds := range []int{1, 2, 3, 4, 5, 6} {
+		start := time.Now().Add(-2 * time.Hour)
+		record(t, deps, contest.RoundStartCorrected{RoundID: round.ID, StartedAt: start})
+		for n := range teams {
+			number := (i+1)*100 + n
+			addTeam(t, deps, number, round.ID, fmt.Sprintf("Player %d with quite a long name", number))
+			record(t, deps, contest.FinishRecorded{FinishID: fmt.Sprintf("f%d", number), Number: number, TapTime: start.Add(time.Duration(10+n) * time.Minute), Judge: "j1"})
+		}
+	}
+}
+
+// layoutProblems checks what holds whatever the cards show, then gives the cards' number.
+const layoutProblems = `(() => {
+	const problems = [];
+	const root = document.documentElement;
+	if (root.scrollHeight > innerHeight || root.scrollWidth > innerWidth) problems.push("the page scrolls");
+	const strip = document.getElementById("screen-strip").getBoundingClientRect();
+	if (Math.abs(strip.bottom - innerHeight) > 1) problems.push("the strip ends at " + strip.bottom);
+	const cards = [...document.querySelectorAll(".screen-card")];
+	const first = cards[0].getBoundingClientRect();
+	for (const card of cards) {
+		const box = card.getBoundingClientRect();
+		const name = card.querySelector("h2").textContent;
+		if (box.top < 0 || box.bottom > strip.top + 1) problems.push(name + " is under the strip or out of the window");
+		if (Math.abs(box.width - first.width) > 1 || Math.abs(box.height - first.height) > 1) problems.push(name + " is not the size of the others");
+		for (const part of card.querySelectorAll("h2, p, li:not([hidden])")) {
+			const range = document.createRange();
+			range.selectNodeContents(part);
+			const text = part.matches("p") ? range.getBoundingClientRect() : part.getBoundingClientRect();
+			if (text.left < box.left || text.right > box.right || text.top < box.top || text.bottom > box.bottom) problems.push(part.textContent.trim() + " is cut");
+		}
+		const clock = card.querySelector(".screen-card-middle .clock");
+		if (clock && clock.getBoundingClientRect().width < box.width * 0.6) problems.push(name + " has a small countdown");
+		const list = card.querySelector(".screen-ranking");
+		if (!list) continue;
+		const inner = list.getBoundingClientRect();
+		const teams = [...list.querySelectorAll("li:not(.screen-more)")];
+		const shown = teams.filter((team) => !team.hidden);
+		const more = list.querySelector(".screen-more");
+		if (shown.length < 2) problems.push(name + " shows " + shown.length + " teams");
+		if (shown.some((team, i) => team !== teams[i])) problems.push(name + " does not show its leaders");
+		const left = teams.length - shown.length;
+		const said = left === 0 ? "" : left === 1 ? "+ 1 autre équipe" : "+ " + left + " autres équipes";
+		if ((more.hidden ? "" : more.textContent) !== said) problems.push(name + " says " + more.textContent + ", want " + said);
+		for (const row of list.querySelectorAll("li:not([hidden])")) {
+			const r = row.getBoundingClientRect();
+			if (r.bottom > inner.bottom + 0.5 || r.right > inner.right + 0.5) problems.push(row.textContent.trim() + " is cut by its ranking");
+		}
+	}
+	return cards.length + " cards; " + problems.join("; ");
+})()`
+
+func TestBigScreenCardsFitWithoutScrolling(t *testing.T) {
+	for _, c := range []struct{ running, over, teams int }{
+		{1, 0, 0}, {2, 0, 0}, {3, 0, 0}, {4, 0, 0}, {6, 0, 0},
+		{0, 1, 60}, {1, 1, 5}, {2, 3, 24}, {3, 6, 12},
+	} {
 		deps := newFastDeps(t)
-		setup := contest.Setup{Contest: contest.Contest{Name: "Puzzle day"}}
-		for i := range rounds {
-			setup.Rounds = append(setup.Rounds, contest.RoundSetup{
-				ID: fmt.Sprintf("r%d", i), Name: fmt.Sprintf("%d. Qualifications individuelles du samedi matin", i), PieceTotal: 500, TimeLimitSeconds: 5400,
-			})
-		}
-		apptest.SetSetup(t, deps, setup)
-		for _, round := range setup.Rounds {
-			record(t, deps, contest.RoundStarted{RoundID: round.ID})
-		}
+		roundsOnScreen(t, deps, c.running, c.over, c.teams)
 		base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
 		for _, size := range []struct{ width, height int64 }{{1920, 1080}, {1280, 720}, {1024, 768}} {
-			t.Run(fmt.Sprintf("%d rounds at %dx%d", rounds, size.width, size.height), func(t *testing.T) {
+			t.Run(fmt.Sprintf("%d running, %d over with %d teams at %dx%d", c.running, c.over, c.teams, size.width, size.height), func(t *testing.T) {
 				p := openPage(t, size.width, size.height)
-				p.do(chromedp.Navigate(base+"/screen/?lang=fr"), chromedp.WaitVisible(".clock"))
-				if got, want := eval[string](p, problems), fmt.Sprintf("%d countdowns; ", rounds); got != want {
-					t.Error(got)
+				want := fmt.Sprintf("%d cards; ", c.running+c.over)
+				for _, query := range []string{"?lang=fr", "?lang=fr&rankings=1"} {
+					p.do(chromedp.Navigate(base+"/screen/"+query), chromedp.WaitVisible(".screen-card"))
+					p.waitFor(`document.readyState === "complete"`)
+					if got := eval[string](p, layoutProblems); got != want {
+						t.Errorf("%s: %s", query, got)
+					}
 				}
 			})
 		}
 	}
 }
 
-func TestBigScreenKeepsTheCountdownsInViewAboveALongRanking(t *testing.T) {
+func TestBigScreenFitsTheRankingsAgainWhenTheWindowChanges(t *testing.T) {
 	deps := newFastDeps(t)
-	runningContest(t, deps)
-	record(t, deps, contest.RoundStartCorrected{RoundID: "r1", StartedAt: time.Now().Add(-2 * time.Hour)}, contest.RoundStarted{RoundID: "r2"})
-	start := deps.Contests.Current().State().Rounds[0].Start()
-	for number := 10; number < 50; number++ {
-		addTeam(t, deps, number, "r1", fmt.Sprintf("Player %d", number))
-		record(t, deps, contest.FinishRecorded{FinishID: fmt.Sprintf("f%d", number), Number: number, TapTime: start.Add(time.Duration(number) * time.Minute), Judge: "j1"})
-	}
+	roundsOnScreen(t, deps, 0, 1, 60)
 	base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
-	p := openPage(t, 1280, 720)
-	p.do(chromedp.Navigate(base+"/screen/"), chromedp.WaitVisible(".screen-table"))
-	const clockOnTop = `(() => {
-		const clock = document.querySelector(".clock");
-		const box = clock.getBoundingClientRect();
-		return document.querySelectorAll(".clock").length === 1 && box.top >= 0 && clock.contains(document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2));
-	})()`
-	if !eval[bool](p, clockOnTop) {
-		t.Error("the countdown is not in view")
-	}
-	p.run(`scrollTo(0, document.documentElement.scrollHeight)`)
-	if eval[float64](p, `scrollY`) == 0 {
-		t.Fatal("the ranking fits the screen, the test proves nothing")
-	}
-	if !eval[bool](p, clockOnTop) {
-		t.Error("the countdown leaves with the ranking")
+	p := openPage(t, 1920, 1080)
+	const teamsShown = `document.querySelectorAll(".screen-ranking li:not([hidden], .screen-more)").length`
+	p.do(chromedp.Navigate(base+"/screen/?lang=fr"), chromedp.WaitVisible(".screen-more"))
+	p.run(`window.fetch = () => Promise.reject(new Error("offline"))`)
+	before := eval[int](p, teamsShown)
+	p.do(chromedp.EmulateViewport(1920, 500))
+	p.waitFor(fmt.Sprintf(`%s < %d`, teamsShown, before))
+	if got := eval[string](p, layoutProblems); got != "1 cards; " {
+		t.Error(got)
 	}
 }
 
-func TestBigScreenChoicesAreAStripUnderTheResults(t *testing.T) {
+func TestBigScreenCardKeepsItsPlaceWhenItsRoundIsOver(t *testing.T) {
 	deps := newFastDeps(t)
-	setup := contest.Setup{Contest: contest.Contest{Name: "Puzzle day"}}
-	for i := range 10 {
-		setup.Rounds = append(setup.Rounds, contest.RoundSetup{
-			ID: fmt.Sprintf("r%d", i), Name: fmt.Sprintf("%d. Qualifications individuelles du samedi matin", i), PieceTotal: 500, TimeLimitSeconds: 5400,
-		})
+	roundsOnScreen(t, deps, 3, 1, 5)
+	base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
+	p := openPage(t, 1280, 720)
+	const places = `[...document.querySelectorAll(".screen-card")].map((card) => {
+		const box = card.getBoundingClientRect();
+		return card.querySelector("h2").textContent + " " + [box.x, box.y, box.width, box.height].map(Math.round);
+	}).join("; ")`
+	p.do(chromedp.Navigate(base+"/screen/"), chromedp.WaitVisible(".clock"))
+	before := eval[string](p, places)
+	record(t, deps, contest.RoundStartCorrected{RoundID: "r0", StartedAt: time.Now().Add(-2 * time.Hour)})
+	p.waitFor(`document.querySelectorAll(".screen-card.over").length === 2`)
+	if after := eval[string](p, places); after != before {
+		t.Errorf("the cards went from %s to %s", before, after)
 	}
-	apptest.SetSetup(t, deps, setup)
-	record(t, deps, contest.RoundStarted{RoundID: "r0"}, contest.RoundStarted{RoundID: "r1"})
-	start := deps.Contests.Current().State().Rounds[0].Start()
-	for number := 10; number < 40; number++ {
-		addTeam(t, deps, number, "r0", fmt.Sprintf("Player %d", number))
-		record(t, deps, contest.FinishRecorded{FinishID: fmt.Sprintf("f%d", number), Number: number, TapTime: start.Add(time.Duration(number) * time.Minute), Judge: "j1"})
-	}
+}
+
+func TestBigScreenChoicesAreAStripUnderTheCards(t *testing.T) {
+	deps := newFastDeps(t)
+	roundsOnScreen(t, deps, 9, 1, 30)
 	base := apptest.Serve(t, server.NewLocalhostRouter(deps), deps)
 
 	const stripProblems = `(() => {
 		const strip = document.querySelector(".screen-choices");
 		const box = strip.getBoundingClientRect();
 		const problems = [];
-		if (box.left > 0 || box.right < document.documentElement.clientWidth) problems.push("results show beside it: " + box.left + " to " + box.right);
+		if (box.left > 0 || box.right < document.documentElement.clientWidth) problems.push("it goes from " + box.left + " to " + box.right);
 		if (Math.abs(box.bottom - innerHeight) > 1) problems.push("its bottom is at " + box.bottom + " of " + innerHeight);
 		if (box.height > innerHeight / 4) problems.push("it is " + box.height + " px tall");
 		for (const link of strip.querySelectorAll("a")) {
@@ -227,33 +280,11 @@ func TestBigScreenChoicesAreAStripUnderTheResults(t *testing.T) {
 	for _, size := range []struct{ width, height int64 }{{1920, 1080}, {1280, 720}} {
 		t.Run(fmt.Sprintf("%dx%d", size.width, size.height), func(t *testing.T) {
 			p := openPage(t, size.width, size.height)
-			check := func(when string) {
-				t.Helper()
+			for _, query := range []string{"?round=r1", "?round=r9", ""} {
+				p.do(chromedp.Navigate(base+"/screen/"+query), chromedp.WaitVisible(".screen-choices"))
 				if problems := eval[string](p, stripProblems); problems != "" {
-					t.Errorf("%s: %s", when, problems)
+					t.Errorf("%q: %s", query, problems)
 				}
-			}
-			p.do(chromedp.Navigate(base+"/screen/?round=r1"), chromedp.WaitVisible(".screen-choices"))
-			check("no result")
-			if eval[bool](p, `document.documentElement.scrollHeight > innerHeight`) {
-				t.Error("a round with no result scrolls")
-			}
-
-			p.do(chromedp.Navigate(base+"/screen/?round=r0&rankings=1"), chromedp.WaitVisible(".screen-table"))
-			if !eval[bool](p, `document.documentElement.scrollHeight > innerHeight`) {
-				t.Fatal("the ranking fits the screen, the test proves nothing")
-			}
-			check("top of a long ranking")
-			p.run(`scrollTo(0, document.documentElement.scrollHeight)`)
-			check("end of a long ranking")
-			if gap := eval[float64](p, `document.querySelector(".screen-choices").getBoundingClientRect().top - document.querySelector(".screen-table tr:last-child").getBoundingClientRect().bottom`); gap < 0 {
-				t.Errorf("the strip covers %.0f px of the last row", -gap)
-			}
-
-			p.run(`window.scrolledTo = scrollY; window.refreshes = 0; document.getElementById("screen-ranking").addEventListener("refreshed", () => window.refreshes++)`)
-			p.waitFor(`window.refreshes >= 2`)
-			if moved := eval[float64](p, `scrollY - window.scrolledTo`); moved != 0 {
-				t.Errorf("a refresh scrolled the ranking by %.0f px", moved)
 			}
 		})
 	}

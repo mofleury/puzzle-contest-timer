@@ -210,8 +210,11 @@ with three variants.
 - **The time left first, the ranking second**: players look up from their table to know how much time they have; the
   ranking matters once the round is over. A running round shows only its name and a countdown, as large as the room
   allows; at its time limit its ranking comes by itself. The rankings of running rounds are a choice, off by default.
-- **The countdowns stay in view above the rankings**, which scroll: nobody stands at the screen, so what does not fit
-  under them is seen only by scrolling.
+- **One card per round, all of the same size, in the setup's order**: a card keeps its place when its round ends, so
+  people find their round where it was. Why not larger running rounds, or rankings taking turns: nothing has to be
+  prioritized, and whoever runs the screen makes room by picking fewer rounds.
+- **Nothing scrolls**: nobody stands at the screen. A ranking shows the leaders that fit and says how many teams are
+  left out, also when its round is alone on the screen.
 - **Whoever runs the screen picks rounds, not a number of rounds**: with fewer places than rounds, only a person knows
   which ones the room needs. "All" follows the rounds as they start; a list of rounds stays as picked, so a round
   started later is not in it, and "All" is then shown off.

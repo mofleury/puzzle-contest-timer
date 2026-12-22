@@ -109,13 +109,14 @@ th {
 }
 
 body.screen {
-  --screen-edge: 1.5vw;
+  --screen-edge: 1.2vw;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   max-width: none;
-  min-height: 100vh;
+  height: 100vh;
   padding: 0 var(--screen-edge);
+  overflow: hidden;
   background: #000;
   color: #fff;
   font-size: 2.6vw;
@@ -126,135 +127,178 @@ body.screen {
   display: flex;
   flex: 1;
   flex-direction: column;
+  min-height: 0;
 }
 
-.screen-countdowns {
+.screen-cards {
   display: grid;
-  box-sizing: border-box;
-  gap: 2vh 3vw;
-  padding: 1.5vh 0;
   flex: 1;
   grid-auto-rows: minmax(0, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--screen-edge);
+  min-height: 0;
+  padding: var(--screen-edge) 0;
+}
+
+.screen-cards[data-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.screen-cards:is([data-count="2"], [data-count="4"]) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.screen-card {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  container-type: size;
+  overflow: hidden;
+  border: 2px solid #333;
+  border-radius: 1vw;
+  background: #1b1b1b;
+}
+
+.screen-card.running {
+  border-color: #3b6fd4;
+  background: #10264f;
+}
+
+.screen-card:not(.running, .over) {
+  border-style: dashed;
   background: #000;
 }
 
-.screen-countdowns:is([data-count="1"], [data-count="2"], [data-count="3"]) {
-  grid-template-columns: minmax(0, 1fr);
+/* Margins on the parts rather than padding on the card: a container's own rules cannot use its cqw and cqh. */
+.screen-card > * {
+  margin: 0 min(4cqw, 5cqh);
 }
 
-/* The page scrolls, not the rankings alone: a refresh replaces the content, which would send an inner scroll back up. */
-.screen-countdowns.beside-rankings {
-  position: sticky;
-  top: 0;
+.screen-card header {
   flex: none;
-  height: 42vh;
-  border-bottom: 1px solid #333;
+  flex-wrap: nowrap;
+  gap: 0.5em;
+  margin-top: min(3cqw, 4cqh);
 }
 
-.screen-countdowns.beside-rankings:not([data-count="1"]) {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.screen-countdowns.beside-rankings:not([data-count="1"], [data-count="2"], [data-count="4"]) {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-/* The name stands on its clock, so that the clocks of a row are level however many lines each name takes. */
-.screen-countdown {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 2fr auto 1fr;
-  container-type: size;
+.screen-card h2 {
+  --one-line: calc(88cqw / (var(--name-length) * 0.62));
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
   overflow: hidden;
+  font-size: max(min(18cqh, 12cqw, var(--one-line)), min(9cqh, 5.4cqw));
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.screen-card.with-ranking h2 {
+  font-size: max(min(13cqh, 8cqw, 4vw, 0.6 * var(--one-line)), min(8cqh, 5cqw, 3vw));
+  text-align: left;
+}
+
+.screen-card-middle {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
   text-align: center;
 }
 
-.screen-countdown-name {
-  align-self: end;
-  /* The largest size at which the longest name fits on one, two or three lines, from an average letter's width; the factors
-     leave room for lines broken before a long word. */
-  --one-line: calc(100cqw / (var(--name-length) * 0.62));
-  font-size: max(
-    min(28cqh, var(--one-line)),
-    min(14cqh, 1.7 * var(--one-line)),
-    min(9.5cqh, 2.4 * var(--one-line))
-  );
-  margin: 0;
-  line-height: 1.1;
-  overflow-wrap: anywhere;
-}
-
 .clock {
-  margin: 3cqh 0 0;
-  font-size: min(22cqw, 60cqh);
+  margin: 0;
+  font-size: min(21cqw, 56cqh);
   font-weight: bold;
   font-variant-numeric: tabular-nums;
   line-height: 1;
   white-space: nowrap;
 }
 
-.screen-countdown-text {
-  margin: 3cqh 0 0;
+.screen-card header .clock {
+  font-size: min(10cqw, 15cqh, 6vw);
+}
+
+.screen-card .screen-card-text {
+  margin: 0;
   font-size: min(8cqw, 24cqh);
   line-height: 1.1;
   white-space: normal;
 }
 
-.screen-rankings {
-  display: flex;
-  flex-direction: column;
-  gap: 2vw;
-  padding: var(--screen-edge) 0;
-}
-
-.screen-round header {
-  flex-wrap: nowrap;
-  min-width: 0;
-}
-
-.screen-round-name {
+.screen-over,
+.screen-card header .screen-card-text {
   margin: 0;
-  min-width: 0;
-  font-size: 1.25em;
-  overflow-wrap: anywhere;
-}
-
-.screen-limit {
-  margin: 0;
-  font-weight: bold;
+  color: #aaa;
+  font-size: min(4.6cqw, 8cqh, 2.2vw);
+  font-weight: normal;
   white-space: nowrap;
 }
 
-.screen-table {
-  width: 100%;
-  table-layout: fixed;
+/* The rows have one fixed height: screen.js counts from it how many fit, and in how many columns. */
+.screen-ranking {
+  display: grid;
+  flex: 1;
+  grid-auto-flow: column;
+  grid-auto-rows: 1.32em;
+  align-content: start;
+  column-gap: 2em;
+  min-height: 0;
+  margin-top: 2cqh;
+  margin-bottom: 3cqh;
+  padding: 0;
+  overflow: hidden;
+  font-size: min(5.4cqw, 9.5cqh, 2.4vw);
+  line-height: 1.32;
+  list-style: none;
 }
 
-.screen-table td {
-  padding: 0.2em 0.4em;
+.screen-ranking li {
+  display: flex;
+  gap: 0.5em;
+  min-width: 0;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.screen-ranking li[hidden] {
+  display: none;
 }
 
 .screen-rank {
-  width: 2.5em;
+  flex: none;
+  width: 1.3em;
+  color: #aaa;
 }
 
 .screen-number {
-  width: 3.5em;
+  flex: none;
+  min-width: 2em;
   font-weight: bold;
 }
 
 .screen-names {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .screen-result {
-  width: 7em;
-  text-align: right;
-  white-space: nowrap;
+  flex: none;
+}
+
+.screen-more,
+.screen-card .screen-empty {
+  color: #aaa;
+}
+
+.screen-card .screen-empty {
+  margin: 0;
+  font-size: min(5cqw, 10cqh, 3vw);
 }
 
 .screen-contest-name {
@@ -267,11 +311,9 @@ body.screen {
   overflow-wrap: anywhere;
 }
 
-/* Kept dim and small: the room watches the time left, only whoever runs the screen needs the choices. Sticky, so it
-   takes its own room after the last row. */
+/* Kept dim and small: the room watches the time left, only whoever runs the screen needs the choices. */
 #screen-strip {
-  position: sticky;
-  bottom: 0;
+  flex: none;
   margin: 0 calc(-1 * var(--screen-edge));
   background: #000;
   font-size: max(0.4em, 0.8rem);

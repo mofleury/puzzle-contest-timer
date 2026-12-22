@@ -107,7 +107,7 @@ func TestBigScreenShowsStartedRoundsRankedTeamsAndNoFlags(t *testing.T) {
 	}
 }
 
-func TestBigScreenShowsRunningRoundsFirstEachGroupAndThePickerInTheSetupsOrder(t *testing.T) {
+func TestBigScreenShowsTheRoundsAndThePickerInTheSetupsOrder(t *testing.T) {
 	deps := newDeps(t)
 	names := []string{"Over 1", "Running 1", "Over 2", "Running 2"}
 	setup := contest.Setup{Contest: contest.Contest{Name: "Puzzle day"}}
@@ -131,7 +131,7 @@ func TestBigScreenShowsRunningRoundsFirstEachGroupAndThePickerInTheSetupsOrder(t
 		}
 		return strings.Join(found, ", ")
 	}
-	if got := inOrder(page, regexp.MustCompile(`>([^<]+)</h2>`)); got != "Running 1, Running 2, Over 1, Over 2" {
+	if got := inOrder(page, regexp.MustCompile(`>([^<]+)</h2>`)); got != "Over 1, Running 1, Over 2, Running 2" {
 		t.Errorf("rounds shown: %s", got)
 	}
 	if got := inOrder(between(page, "<nav", "</nav>"), regexp.MustCompile(`>([^<]+)</a>`)); got != "All, Over 1, Running 1, Over 2, Running 2, Rankings of running rounds" {
@@ -173,7 +173,7 @@ func TestBigScreenShowsTheRoundsPickedStartedOrNot(t *testing.T) {
 [ ] Solo -> /screen/?lang=en&round=r2&round=r1
 [x] Duo -> /screen/?lang=en
 [ ] Rankings of running rounds -> /screen/?lang=en&rankings=1&round=r2`},
-		{"two rounds and the rankings", "?round=r2&round=r1&rankings=1", "Solo, Duo, Solo", `[ ] All -> /screen/?lang=en&rankings=1
+		{"two rounds and the rankings", "?round=r2&round=r1&rankings=1", "Solo, Duo", `[ ] All -> /screen/?lang=en&rankings=1
 [x] Solo -> /screen/?lang=en&rankings=1&round=r2
 [x] Duo -> /screen/?lang=en&rankings=1&round=r1
 [x] Rankings of running rounds -> /screen/?lang=en&round=r1&round=r2`},
@@ -269,10 +269,21 @@ func TestBigScreenCountsDownThenShowsTheRankingOnceTheTimeLimitIsReached(t *test
 
 	now = start.Add(90 * time.Minute)
 	res := get(t, router, "/screen/ranking", "Accept-Language", "fr")
-	assertPage(t, res, http.StatusOK, ">Temps limite atteint (1:30:00)</p>", "Anna", "0:10:00")
+	assertPage(t, res, http.StatusOK, ">Terminée</p>", "Anna", "0:10:00")
 	if strings.Contains(res.Body.String(), `class="clock"`) {
 		t.Error("a round over still has a countdown")
 	}
+}
+
+func TestBigScreenSaysWhenARoundHasNoResult(t *testing.T) {
+	deps := newDeps(t)
+	setupContest(t, deps)
+	addTeam(t, deps, 1, "r1", "Anna")
+	record(t, deps, contest.RoundStarted{RoundID: "r1"})
+	router := server.NewLocalhostRouter(deps)
+	assertPage(t, get(t, router, "/screen/ranking?rankings=1"), http.StatusOK, "No finish yet.", `class="clock"`)
+	record(t, deps, contest.RoundStartCorrected{RoundID: "r1", StartedAt: time.Now().Add(-2 * time.Hour)})
+	assertPage(t, get(t, router, "/screen/ranking"), http.StatusOK, "No result.", ">Over</p>")
 }
 
 func TestJudgesViewGivesTheBigScreenLinksWithQRCodes(t *testing.T) {

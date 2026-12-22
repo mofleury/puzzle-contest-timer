@@ -73,27 +73,22 @@ type screenView struct {
 type screenBody struct {
 	LaptopNowMS int64
 	ContestName string
-	Countdowns  []screenCountdown
-	LongestName int // among the countdowns, in characters
-	Rankings    []screenRanking
+	Cards       []screenCard
 	Choices     []screenChoice
 }
 
-// screenCountdown is a round whose time limit is not reached, started or not.
-type screenCountdown struct {
-	Name       string
-	Started    bool
-	LimitEndMS int64
-	LimitMS    int64
-	TimeLeft   string
-	Limit      string
-}
-
-type screenRanking struct {
-	Name  string
-	Over  bool
-	Limit string
-	Rows  []screenRow
+// screenCard is one round: its time left, its ranking, or both while it runs with the rankings on.
+type screenCard struct {
+	Name        string
+	NameLength  int // in characters
+	Started     bool
+	Over        bool
+	LimitEndMS  int64
+	LimitMS     int64
+	TimeLeft    string
+	Limit       string
+	WithRanking bool
+	Rows        []screenRow
 }
 
 type choiceKind string
@@ -190,23 +185,12 @@ func newScreenBody(state contest.State, now time.Time, query url.Values) screenB
 		}
 	}
 	withRunning := query.Get("rankings") == "1"
-	var over []screenRanking
 	for _, round := range state.Rounds {
 		if len(picked) > 0 && !slices.Contains(picked, round.ID) || len(picked) == 0 && !round.Started() {
 			continue
 		}
-		stage := round.Stage(now)
-		if stage == contest.StageOver {
-			over = append(over, newScreenRanking(state, round, stage))
-			continue
-		}
-		body.Countdowns = append(body.Countdowns, newScreenCountdown(round, now))
-		body.LongestName = max(body.LongestName, utf8.RuneCountInString(round.Name))
-		if stage == contest.StageRunning && withRunning {
-			body.Rankings = append(body.Rankings, newScreenRanking(state, round, stage))
-		}
+		body.Cards = append(body.Cards, newScreenCard(state, round, now, withRunning))
 	}
-	body.Rankings = append(body.Rankings, over...)
 	body.Choices = newScreenChoices(state.Rounds, picked, query)
 	return body
 }
@@ -243,15 +227,25 @@ func newScreenChoices(rounds []contest.Round, picked []string, query url.Values)
 	return append(choices, screenChoice{Kind: choiceRankings, URL: link(picked, !rankings), Selected: rankings})
 }
 
-func newScreenCountdown(round contest.Round, now time.Time) screenCountdown {
-	view := screenCountdown{Name: round.Name, Started: round.Started()}
-	if view.Started {
-		view.LimitEndMS = round.LimitEnd().UnixMilli()
-		view.LimitMS = round.TimeLimit.Milliseconds()
-		view.TimeLeft = timeLeftText(round, now)
-		view.Limit = clockText(round.TimeLimit)
+func newScreenCard(state contest.State, round contest.Round, now time.Time, withRunning bool) screenCard {
+	stage := round.Stage(now)
+	card := screenCard{
+		Name:        round.Name,
+		NameLength:  utf8.RuneCountInString(round.Name),
+		Started:     round.Started(),
+		Over:        stage == contest.StageOver,
+		WithRanking: stage == contest.StageOver || stage == contest.StageRunning && withRunning,
 	}
-	return view
+	if card.Started && !card.Over {
+		card.LimitEndMS = round.LimitEnd().UnixMilli()
+		card.LimitMS = round.TimeLimit.Milliseconds()
+		card.TimeLeft = timeLeftText(round, now)
+		card.Limit = clockText(round.TimeLimit)
+	}
+	if card.WithRanking {
+		card.Rows = newScreenRows(state, round)
+	}
+	return card
 }
 
 // timeLeftText is rounded up to the whole second, so that it reaches zero only when the time limit is reached;
@@ -261,14 +255,14 @@ func timeLeftText(round contest.Round, now time.Time) string {
 	return clockText(left + time.Second - 1)
 }
 
-// newScreenRanking has only the teams with a time or a count.
-func newScreenRanking(state contest.State, round contest.Round, stage contest.Stage) screenRanking {
-	view := screenRanking{Name: round.Name, Over: stage == contest.StageOver, Limit: clockText(round.TimeLimit)}
+// newScreenRows has only the teams with a time or a count.
+func newScreenRows(state contest.State, round contest.Round) []screenRow {
+	var rows []screenRow
 	for _, row := range contest.Ranking(state, round.ID) {
 		if row.Rank == 0 {
 			continue
 		}
-		view.Rows = append(view.Rows, screenRow{
+		rows = append(rows, screenRow{
 			Rank:         row.Rank,
 			Number:       row.Number,
 			Names:        row.Names,
@@ -277,7 +271,7 @@ func newScreenRanking(state contest.State, round contest.Round, stage contest.St
 			PiecesPlaced: row.PiecesPlaced,
 		})
 	}
-	return view
+	return rows
 }
 
 // clockText is H:MM:SS, cut to the whole second; web/static/screen.js writes the same form.

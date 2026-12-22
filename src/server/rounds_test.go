@@ -184,7 +184,7 @@ func TestEveryPageTurnsAtTheMomentTheTimeLimitIsReached(t *testing.T) {
 	if strings.Contains(get(t, router, "/contests/menu").Body.String(), badge) {
 		t.Error("the contest menu still shows a round running")
 	}
-	assertPage(t, get(t, router, "/screen/ranking"), http.StatusOK, ">Time limit reached (1:30:00)</p>")
+	assertPage(t, get(t, router, "/screen/ranking"), http.StatusOK, ">Over</p>")
 }
 
 func TestAnOverRoundCardStopsAtItsLimitAndCountsWhatIsLeftInItsButtonOnly(t *testing.T) {

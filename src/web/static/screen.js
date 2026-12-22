@@ -1,4 +1,4 @@
-// Big screen: each .clock counts down in the browser to its round's time limit (data-limit-end-ms, laptop time) from the
+// Big screen: each ranking shows the leaders that fit in its card and counts the others; each .clock counts down in the browser to its round's time limit (data-limit-end-ms, laptop time) from the
 // laptop's time when the content was rendered (data-laptop-now-ms). The browser-to-laptop offset is kept unless a new
 // fragment shows it moved by more than a second: the fetch delay varies, and following it would make a clock step back.
 const ranking = document.getElementById("screen-ranking");
@@ -25,9 +25,34 @@ function tick() {
     const leftMs = Math.min(Number(clock.dataset.limitEndMs) - laptopNowMs, Number(clock.dataset.limitMs));
     const reached = leftMs <= 0;
     const text = reached ? clock.dataset.limitText : clockText(Math.ceil(leftMs / 1000));
-    clock.classList.toggle("screen-countdown-text", reached);
+    clock.classList.toggle("screen-card-text", reached);
     if (clock.textContent !== text) clock.textContent = text;
   }
+}
+
+// The least a column needs for a rank, a number, most of a name and a result.
+const COLUMN_WIDTH_EM = 17;
+
+function showLeaders(list) {
+  const teams = [...list.querySelectorAll("li:not(.screen-more)")];
+  const more = list.querySelector(".screen-more");
+  const style = getComputedStyle(list);
+  const columnWidth = COLUMN_WIDTH_EM * parseFloat(style.fontSize);
+  const rowsThatFit = Math.max(1, Math.floor(list.clientHeight / parseFloat(style.gridAutoRows)));
+  const columnsThatFit = Math.max(1, Math.floor(list.clientWidth / columnWidth));
+  const columns = teams.length > rowsThatFit ? columnsThatFit : 1;
+  const places = rowsThatFit * columns;
+  const shown = teams.length > places ? places - 1 : teams.length;
+  const left = teams.length - shown;
+  list.style.gridTemplateRows = `repeat(${rowsThatFit}, ${style.gridAutoRows})`;
+  list.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
+  teams.forEach((team, i) => (team.hidden = i >= shown));
+  more.hidden = left === 0;
+  more.textContent = left === 1 ? more.dataset.textOne : more.dataset.text.replace("%N", left);
+}
+
+function showAllLeaders() {
+  ranking.querySelectorAll(".screen-ranking").forEach(showLeaders);
 }
 
 function focusChoice(choice) {
@@ -59,7 +84,10 @@ ranking.addEventListener("refreshed", () => {
   updateStrip();
   readLaptopTime();
   tick();
+  showAllLeaders();
 });
 readLaptopTime();
 tick();
+showAllLeaders();
+new ResizeObserver(showAllLeaders).observe(ranking);
 setInterval(tick, 250);
