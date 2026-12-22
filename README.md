@@ -6,7 +6,7 @@ English and French.
 
 <p>
   <img src="docs/images/judge_phone.png" height="320" alt="A judge's phone: the FINISH button and the finishes it recorded">
-  <img src="docs/images/big_screen.png" height="320" alt="The big screen: the live ranking of the round">
+  <img src="docs/images/big_screen.png" height="320" alt="The big screen: the time left in two rounds, and the ranking of a round that is over">
 </p>
 
 ## What it is built around
