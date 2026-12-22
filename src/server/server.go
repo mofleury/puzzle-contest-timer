@@ -77,7 +77,7 @@ func NewLocalhostRouter(deps Deps) http.Handler {
 		http.Redirect(w, r, "/setup/badges", http.StatusFound)
 	})
 	h.addStartRounds(mux)
-	mux.HandleFunc("POST /rounds/{id}/start-correction", h.correctStart)
+	mux.HandleFunc("POST /rounds/{id}/start-correction", h.form("/", h.correctStart))
 	return withAppHeader(mux)
 }
 

@@ -1,8 +1,6 @@
 package server
 
 import (
-	"cmp"
-	"encoding/json"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -17,9 +15,9 @@ import (
 func (h handlers) addOrganizer(mux *http.ServeMux) {
 	h.addRounds(mux)
 	mux.HandleFunc("GET /live", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/", http.StatusFound) })
-	mux.HandleFunc("POST /reports/{id}/{action}", h.decideReport)
-	mux.HandleFunc("POST /add/finish", h.addFinish)
-	mux.HandleFunc("POST /add/count", h.addCount)
+	mux.HandleFunc("POST /reports/{id}/{action}", h.form("/", h.decideReport))
+	mux.HandleFunc("POST /add/finish", h.form("/", h.addFinish))
+	mux.HandleFunc("POST /add/count", h.form("/", h.addCount))
 	mux.HandleFunc("GET /export/results.csv", h.exportResults)
 	mux.HandleFunc("GET /export/{file}", h.exportRound)
 	h.addHistory(mux)
@@ -61,68 +59,29 @@ func undoRequest(reportID string, undo *contest.Decision) *undoAction {
 	return &undoAction{URL: "/reports/" + url.PathEscape(reportID) + "/" + string(undo.Action), Fields: fields}
 }
 
-func wantsJSON(r *http.Request) bool {
-	return strings.Contains(r.Header.Get("Accept"), "application/json")
-}
-
-// answerDecision answers a fetch in JSON (422 with the message for a refusal), a plain form post with a redirect to
-// back.
-func (h handlers) answerDecision(w http.ResponseWriter, r *http.Request, lang, back string, result decided, err error) {
-	if !wantsJSON(r) {
-		h.redirectTo(w, r, back, err)
-		return
-	}
-	status, body := http.StatusOK, any(result)
-	if err != nil {
-		refusal, ok := err.(formError)
-		if !ok {
-			h.Log.Error("cannot record decision", "path", r.URL.Path, "err", err)
-			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-			return
-		}
-		var args []any
-		for name, value := range refusal.Args {
-			args = append(args, name, value)
-		}
-		status, body = http.StatusUnprocessableEntity, refused{Error: h.tr(lang, "error."+refusal.Code, args...), Stale: refusal.Code == contest.RefusedStale}
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(body); err != nil {
-		h.Log.Error("cannot write decision answer", "err", err)
-	}
-}
-
-func (h handlers) decideReport(w http.ResponseWriter, r *http.Request) {
-	back := cmp.Or(localPath(r.FormValue("back")), "/")
-	lang := pickLang(w, r, "en")
-	result, err := h.doDecide(r, lang)
-	h.answerDecision(w, r, lang, back, result, err)
-}
-
-func (h handlers) doDecide(r *http.Request, lang string) (decided, error) {
+func (h handlers) decideReport(f organizerForm) (outcome, error) {
 	decision := contest.Decision{
-		Action:    contest.Action(r.PathValue("action")),
-		Version:   r.FormValue("version"),
-		Number:    numberOr(r, "number", 0),
-		TimeOfDay: r.FormValue("time"),
-		Note:      strings.TrimSpace(r.FormValue("note")),
+		Action:    contest.Action(f.PathValue("action")),
+		Version:   f.FormValue("version"),
+		Number:    numberOr(f.Request, "number", 0),
+		TimeOfDay: f.FormValue("time"),
+		Note:      strings.TrimSpace(f.FormValue("note")),
 	}
-	if at := r.FormValue("at"); at != "" {
+	if at := f.FormValue("at"); at != "" {
 		exact, err := time.Parse(time.RFC3339Nano, at)
 		if err != nil {
-			return decided{}, refuse("report_time")
+			return outcome{}, refuse("report_time")
 		}
 		decision.Time = exact
 	}
-	result, err := h.Contests.Current().Decide(r.PathValue("id"), decision)
+	result, err := f.Store.Decide(f.PathValue("id"), decision)
 	if err != nil {
-		return decided{}, err
+		return outcome{}, err
 	}
-	return decided{
-		Done: h.doneText(lang, decision.Action, result, r.FormValue("as") == "earlier"),
+	return outcome{Decided: decided{
+		Done: h.doneText(f.Lang, decision.Action, result, f.FormValue("as") == "earlier"),
 		Undo: undoRequest(result.Report.ID, result.Undo),
-	}, nil
+	}}, nil
 }
 
 // numberOr reads a whole number field; unreadable is a value the contest refuses, given for one that cannot be read.
@@ -161,32 +120,20 @@ func (h handlers) finishTimeText(lang, key string, result contest.Decided) strin
 	return h.tr(lang, key+"_elapsed", "time", at, "elapsed", clockText(result.Elapsed))
 }
 
-func (h handlers) addFinish(w http.ResponseWriter, r *http.Request) {
-	lang := pickLang(w, r, "en")
-	result, err := h.doAddFinish(r, lang)
-	h.answerDecision(w, r, lang, cmp.Or(localPath(r.FormValue("back")), "/"), result, err)
-}
-
-func (h handlers) doAddFinish(r *http.Request, lang string) (decided, error) {
-	result, err := h.Contests.Current().AddFinish(numberOr(r, "number", 0), r.FormValue("time"), strings.TrimSpace(r.FormValue("note")))
+func (h handlers) addFinish(f organizerForm) (outcome, error) {
+	result, err := f.Store.AddFinish(numberOr(f.Request, "number", 0), f.FormValue("time"), strings.TrimSpace(f.FormValue("note")))
 	if err != nil {
-		return decided{}, err
+		return outcome{}, err
 	}
-	return decided{Done: h.finishTimeText(lang, "todo.done.finish_added", result), Undo: undoRequest(result.Report.ID, result.Undo)}, nil
+	return outcome{Decided: decided{Done: h.finishTimeText(f.Lang, "todo.done.finish_added", result), Undo: undoRequest(result.Report.ID, result.Undo)}}, nil
 }
 
-func (h handlers) addCount(w http.ResponseWriter, r *http.Request) {
-	lang := pickLang(w, r, "en")
-	result, err := h.doAddCount(r, lang)
-	h.answerDecision(w, r, lang, cmp.Or(localPath(r.FormValue("back")), "/"), result, err)
-}
-
-func (h handlers) doAddCount(r *http.Request, lang string) (decided, error) {
-	result, err := h.Contests.Current().AddCount(numberOr(r, "number", 0), numberOr(r, "pieces", -1), r.FormValue("mode"), strings.TrimSpace(r.FormValue("note")))
+func (h handlers) addCount(f organizerForm) (outcome, error) {
+	result, err := f.Store.AddCount(numberOr(f.Request, "number", 0), numberOr(f.Request, "pieces", -1), f.FormValue("mode"), strings.TrimSpace(f.FormValue("note")))
 	if err != nil {
-		return decided{}, err
+		return outcome{}, err
 	}
-	return decided{Done: h.tr(lang, "todo.done.count_added"), Undo: undoRequest(result.Report.ID, result.Undo)}, nil
+	return outcome{Decided: decided{Done: h.tr(f.Lang, "todo.done.count_added"), Undo: undoRequest(result.Report.ID, result.Undo)}}, nil
 }
 
 // tr translates for a view built in Go; a missing key is a bug, logged.

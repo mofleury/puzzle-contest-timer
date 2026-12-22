@@ -30,6 +30,7 @@
   <script type="application/json" id="start-texts">{{.Start.Texts}}</script>
   <dialog id="start-dialog" class="start-dialog" aria-labelledby="start-title" data-url="/rounds/to-start" data-refresh-ms="{{$.Header.RefreshMS}}">
     <form method="post" action="/rounds/start">
+      {{template "form_contest" $.Header.ContestID}}
       <h2 id="start-title"><span></span><span data-title-name></span><span></span></h2>
       <p class="start-text"></p>
       <div data-locked></div>
@@ -65,6 +66,7 @@
       <summary>{{t "admin.correct_start"}}</summary>
       {{if .Corrected}}<p>{{t "admin.corrected"}} {{.Note}}</p>{{end}}
       <form method="post" action="/rounds/{{.ID}}/start-correction" data-inline>
+        {{template "form_contest" $.Header.ContestID}}
         <label>{{t "admin.correct_time"}} <input name="time" value="{{.StartTime}}" placeholder="{{t "todo.time_placeholder"}}" inputmode="numeric" size="8" autocomplete="off"></label>
         <label>{{t "admin.correct_note"}} <input name="note"></label>
         <button type="submit">{{t "admin.correct_button"}}</button>
@@ -145,6 +147,7 @@
     {{with .Clock}}{{t "flag.clock_moved" "phone_time" .PhoneTime "gap" .Gap "next_gap" .NextGap "tap_time" .TapTime}}{{end}}</p>
   {{template "todo_done"}}
   <form class="todo-panel" method="post" action="/reports/{{.ReportID}}/discard" data-decide hidden>
+    {{template "form_contest" $.ContestID}}
     <input type="hidden" name="version" value="{{.Version}}">
     <label>{{t "live.note"}} <input name="note" placeholder="{{t "todo.note_placeholder"}}" autocomplete="off"></label>
     <div class="todo-actions">
@@ -195,6 +198,7 @@
       </div>
       {{template "todo_done"}}
       <form class="todo-panel" method="post" action="/add/count" data-decide data-form="count" hidden>
+        {{template "form_contest" $.ContestID}}
         <input type="hidden" name="number" value="{{.Number}}">
         <label>{{t "add.pieces"}} <input name="pieces" inputmode="numeric" size="5" autocomplete="off"></label>
         <label>{{t "add.mode"}} <select name="mode"><option value="placed">{{t "add.mode_placed"}}</option><option value="remaining">{{t "add.mode_remaining"}}</option></select></label>
@@ -203,6 +207,7 @@
         <p class="form-error" role="alert" hidden></p>
       </form>
       <form class="todo-panel" method="post" action="/add/finish" data-decide data-form="finish" hidden>
+        {{template "form_contest" $.ContestID}}
         <input type="hidden" name="number" value="{{.Number}}">
         <label>{{t "add.time"}} <input name="time" placeholder="{{t "todo.time_placeholder"}}" inputmode="numeric" size="8" autocomplete="off" data-now></label>
         <label>{{t "add.note"}} <input name="note" autocomplete="off"></label>

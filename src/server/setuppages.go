@@ -38,22 +38,22 @@ func (h handlers) addSetupPages(mux *http.ServeMux) {
 	mux.HandleFunc("GET /setup/participants", h.setupTab(tabParticipants))
 	mux.HandleFunc("GET /setup/import", h.setupTab(tabImport))
 	mux.HandleFunc("GET /setup/badges", h.setupTab(tabBadges))
-	mux.HandleFunc("POST /setup/contest", h.saveContest)
-	mux.HandleFunc("POST /setup/rounds", h.addRound)
-	mux.HandleFunc("POST /setup/rounds/{id}", h.saveRound)
-	mux.HandleFunc("POST /setup/rounds/{id}/delete", h.deleteRound)
-	mux.HandleFunc("POST /setup/participants", h.addParticipant)
-	mux.HandleFunc("POST /setup/participants/{id}", h.renameParticipant)
-	mux.HandleFunc("POST /setup/participants/{id}/delete", h.deleteParticipant)
+	mux.HandleFunc("POST /setup/contest", h.form("/setup", h.saveContest))
+	mux.HandleFunc("POST /setup/rounds", h.form("/setup", h.addRound))
+	mux.HandleFunc("POST /setup/rounds/{id}", h.form("/setup", h.saveRound))
+	mux.HandleFunc("POST /setup/rounds/{id}/delete", h.form("/setup", h.deleteRound))
+	mux.HandleFunc("POST /setup/participants", h.form("/setup/participants", h.addParticipant))
+	mux.HandleFunc("POST /setup/participants/{id}", h.form("/setup/participants", h.renameParticipant))
+	mux.HandleFunc("POST /setup/participants/{id}/delete", h.form("/setup/participants", h.deleteParticipant))
 	mux.HandleFunc("POST /setup/teams", h.saveTeam)
-	mux.HandleFunc("POST /setup/teams/{number}/delete", h.deleteTeam)
+	mux.HandleFunc("POST /setup/teams/{number}/delete", h.form("/setup/teams", h.deleteTeam))
 	mux.HandleFunc("GET /setup/export.csv", h.exportTeams)
 	mux.HandleFunc("POST /setup/import", h.previewImport)
-	mux.HandleFunc("POST /setup/import/confirm", h.confirmImport)
+	mux.HandleFunc("POST /setup/import/confirm", h.form("/setup/import", h.confirmImport))
 	mux.HandleFunc("GET /setup/export-rounds.csv", h.exportRounds)
 	mux.HandleFunc("POST /setup/import-rounds", h.previewRoundsImport)
-	mux.HandleFunc("POST /setup/import-rounds/confirm", h.confirmRoundsImport)
-	mux.HandleFunc("POST /setup/undo", h.undoSetup)
+	mux.HandleFunc("POST /setup/import-rounds/confirm", h.form("/setup/import", h.confirmRoundsImport))
+	mux.HandleFunc("POST /setup/undo", h.form("/setup", h.undoSetup))
 }
 
 // setupNotice words a save in the toast that offers its Undo: a translation key under "setup.saved." and its
@@ -130,57 +130,6 @@ func (h handlers) saveSetup(store *contest.Store, change func(contest.Setup) (co
 		return 0, err
 	}
 	return h.undo.remember(store.State().ContestID, before, after, n), nil
-}
-
-// setupBack is where a setup form comes back to: the page it was sent from, else the first tab.
-func setupBack(text string) *url.URL {
-	back, err := url.Parse(text)
-	if err != nil || back.Host != "" || back.Scheme != "" || (back.Path != "/setup" && !strings.HasPrefix(back.Path, "/setup/")) {
-		return &url.URL{Path: "/setup"}
-	}
-	query := back.Query()
-	for name := range query {
-		if name == "error" || name == "undo" || name == "undone" || strings.HasPrefix(name, errorArgPrefix) {
-			query.Del(name)
-		}
-	}
-	back.RawQuery = query.Encode()
-	return back
-}
-
-// backTo is the form's page if it is the tab at path, else that tab.
-func backTo(r *http.Request, path string) *url.URL {
-	back := setupBack(r.FormValue("back"))
-	if back.Path != path {
-		return &url.URL{Path: path}
-	}
-	return back
-}
-
-// errorArgPrefix marks a refusal's placeholders in a setup page's query, apart from the page's own settings
-// (number, round).
-const errorArgPrefix = "e_"
-
-// answerSetup redirects a setup form to back, with the refusal or the Undo of what was saved.
-func (h handlers) answerSetup(w http.ResponseWriter, r *http.Request, back *url.URL, undoID int, err error) {
-	query := back.Query()
-	if err != nil {
-		refusal, ok := err.(formError)
-		if !ok {
-			h.Log.Error("cannot save the setup", "path", r.URL.Path, "err", err)
-			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-			return
-		}
-		query.Set("error", refusal.Code)
-		for name, value := range refusal.Args {
-			query.Set(errorArgPrefix+name, value)
-		}
-	} else if undoID > 0 && strings.HasPrefix(back.Path, "/setup") {
-		query.Set("undo", strconv.Itoa(undoID))
-	}
-	target := *back
-	target.RawQuery = query.Encode()
-	http.Redirect(w, r, target.String(), http.StatusSeeOther)
 }
 
 type setupView struct {
@@ -351,9 +300,9 @@ func (h handlers) renderSetupWith(w http.ResponseWriter, r *http.Request, store 
 	setup := store.Setup()
 	state := store.State()
 	query := r.URL.Query()
-	back := setupBack(r.URL.RequestURI())
+	back := returnPage(r.URL.RequestURI(), "/setup")
 	if r.Method == http.MethodPost {
-		back = backTo(r, "/setup/"+tab)
+		back = returnPage(r.FormValue("back"), "/setup/"+tab)
 		query = back.Query()
 	}
 	view := setupView{
@@ -393,10 +342,10 @@ func (h handlers) renderSetupWith(w http.ResponseWriter, r *http.Request, store 
 			Next:             setup.NextNumber(round.ID),
 		})
 	}
-	if refused != nil {
-		view.Error = h.refusalText(lang, refused)
+	if refusal, ok := refused.(formError); ok {
+		view.Error = h.refusalWords(lang, refusal)
 	} else {
-		view.Error = h.errorText(lang, query, errorArgPrefix)
+		view.Error = h.refusalIn(lang, query)
 	}
 	if id, err := strconv.Atoi(query.Get("undo")); err == nil {
 		if n, ok := h.undo.noticeFor(id, store.State().ContestID); ok {
@@ -421,6 +370,7 @@ func (h handlers) renderSetupWith(w http.ResponseWriter, r *http.Request, store 
 		}
 	case tabImport:
 		if preview != nil {
+			preview.ContestID = state.ContestID
 			preview.Problems = h.importProblems(lang, preview.Refused)
 			view.Import = preview
 		}
@@ -438,19 +388,7 @@ func teamsOfRound(setup contest.Setup, roundID string) []contest.TeamSetup {
 	return teams
 }
 
-func withParams(base *url.URL, pairs ...string) string {
-	target := *base
-	query := target.Query()
-	for i := 0; i+1 < len(pairs); i += 2 {
-		if pairs[i+1] == "" {
-			query.Del(pairs[i])
-		} else {
-			query.Set(pairs[i], pairs[i+1])
-		}
-	}
-	target.RawQuery = query.Encode()
-	return target.String()
-}
+func withParams(page *url.URL, pairs ...string) string { return pageWith(page, pairs...).String() }
 
 func participantNamesByID(setup contest.Setup) map[string]string {
 	names := map[string]string{}
@@ -488,7 +426,7 @@ func newTeamsTab(setup contest.Setup, rounds []setupRound, query url.Values, dra
 	tab := teamsTab{Query: query.Get("q"), Round: query.Get("round")}
 	selected := query.Get("team")
 	refused := draft != nil
-	listURL := setupBack(withParams(&url.URL{Path: "/setup/teams"}, "q", tab.Query, "round", tab.Round))
+	listURL := pageWith(&url.URL{Path: "/setup/teams"}, "q", tab.Query, "round", tab.Round)
 	tab.NewURL = withParams(listURL, "team", "new")
 	for _, team := range sortedTeams(setup) {
 		tab.Rows = append(tab.Rows, teamRow{
@@ -597,7 +535,7 @@ func markSelected(rows []teamRow, number int) []teamRow {
 func newParticipantsTab(setup contest.Setup, query url.Values) participantsTab {
 	roundName := roundNames(setup)
 	tab := participantsTab{Query: query.Get("q")}
-	listURL := setupBack(withParams(&url.URL{Path: "/setup/participants"}, "q", tab.Query))
+	listURL := pageWith(&url.URL{Path: "/setup/participants"}, "q", tab.Query)
 	selected := query.Get("p")
 	participants := slices.Clone(setup.Participants)
 	slices.SortFunc(participants, func(a, b contest.Participant) int {
@@ -630,32 +568,16 @@ func memberNamesOrName(team contest.TeamSetup, setup contest.Setup) string {
 	return memberNames(team, participantNamesByID(setup))
 }
 
-func (h handlers) refusalText(lang string, err error) string {
-	refusal, ok := err.(formError)
-	if !ok {
-		return ""
-	}
-	var args []any
-	for _, name := range errorPlaceholders[refusal.Code] {
-		args = append(args, name, refusal.Args[name])
-	}
-	return h.tr(lang, "error."+refusal.Code, args...)
-}
-
-func (h handlers) saveContest(w http.ResponseWriter, r *http.Request) {
-	id, err := h.doSaveContest(r)
-	h.answerSetup(w, r, setupBack(r.FormValue("back")), id, err)
-}
-
-func (h handlers) doSaveContest(r *http.Request) (int, error) {
-	name, err := checkContestName(r.FormValue("name"))
+func (h handlers) saveContest(f organizerForm) (outcome, error) {
+	name, err := checkContestName(f.FormValue("name"))
 	if err != nil {
-		return 0, err
+		return outcome{}, err
 	}
-	return h.saveSetup(h.Contests.Current(), func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+	id, err := h.saveSetup(f.Store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
 		setup.Contest = contest.Contest{Name: name}
 		return setup, notice("contest"), nil
 	})
+	return outcome{UndoID: id}, err
 }
 
 func checkContestName(nameText string) (string, error) {
@@ -666,92 +588,83 @@ func checkContestName(nameText string) (string, error) {
 	return name, nil
 }
 
-func (h handlers) addRound(w http.ResponseWriter, r *http.Request) {
-	store := h.Contests.Current()
-	name := strings.TrimSpace(r.FormValue("name"))
-	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+func (h handlers) addRound(f organizerForm) (outcome, error) {
+	name := strings.TrimSpace(f.FormValue("name"))
+	id, err := h.saveSetup(f.Store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
 		setup.Rounds = append(setup.Rounds, contest.RoundSetup{
 			ID:               setup.NewRoundID(),
 			Name:             name,
-			PieceTotal:       numberOr(r, "piece_total", 0),
-			TimeLimitSeconds: numberOr(r, "time_limit_minutes", 0) * 60,
+			PieceTotal:       numberOr(f.Request, "piece_total", 0),
+			TimeLimitSeconds: numberOr(f.Request, "time_limit_minutes", 0) * 60,
 		})
 		return setup, notice("round_added", "round", name), nil
 	})
-	h.answerSetup(w, r, setupBack(r.FormValue("back")), id, err)
+	return outcome{UndoID: id}, err
 }
 
 // saveRound keeps the pieces and the time limit when the page left them out, as it does once the round started.
-func (h handlers) saveRound(w http.ResponseWriter, r *http.Request) {
-	store := h.Contests.Current()
-	r.ParseForm()
-	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
-		i, err := setup.RoundIndex(r.PathValue("id"))
+func (h handlers) saveRound(f organizerForm) (outcome, error) {
+	id, err := h.saveSetup(f.Store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+		i, err := setup.RoundIndex(f.PathValue("id"))
 		if err != nil {
 			return setup, setupNotice{}, err
 		}
 		round := &setup.Rounds[i]
-		round.Name = strings.TrimSpace(r.FormValue("name"))
-		if r.Form.Has("piece_total") {
-			round.PieceTotal = numberOr(r, "piece_total", 0)
+		round.Name = strings.TrimSpace(f.FormValue("name"))
+		if f.Form.Has("piece_total") {
+			round.PieceTotal = numberOr(f.Request, "piece_total", 0)
 		}
-		if r.Form.Has("time_limit_minutes") {
-			round.TimeLimitSeconds = numberOr(r, "time_limit_minutes", 0) * 60
+		if f.Form.Has("time_limit_minutes") {
+			round.TimeLimitSeconds = numberOr(f.Request, "time_limit_minutes", 0) * 60
 		}
 		return setup, notice("round", "round", round.Name), nil
 	})
-	h.answerSetup(w, r, setupBack(r.FormValue("back")), id, err)
+	return outcome{UndoID: id}, err
 }
 
-func (h handlers) deleteRound(w http.ResponseWriter, r *http.Request) {
-	store := h.Contests.Current()
-	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
-		next, round, err := setup.DeleteRound(r.PathValue("id"))
+func (h handlers) deleteRound(f organizerForm) (outcome, error) {
+	id, err := h.saveSetup(f.Store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+		next, round, err := setup.DeleteRound(f.PathValue("id"))
 		return next, notice("round_deleted", "round", round.Name), err
 	})
-	h.answerSetup(w, r, setupBack(r.FormValue("back")), id, err)
+	return outcome{UndoID: id}, err
 }
 
-func (h handlers) addParticipant(w http.ResponseWriter, r *http.Request) {
-	store := h.Contests.Current()
-	name := contest.CleanName(r.FormValue("name"))
-	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+func (h handlers) addParticipant(f organizerForm) (outcome, error) {
+	name := contest.CleanName(f.FormValue("name"))
+	id, err := h.saveSetup(f.Store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
 		setup.Participants = append(setup.Participants, contest.Participant{ID: setup.NewParticipantID(), Name: name})
 		return setup, notice("participant_added", "name", name), nil
 	})
-	h.answerSetup(w, r, backTo(r, "/setup/participants"), id, err)
+	return outcome{UndoID: id}, err
 }
 
-func (h handlers) renameParticipant(w http.ResponseWriter, r *http.Request) {
-	store := h.Contests.Current()
-	name := contest.CleanName(r.FormValue("name"))
-	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
-		i, err := setup.ParticipantIndex(r.PathValue("id"))
+func (h handlers) renameParticipant(f organizerForm) (outcome, error) {
+	name := contest.CleanName(f.FormValue("name"))
+	id, err := h.saveSetup(f.Store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+		i, err := setup.ParticipantIndex(f.PathValue("id"))
 		if err != nil {
 			return setup, setupNotice{}, err
 		}
 		setup.Participants[i].Name = name
 		return setup, notice("participant", "name", name), nil
 	})
-	h.answerSetup(w, r, backTo(r, "/setup/participants"), id, err)
+	return outcome{UndoID: id}, err
 }
 
-func (h handlers) deleteParticipant(w http.ResponseWriter, r *http.Request) {
-	store := h.Contests.Current()
-	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
-		next, participant, err := setup.DeleteParticipant(r.PathValue("id"))
+func (h handlers) deleteParticipant(f organizerForm) (outcome, error) {
+	id, err := h.saveSetup(f.Store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+		next, participant, err := setup.DeleteParticipant(f.PathValue("id"))
 		return next, notice("participant_deleted", "name", participant.Name), err
 	})
-	back := backTo(r, "/setup/participants")
-	if err == nil {
-		back = setupBack(withParams(back, "p", ""))
-	}
-	h.answerSetup(w, r, back, id, err)
+	return outcome{GoTo: pageWith(f.page(), "p", ""), UndoID: id}, err
 }
 
 func (h handlers) saveTeam(w http.ResponseWriter, r *http.Request) {
-	store := h.Contests.Current()
-	r.ParseForm()
+	f, ok := h.takeForm(w, r, "/setup/teams")
+	if !ok {
+		return
+	}
 	draft := teamDraft{
 		Number:    strings.TrimSpace(r.FormValue("number")),
 		NumberSet: r.Form.Has("number"),
@@ -762,7 +675,7 @@ func (h handlers) saveTeam(w http.ResponseWriter, r *http.Request) {
 	}
 	draft.Orig, _ = strconv.Atoi(r.FormValue("orig"))
 	var number int
-	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+	id, err := h.saveSetup(f.Store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
 		next, saved, err := setup.SaveTeam(draft.edit())
 		number = saved
 		if draft.Orig == 0 {
@@ -771,24 +684,19 @@ func (h handlers) saveTeam(w http.ResponseWriter, r *http.Request) {
 		return next, notice("team", "number", saved), err
 	})
 	if _, refused := err.(formError); refused {
-		h.renderSetup(w, r, store, tabTeams, &draft, err, http.StatusUnprocessableEntity)
+		h.renderSetup(w, r, f.Store, tabTeams, &draft, err, http.StatusUnprocessableEntity)
 		return
 	}
-	back := setupBack(withParams(backTo(r, "/setup/teams"), "team", strconv.Itoa(number), "number", ""))
-	if next := localPath(r.FormValue("next")); err == nil && next != "" {
-		if !strings.HasPrefix(next, "/setup") {
-			http.Redirect(w, r, next, http.StatusSeeOther)
-			return
-		}
-		back = setupBack(next)
+	page := pageWith(f.page(), "team", strconv.Itoa(number), "number", "")
+	if next, ok := appPage(r.FormValue("next")); ok {
+		page = next
 	}
-	h.answerSetup(w, r, back, id, err)
+	h.answerForm(w, f, outcome{GoTo: page, UndoID: id}, err)
 }
 
-func (h handlers) deleteTeam(w http.ResponseWriter, r *http.Request) {
-	store := h.Contests.Current()
-	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
-		i := slices.IndexFunc(setup.Teams, func(t contest.TeamSetup) bool { return strconv.Itoa(t.Number) == r.PathValue("number") })
+func (h handlers) deleteTeam(f organizerForm) (outcome, error) {
+	id, err := h.saveSetup(f.Store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+		i := slices.IndexFunc(setup.Teams, func(t contest.TeamSetup) bool { return strconv.Itoa(t.Number) == f.PathValue("number") })
 		if i < 0 {
 			return setup, setupNotice{}, refuse("team_unknown")
 		}
@@ -796,21 +704,10 @@ func (h handlers) deleteTeam(w http.ResponseWriter, r *http.Request) {
 		setup.Teams = slices.Delete(setup.Teams, i, i+1)
 		return setup, notice("team_deleted", "number", number), nil
 	})
-	back := backTo(r, "/setup/teams")
-	if err == nil {
-		back = setupBack(withParams(back, "team", ""))
-	}
-	h.answerSetup(w, r, back, id, err)
+	return outcome{GoTo: pageWith(f.page(), "team", ""), UndoID: id}, err
 }
 
-func (h handlers) undoSetup(w http.ResponseWriter, r *http.Request) {
-	store := h.Contests.Current()
-	id, _ := strconv.Atoi(r.FormValue("id"))
-	back := setupBack(r.FormValue("back"))
-	err := h.undo.apply(id, store)
-	if err == nil {
-		http.Redirect(w, r, withParams(back, "undone", "1"), http.StatusSeeOther)
-		return
-	}
-	h.answerSetup(w, r, back, 0, err)
+func (h handlers) undoSetup(f organizerForm) (outcome, error) {
+	id, _ := strconv.Atoi(f.FormValue("id"))
+	return outcome{GoTo: pageWith(f.page(), "undone", "1")}, h.undo.apply(id, f.Store)
 }

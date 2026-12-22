@@ -3,10 +3,12 @@ package server_test
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -18,7 +20,27 @@ import (
 	"github.com/mofleury/puzzle-contest-timer/server"
 )
 
+// post sends a form as a page of the open contest does.
 func post(t *testing.T, router http.Handler, path string, form url.Values) *httptest.ResponseRecorder {
+	t.Helper()
+	return postAsSent(t, router, path, ofOpenContest(t, router, form))
+}
+
+var openContestID = regexp.MustCompile(`data-open-contest="([^"]*)"`)
+
+// ofOpenContest adds the open contest's ID to a form that names none; only the localhost router tells it.
+func ofOpenContest(t *testing.T, router http.Handler, form url.Values) url.Values {
+	t.Helper()
+	id := openContestID.FindStringSubmatch(get(t, router, "/header/status").Body.String())
+	if form.Has("contest") || id == nil {
+		return form
+	}
+	named := url.Values{"contest": {id[1]}}
+	maps.Copy(named, form)
+	return named
+}
+
+func postAsSent(t *testing.T, router http.Handler, path string, form url.Values) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -36,6 +58,9 @@ func postCSVTo(t *testing.T, router http.Handler, path, content string) *httptes
 	t.Helper()
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
+	if id := ofOpenContest(t, router, url.Values{}).Get("contest"); id != "" {
+		writer.WriteField("contest", id)
+	}
 	part, err := writer.CreateFormFile("csv", "teams.csv")
 	if err != nil {
 		t.Fatal(err)
@@ -108,7 +133,7 @@ func TestSetupFormsAreOnTheLocalhostRouterOnly(t *testing.T) {
 	for _, router := range []http.Handler{server.NewLocalNetworkRouter(deps), server.NewTunnelRouter(deps)} {
 		for _, path := range []string{"/setup/contest", "/setup/rounds", "/setup/rounds/r1", "/setup/rounds/r1/delete", "/setup/teams",
 			"/setup/teams/1/delete", "/setup/import", "/setup/import/confirm", "/setup/import-rounds", "/setup/import-rounds/confirm", "/setup/participants", "/setup/participants/p1", "/setup/participants/p1/delete",
-			"/setup/undo", "/rounds/r1/start", "/rounds/r1/start-correction"} {
+			"/setup/undo", "/rounds/start", "/rounds/r1/start-correction"} {
 			if res := post(t, router, path, url.Values{}); res.Code != http.StatusNotFound && res.Code != http.StatusMethodNotAllowed {
 				t.Errorf("POST %s answered %d", path, res.Code)
 			}
@@ -256,7 +281,7 @@ func TestStartLogsTheLaptopTimeAndASecondStartChangesNothing(t *testing.T) {
 	router := server.NewLocalhostRouter(deps)
 
 	before := time.Now()
-	assertRedirect(t, post(t, router, "/rounds/r1/start", url.Values{}), "/")
+	assertRedirect(t, post(t, router, "/rounds/start", startForm(deps, "r1", "Solo")), "/")
 	started := deps.Contests.Current().State().Rounds[0].StartedAt
 	if started.Before(before) || started.After(time.Now()) {
 		t.Errorf("start %v not stamped by the laptop clock", started)
@@ -264,11 +289,11 @@ func TestStartLogsTheLaptopTimeAndASecondStartChangesNothing(t *testing.T) {
 	if !deps.Contests.Current().State().Rounds[1].StartedAt.IsZero() {
 		t.Error("the other round started")
 	}
-	assertRefused(t, router, post(t, router, "/rounds/r1/start", url.Values{}), "This action did not start: “Solo” (already started at "+started.Format(time.TimeOnly)+").")
+	assertRefused(t, router, post(t, router, "/rounds/start", startForm(deps, "r1", "Solo")), "This action did not start: “Solo” (already started at "+started.Format(time.TimeOnly)+").")
 	if !deps.Contests.Current().State().Rounds[0].StartedAt.Equal(started) {
 		t.Error("a second Start moved the start")
 	}
-	assertRefused(t, router, post(t, router, "/rounds/r9/start", url.Values{}), "This round does not exist.")
+	assertRefused(t, router, post(t, router, "/rounds/start", startForm(deps, "r9", "Trio")), "This action did not start: “Trio” (no longer in the contest).")
 	assertPage(t, get(t, router, "/"), http.StatusOK, "left · started at ", "Correct the start time", `href="#ranking-r1"`)
 }
 
@@ -278,7 +303,7 @@ func TestStartCorrectionSetsTheTimeOfDayOnTheStartDate(t *testing.T) {
 	router := server.NewLocalhostRouter(deps)
 
 	assertRefused(t, router, post(t, router, "/rounds/r1/start-correction", url.Values{"time": {"09:00:00"}}), "The round has not started yet.")
-	assertRedirect(t, post(t, router, "/rounds/r1/start", url.Values{}), "/")
+	assertRedirect(t, post(t, router, "/rounds/start", startForm(deps, "r1", "Solo")), "/")
 	started := deps.Contests.Current().State().Rounds[0].StartedAt
 
 	assertRedirect(t, post(t, router, "/rounds/r1/start-correction", url.Values{"time": {"09:15:30"}, "note": {"pressed late"}}), "/")

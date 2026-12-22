@@ -37,7 +37,7 @@ func TestStartingRoundsTogetherTellsWhichOneThisActionDidNotStart(t *testing.T) 
 	deps := apptest.NewDepsAt(t, func() time.Time { return now })
 	waitingRounds(t, deps, "Solo", "Duo", "Trio", "Quatuor")
 	router := server.NewLocalhostRouter(deps)
-	assertRedirect(t, post(t, router, "/rounds/r1/start", url.Values{}), "/")
+	assertRedirect(t, post(t, router, "/rounds/start", startForm(deps, "r1", "Solo")), "/")
 
 	now = now.Add(time.Minute)
 	assertRedirect(t, post(t, router, "/rounds/start", startForm(deps, "r2", "Duo", "r3", "Trio")), "/")
@@ -60,8 +60,8 @@ func TestOnlyTheRoundsTheDialogShowedStart(t *testing.T) {
 	assertRefused(t, router, post(t, router, "/rounds/start", startForm(deps, "r1", "Enfants")), "“Enfants” (now “Solo”: check it, then start it)")
 	other := startForm(deps, "r1", "Solo")
 	other.Set("contest", "another")
-	assertRefused(t, router, post(t, router, "/rounds/start", other), "Nothing was started: another contest was opened in the meantime.")
-	for _, form := range []url.Values{startForm(deps), {"contest": other["contest"], "round": {"r1"}}} {
+	assertRefused(t, router, post(t, router, "/rounds/start", other), otherContestOpened)
+	for _, form := range []url.Values{startForm(deps), {"contest": startForm(deps)["contest"], "round": {"r1"}}} {
 		if res := post(t, router, "/rounds/start", form); res.Code != http.StatusBadRequest {
 			t.Errorf("%v answered %d", form, res.Code)
 		}

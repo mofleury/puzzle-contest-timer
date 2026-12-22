@@ -27,7 +27,7 @@ type decisionAnswer struct {
 // fetch posts a form as rounds.js does, asking for JSON.
 func fetch(t *testing.T, router http.Handler, path string, form url.Values) (int, decisionAnswer) {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(form.Encode()))
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(ofOpenContest(t, router, form).Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
 	res := httptest.NewRecorder()

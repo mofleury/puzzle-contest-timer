@@ -65,7 +65,7 @@ func (h handlers) contestMenu(w http.ResponseWriter, r *http.Request) {
 	}
 	openFolder := h.Contests.CurrentFolder()
 	now := h.Now()
-	view := contestMenuView{Back: localBack(r.URL.Query().Get("back")).String(), Texts: texts}
+	view := contestMenuView{Back: returnPage(r.URL.Query().Get("back"), "/").String(), Texts: texts}
 	for _, entry := range entries {
 		state := entry.Store.State()
 		row := contestRow{
@@ -117,30 +117,8 @@ func (h handlers) contestNotice(lang string, r *http.Request, state contest.Stat
 	return nil
 }
 
-var contestBackArgs = []string{switchedArg, contestErrorArg, "undo", "undone", "error"}
-
-// localBack is the page of this app a form came from, else the rounds page.
-func localBack(text string) *url.URL {
-	back, err := url.Parse(text)
-	if err != nil || back.Host != "" || back.Scheme != "" || !strings.HasPrefix(back.Path, "/") || strings.HasPrefix(back.Path, "//") || strings.Contains(back.Path, `\`) {
-		return &url.URL{Path: "/"}
-	}
-	query := back.Query()
-	for name := range query {
-		if slices.Contains(contestBackArgs, name) || strings.HasPrefix(name, errorArgPrefix) {
-			query.Del(name)
-		}
-	}
-	back.RawQuery = query.Encode()
-	return back
-}
-
 func (h handlers) contestRefused(w http.ResponseWriter, r *http.Request, back *url.URL, code string) {
-	query := back.Query()
-	query.Set(contestErrorArg, code)
-	target := *back
-	target.RawQuery = query.Encode()
-	http.Redirect(w, r, target.String(), http.StatusSeeOther)
+	http.Redirect(w, r, pageWith(back, contestErrorArg, code).String(), http.StatusSeeOther)
 }
 
 func (h handlers) contestFailed(w http.ResponseWriter, what string, err error) {
@@ -168,7 +146,7 @@ func (h handlers) openContest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if entry.Folder == h.Contests.CurrentFolder() {
-		http.Redirect(w, r, localBack(r.FormValue("back")).String(), http.StatusSeeOther)
+		http.Redirect(w, r, returnPage(r.FormValue("back"), "/").String(), http.StatusSeeOther)
 		return
 	}
 	if err := h.Contests.Switch(entry.Folder); err != nil {
@@ -181,7 +159,7 @@ func (h handlers) openContest(w http.ResponseWriter, r *http.Request) {
 func (h handlers) createContest(w http.ResponseWriter, r *http.Request) {
 	nameText := r.FormValue("name")
 	if _, err := checkContestName(nameText); err != nil {
-		h.contestRefused(w, r, localBack(r.FormValue("back")), err.(formError).Code)
+		h.contestRefused(w, r, returnPage(r.FormValue("back"), "/"), err.(formError).Code)
 		return
 	}
 	folder, err := h.Contests.Create(strings.TrimSpace(nameText))
@@ -201,7 +179,7 @@ func (h handlers) deleteContest(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	back := localBack(r.FormValue("back"))
+	back := returnPage(r.FormValue("back"), "/")
 	if entry.Folder == h.Contests.CurrentFolder() {
 		h.contestRefused(w, r, back, "contest_open")
 		return

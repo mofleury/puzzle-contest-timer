@@ -48,6 +48,8 @@
 <a class="status-slot status-clock {{if .ClocksOff}}status-alert{{else}}status-fine{{end}}" href="{{.ClockURL}}" title="{{$clock}}">{{$clock}}</a>
 {{- end}}
 
+{{define "form_contest"}}<input type="hidden" name="contest" value="{{.}}">{{end}}
+
 {{define "contest_menu"}}
 <div class="contest-menu-body" data-running="{{.Running}}" data-open-name="{{.OpenName}}">
   <script type="application/json" class="contest-texts">{{.Texts}}</script>

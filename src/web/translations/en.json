@@ -49,7 +49,7 @@
   "error.start_time": "Enter the time as HH:MM:SS.",
   "error.start_not_started": "The round has not started yet.",
   "error.start_skipped": "This action did not start: {rounds}.",
-  "error.start_other_contest": "Nothing was started: another contest was opened in the meantime.",
+  "error.other_contest": "Nothing was changed: another contest was opened in the meantime.",
   "error.csv_unreadable": "The file cannot be read.",
   "error.csv_header": "The first line must hold the titles {titles}.",
   "error.csv_empty": "The file has no team.",

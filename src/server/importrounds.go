@@ -2,7 +2,6 @@ package server
 
 import (
 	"net/http"
-	"net/url"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
 )
@@ -17,27 +16,26 @@ func (h handlers) exportRounds(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) previewRoundsImport(w http.ResponseWriter, r *http.Request) {
-	store := h.Contests.Current()
-	r.Body = http.MaxBytesReader(w, r.Body, maxImportBytes+1<<20)
+	f, ok := h.takeForm(w, r, "/setup/import")
+	if !ok {
+		return
+	}
 	data, err := uploadedCSV(r)
 	preview := &importPreview{CSV: string(data), Rounds: &roundsChanges{}}
 	if err == nil {
 		var plan contest.RoundsPlan
-		plan, err = h.planRoundsImport(store.Setup(), store.State(), data)
+		plan, err = h.planRoundsImport(f.Store.Setup(), f.Store.State(), data)
 		preview.fillRounds(plan)
 	}
 	if refusal, ok := err.(formError); ok {
 		preview.Refused = append(preview.Refused, refusal)
 	}
-	h.renderSetupWith(w, r, store, tabImport, nil, nil, http.StatusOK, preview)
+	h.renderSetupWith(w, r, f.Store, tabImport, nil, nil, http.StatusOK, preview)
 }
 
-func (h handlers) confirmRoundsImport(w http.ResponseWriter, r *http.Request) {
-	store := h.Contests.Current()
-	r.Body = http.MaxBytesReader(w, r.Body, maxImportBytes+1<<20)
-	data := []byte(r.FormValue("csv"))
-	state := store.State()
-	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+func (h handlers) confirmRoundsImport(f organizerForm) (outcome, error) {
+	data, state := []byte(f.FormValue("csv")), f.Store.State()
+	id, err := h.saveSetup(f.Store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
 		plan, err := h.planRoundsImport(setup, state, data)
 		if err == nil && len(plan.Refused) > 0 {
 			err = plan.Refused[0]
@@ -48,7 +46,7 @@ func (h handlers) confirmRoundsImport(w http.ResponseWriter, r *http.Request) {
 		return plan.Next, notice("rounds_import", "added", len(plan.Added), "changed", len(plan.Changed),
 			"removed", len(plan.Removed), "teams", plan.TeamsRemoved()), nil
 	})
-	h.answerSetup(w, r, &url.URL{Path: "/setup/import"}, id, err)
+	return outcome{UndoID: id}, err
 }
 
 func (h handlers) planRoundsImport(setup contest.Setup, state contest.State, data []byte) (contest.RoundsPlan, error) {

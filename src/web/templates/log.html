@@ -117,6 +117,7 @@
 <details class="log-fold">
   <summary><span class="fold-title">{{if .Finish}}{{t "log.correct_finish"}}{{else}}{{t "log.correct_count"}}{{end}}</span> <span class="fix-state">{{template "report_state" .}}</span></summary>
   <form class="fold-panel" method="post" action="{{.Action}}{{if .Discarded}}restore{{else}}discard{{end}}" data-fix>
+    {{template "form_contest" .ContestID}}
     <input type="hidden" name="back" value="{{.Back}}">
     <input type="hidden" name="version" value="{{.Version}}">
     {{if .Finish}}
@@ -142,6 +143,7 @@
 <details class="log-fold">
   <summary><span class="fold-title">{{t "log.add_finish"}}</span></summary>
   <form class="fold-panel" method="post" action="/add/finish" data-fix>
+    {{template "form_contest" .ContestID}}
     <input type="hidden" name="back" value="{{.Back}}"><input type="hidden" name="number" value="{{.Number}}">
     <div class="fold-row"><label>{{t "add.time"}} <input name="time" placeholder="{{t "todo.time_placeholder"}}" inputmode="numeric" size="8" autocomplete="off" data-now></label></div>
     <div class="fold-row"><label>{{t "live.note"}} <input name="note" placeholder="{{t "todo.note_placeholder"}}" autocomplete="off"></label>
@@ -151,6 +153,7 @@
 <details class="log-fold">
   <summary><span class="fold-title">{{t "log.add_count"}}</span></summary>
   <form class="fold-panel" method="post" action="/add/count" data-fix>
+    {{template "form_contest" .ContestID}}
     <input type="hidden" name="back" value="{{.Back}}"><input type="hidden" name="number" value="{{.Number}}">
     <div class="fold-row"><label>{{t "add.pieces"}} <input name="pieces" inputmode="numeric" size="5" autocomplete="off"></label>
       <label>{{t "add.mode"}} <select name="mode"><option value="placed">{{t "add.mode_placed"}}</option><option value="remaining">{{t "add.mode_remaining"}}</option></select></label></div>

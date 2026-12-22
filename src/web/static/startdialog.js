@@ -189,7 +189,6 @@ function connect() {
     }
     sent = true;
     part("[data-sent]").replaceChildren(
-      hiddenField("contest", contest),
       ...Start.starting(state).flatMap((row) => [hiddenField("round", row.id), hiddenField("name", row.name)]),
     );
   });

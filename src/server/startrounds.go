@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -40,8 +41,7 @@ type startShared struct {
 
 func (h handlers) addStartRounds(mux *http.ServeMux) {
 	mux.HandleFunc("GET /rounds/to-start", h.roundsToStart)
-	mux.HandleFunc("POST /rounds/start", h.startRounds)
-	mux.HandleFunc("POST /rounds/{id}/start", h.startRound)
+	mux.HandleFunc("POST /rounds/start", h.form("/", h.startRounds))
 }
 
 func (d startData) Several() bool {
@@ -89,33 +89,17 @@ func (h handlers) roundsToStart(w http.ResponseWriter, _ *http.Request) {
 	}
 }
 
-func (h handlers) startRound(w http.ResponseWriter, r *http.Request) {
-	store, lang := h.Contests.Current(), pickLang(w, r, "en")
-	h.redirectAfter(w, r, h.doStartRounds(store, lang, []contest.RoundShown{{ID: r.PathValue("id")}}))
-}
-
 // startRounds reads the rounds as pairs of fields, "round" (its ID) and "name" (as the dialog showed it).
-func (h handlers) startRounds(w http.ResponseWriter, r *http.Request) {
-	store, lang := h.Contests.Current(), pickLang(w, r, "en")
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
-		return
-	}
-	ids, names := r.PostForm["round"], r.PostForm["name"]
-	if len(ids) == 0 || len(ids) != len(names) {
-		http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
-		return
-	}
-	// Two contests use the same round IDs, and often the same names.
-	if r.PostForm.Get("contest") != store.State().ContestID {
-		h.redirectAfter(w, r, refuse("start_other_contest"))
-		return
+func (h handlers) startRounds(f organizerForm) (outcome, error) {
+	ids, names := f.PostForm["round"], f.PostForm["name"]
+	if len(ids) == 0 || len(ids) != len(names) || slices.Contains(names, "") {
+		return outcome{}, errIncompleteForm
 	}
 	var shown []contest.RoundShown
 	for i, id := range ids {
 		shown = append(shown, contest.RoundShown{ID: id, Name: names[i]})
 	}
-	h.redirectAfter(w, r, h.doStartRounds(store, lang, shown))
+	return outcome{}, h.doStartRounds(f.Store, f.Lang, shown)
 }
 
 func (h handlers) doStartRounds(store *contest.Store, lang string, shown []contest.RoundShown) error {
@@ -131,9 +115,6 @@ func (h handlers) doStartRounds(store *contest.Store, lang string, shown []conte
 		case contest.NotStartedRenamed:
 			reasons = append(reasons, h.tr(lang, "rounds.not_started_renamed", "round", round.Shown.Name, "now", round.Now.Name))
 		case contest.NotStartedGone:
-			if round.Shown.Name == "" {
-				return refuse("round_unknown")
-			}
 			reasons = append(reasons, h.tr(lang, "rounds.not_started_gone", "round", round.Shown.Name))
 		}
 	}

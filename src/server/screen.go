@@ -118,8 +118,7 @@ type screenRow struct {
 }
 
 // allowed answers 403 when this listener needs the screen key and the request lacks the right one.
-func (h handlers) allowed(w http.ResponseWriter, r *http.Request, lang string) bool {
-	store := h.Contests.Current()
+func (h handlers) allowed(w http.ResponseWriter, r *http.Request, store *contest.Store, lang string) bool {
 	if !h.screen.keyRequired {
 		return true
 	}
@@ -135,7 +134,7 @@ func (h handlers) allowed(w http.ResponseWriter, r *http.Request, lang string) b
 func (h handlers) screenPage(w http.ResponseWriter, r *http.Request) {
 	store := h.Contests.Current()
 	lang := pickLang(w, r, "en")
-	if !h.allowed(w, r, lang) {
+	if !h.allowed(w, r, store, lang) {
 		return
 	}
 	h.Screens.seen(h.route, h.Now())
@@ -150,7 +149,7 @@ func (h handlers) screenPage(w http.ResponseWriter, r *http.Request) {
 func (h handlers) screenRankingPart(w http.ResponseWriter, r *http.Request) {
 	store := h.Contests.Current()
 	lang := pickLang(w, r, "en")
-	if !h.allowed(w, r, lang) {
+	if !h.allowed(w, r, store, lang) {
 		return
 	}
 	h.Screens.seen(h.route, h.Now())

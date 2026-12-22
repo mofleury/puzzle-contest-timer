@@ -1,133 +1,14 @@
 package server
 
 import (
-	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
 )
 
-// formError is a user mistake in a form, of the same kind as a setup the model refuses: it becomes the translation key
-// "error.<Code>" and its named placeholders.
-type formError = contest.Refusal
-
-func refuse(code string, args ...string) formError {
-	e := formError{Code: code, Args: map[string]string{}}
-	for i := 0; i+1 < len(args); i += 2 {
-		e.Args[args[i]] = args[i+1]
-	}
-	return e
-}
-
-// errorPlaceholders lists, per error code, the placeholders its translation takes; only these are read back from the
-// query string.
-var errorPlaceholders = map[string][]string{
-	"contest_name":              nil,
-	"round_name":                nil,
-	"round_name_used":           nil,
-	"round_pieces":              nil,
-	"round_time_limit":          nil,
-	"team_names":                nil,
-	"team_name_required":        nil,
-	"team_name_used":            {"name", "round"},
-	"team_locked":               {"number"},
-	"round_locked":              {"round"},
-	"participant_name":          nil,
-	"participant_name_used":     {"name"},
-	"participant_twice":         {"name", "round"},
-	"participant_in_team":       {"name"},
-	"participant_unknown":       nil,
-	"team_unknown":              nil,
-	"undo_stale":                nil,
-	"team_round":                nil,
-	"team_number":               nil,
-	"team_number_used":          nil,
-	"round_unknown":             nil,
-	"start_time":                nil,
-	"start_not_started":         nil,
-	"start_skipped":             {"rounds"},
-	"start_other_contest":       nil,
-	"csv_unreadable":            nil,
-	"csv_header":                {"titles"},
-	"csv_empty":                 nil,
-	"csv_format":                {"line"},
-	"csv_missing_participant":   {"line"},
-	"csv_participant_elsewhere": {"line", "name", "round", "other"},
-	"csv_participant_twice":     {"line", "name", "team"},
-	"csv_team_removed":          {"number", "team", "round"},
-	"csv_rounds_empty":          nil,
-	"csv_round_name_missing":    {"line"},
-	"csv_round_twice":           {"line", "round", "other"},
-	"csv_bad_pieces":            {"line"},
-	"csv_bad_time_limit":        {"line"},
-	"csv_round_locked":          {"line", "round"},
-	"csv_round_removed":         {"round"},
-	"csv_unknown_round":         {"line", "round"},
-	"judge_unknown":             nil,
-	"report_unknown":            nil,
-	"report_not_finish":         nil,
-	"report_number":             nil,
-	"report_time":               nil,
-	contest.RefusedStale:        nil,
-	"add_number":                nil,
-	"add_time":                  nil,
-	"add_pieces":                nil,
-	"add_mode":                  nil,
-}
-
 func sortTeams(teams []contest.Team) {
 	slices.SortFunc(teams, func(a, b contest.Team) int { return a.Number - b.Number })
-}
-
-// errorMessage is the translated refusal a form redirect carries in its query string, if any.
-func (h handlers) errorMessage(lang string, r *http.Request) string {
-	return h.errorText(lang, r.URL.Query(), "")
-}
-
-// errorText reads a refusal from a query: its code in "error", each placeholder in prefix + its name.
-func (h handlers) errorText(lang string, query url.Values, prefix string) string {
-	code := query.Get("error")
-	placeholders, known := errorPlaceholders[code]
-	if !known {
-		return ""
-	}
-	var args []any
-	for _, name := range placeholders {
-		args = append(args, name, query.Get(prefix+name))
-	}
-	message, err := h.Web.Translate(lang, "error."+code, args...)
-	if err != nil {
-		h.Log.Error("cannot translate form error", "code", code, "err", err)
-	}
-	return message
-}
-
-// redirectAfter answers a form post of the rounds view: back to it, with the error if the form was refused.
-func (h handlers) redirectAfter(w http.ResponseWriter, r *http.Request, err error) {
-	h.redirectTo(w, r, "/", err)
-}
-
-func (h handlers) redirectTo(w http.ResponseWriter, r *http.Request, base string, err error) {
-	target := base
-	if err != nil {
-		refusal, ok := err.(formError)
-		if !ok {
-			h.Log.Error("cannot record form", "path", r.URL.Path, "err", err)
-			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-			return
-		}
-		query := url.Values{"error": {refusal.Code}}
-		for name, value := range refusal.Args {
-			query.Set(name, value)
-		}
-		target = base + "?" + query.Encode()
-		if strings.Contains(base, "?") {
-			target = base + "&" + query.Encode()
-		}
-	}
-	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
 func findRound(state contest.State, id string) *contest.Round {
@@ -139,10 +20,6 @@ func findRound(state contest.State, id string) *contest.Round {
 	return nil
 }
 
-func (h handlers) correctStart(w http.ResponseWriter, r *http.Request) {
-	h.answerDecision(w, r, pickLang(w, r, "en"), "/", decided{}, h.doCorrectStart(r))
-}
-
-func (h handlers) doCorrectStart(r *http.Request) error {
-	return h.Contests.Current().CorrectStart(r.PathValue("id"), r.FormValue("time"), strings.TrimSpace(r.FormValue("note")))
+func (h handlers) correctStart(f organizerForm) (outcome, error) {
+	return outcome{}, f.Store.CorrectStart(f.PathValue("id"), f.FormValue("time"), strings.TrimSpace(f.FormValue("note")))
 }

@@ -49,7 +49,7 @@
   "error.start_time": "Saisissez l'heure au format HH:MM:SS.",
   "error.start_not_started": "La manche n'a pas encore démarré.",
   "error.start_skipped": "Cette action n'a pas démarré : {rounds}.",
-  "error.start_other_contest": "Rien n'a démarré : un autre concours a été ouvert entre-temps.",
+  "error.other_contest": "Rien n'a été modifié : un autre concours a été ouvert entre-temps.",
   "error.csv_unreadable": "Le fichier est illisible.",
   "error.csv_header": "La première ligne doit contenir les titres {titles}.",
   "error.csv_empty": "Le fichier ne contient aucune équipe.",

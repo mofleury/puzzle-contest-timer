@@ -19,7 +19,7 @@
     <p>{{t "judges.new_pin_text"}}</p>
     <div class="dialog-actions">
       <form method="dialog"><button type="submit">{{t "judges.new_pin_keep" "pin" .Pin}}</button></form>
-      <form method="post" action="/judges/pin"><button type="submit" class="danger">{{t "judges.new_pin_confirm"}}</button></form>
+      <form method="post" action="/judges/pin">{{template "form_contest" $.Header.ContestID}}<button type="submit" class="danger">{{t "judges.new_pin_confirm"}}</button></form>
     </div>
   </dialog>
 
@@ -135,7 +135,7 @@
           <p>{{t "judges.sign_out_text"}}</p>
           <div class="dialog-actions">
             <form method="dialog"><button type="submit">{{t "judges.sign_out_keep"}}</button></form>
-            <form method="post" action="/judges/{{.ID}}/sign-out"><button type="submit" class="danger">{{t "judges.sign_out_confirm" "name" .Name}}</button></form>
+            <form method="post" action="/judges/{{.ID}}/sign-out">{{template "form_contest" $.ContestID}}<button type="submit" class="danger">{{t "judges.sign_out_confirm" "name" .Name}}</button></form>
           </div>
         </dialog>
       </td>

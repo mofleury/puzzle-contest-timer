@@ -86,6 +86,7 @@ type logEventView struct {
 // reportFix is what the correction fold of a finish or count shows: its current state, and where its forms post and
 // come back to. Action ends with "/", the decision's name follows it.
 type reportFix struct {
+	ContestID string
 	Action    string
 	Version   string
 	Back      string
@@ -106,8 +107,9 @@ type logTeamView struct {
 	Reports []logTeamReport
 	// CanAdd offers a finish or count added by hand: only a known team without a result, whose fix is otherwise a
 	// correction of its report.
-	CanAdd bool
-	Back   string
+	CanAdd    bool
+	ContestID string
+	Back      string
 }
 
 type logTeamReport struct {
@@ -142,20 +144,6 @@ func (q logQuery) URL() string {
 		return "/log"
 	}
 	return "/log?" + values.Encode()
-}
-
-// localPath is the path a Back link or a form may send the browser to: one starting with a single "/", so never
-// another site.
-func localPath(path string) string {
-	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") || strings.ContainsAny(path, "\\") {
-		return ""
-	}
-	for _, r := range path {
-		if r < ' ' || r == 0x7f {
-			return ""
-		}
-	}
-	return path
 }
 
 func (h handlers) addHistory(mux *http.ServeMux) {
@@ -411,7 +399,10 @@ func (h handlers) logPage(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	q := logQuery{
 		Round: query.Get("round"), Mark: query.Get("number"), Only: strings.TrimSpace(query.Get("only")),
-		Sender: query.Get("sender"), Kind: query.Get("kind"), Event: query.Get("event"), Back: localPath(query.Get("back")),
+		Sender: query.Get("sender"), Kind: query.Get("kind"), Event: query.Get("event"),
+	}
+	if back, ok := appPage(query.Get("back")); ok {
+		q.Back = back.String()
 	}
 	mark, _ := strconv.Atoi(q.Mark)
 	only, onlyErr := strconv.Atoi(q.Only)
@@ -453,7 +444,7 @@ func (h handlers) logPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	page := logPage{
-		Header: h.header(lang, r, store, viewLog), Error: h.errorMessage(lang, r), BackURL: q.Back,
+		Header: h.header(lang, r, store, viewLog), Error: h.refusalIn(lang, query), BackURL: q.Back,
 		ClearURL: logQuery{Round: q.Round, Mark: q.Mark, Back: q.Back}.URL(),
 	}
 	addTab := func(id, label string) {
@@ -582,7 +573,7 @@ func (h handlers) eventDetail(lang string, state contest.State, histories report
 }
 
 func (h handlers) teamDetail(lang string, state contest.State, histories reportHistories, events []contest.Event, number int, q logQuery, shownReport string) *logTeamView {
-	view := &logTeamView{Number: number, Back: q.URL()}
+	view := &logTeamView{ContestID: state.ContestID, Number: number, Back: q.URL()}
 	if team := findTeam(state, number); team != nil {
 		view.Known, view.Name, view.Round = true, team.Name, findRoundName(state, team.RoundID)
 		view.Result, view.CanAdd = h.tr(lang, "log.team_no_result"), true
@@ -634,7 +625,8 @@ func newReportFix(state contest.State, id, back string) *reportFix {
 		return nil
 	}
 	return &reportFix{
-		Action: "/reports/" + url.PathEscape(id) + "/", Version: report.Version, Back: back,
+		ContestID: state.ContestID,
+		Action:    "/reports/" + url.PathEscape(id) + "/", Version: report.Version, Back: back,
 		Finish: report.Kind == contest.ReportFinish, Number: report.Number, Time: laptopClock(report.Time),
 		Discarded: report.Discarded, Cancelled: report.Cancelled,
 	}

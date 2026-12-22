@@ -64,7 +64,7 @@ func (h handlers) roundsPage(w http.ResponseWriter, r *http.Request) {
 	toDo := contest.ToDoAt(state, now)
 	page := roundsPage{
 		Header:  h.header(lang, r, store, viewRounds),
-		Error:   h.errorMessage(lang, r),
+		Error:   h.refusalIn(lang, r.URL.Query()),
 		Cards:   newRoundCards(state, toDo, now),
 		Start:   h.newStartDialog(lang, store, state, now),
 		Results: newResultsExport(state),
@@ -173,6 +173,7 @@ type toDoFilter struct {
 
 // toDoLine is a flag, or the teams of a round with no result when Missing is set.
 type toDoLine struct {
+	ContestID string
 	ID        string
 	RoundKey  string
 	RoundName string
@@ -246,14 +247,14 @@ func (h handlers) newToDoView(lang string, state contest.State, toDo contest.ToD
 		if line.Flag != nil {
 			view.Lines = append(view.Lines, h.flagLine(lang, state, names, *line.Flag, key, roundName))
 		} else {
-			view.Lines = append(view.Lines, noResultLine(line, key, roundName))
+			view.Lines = append(view.Lines, noResultLine(state.ContestID, line, key, roundName))
 		}
 	}
 	return view
 }
 
-func noResultLine(line contest.ToDoLine, key, roundName string) toDoLine {
-	view := toDoLine{ID: "todo-missing-" + line.RoundID, RoundKey: key, RoundName: roundName}
+func noResultLine(contestID string, line contest.ToDoLine, key, roundName string) toDoLine {
+	view := toDoLine{ContestID: contestID, ID: "todo-missing-" + line.RoundID, RoundKey: key, RoundName: roundName}
 	for _, team := range line.NoResult {
 		view.Missing = append(view.Missing, missingTeam{
 			ID: "todo-team-" + strconv.Itoa(team.Number), Number: team.Number, Names: team.Names,
@@ -289,7 +290,7 @@ func (h handlers) flagLine(lang string, state contest.State, names map[int]strin
 	if !f.LimitEnd.IsZero() {
 		row.Start, row.LimitEnd = laptopClock(f.Start), laptopClock(f.LimitEnd)
 	}
-	return toDoLine{ID: "todo-" + f.ReportID, RoundKey: key, RoundName: roundName, Flag: row}
+	return toDoLine{ContestID: state.ContestID, ID: "todo-" + f.ReportID, RoundKey: key, RoundName: roundName, Flag: row}
 }
 
 type rankingPanel struct {

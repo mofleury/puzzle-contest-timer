@@ -110,6 +110,20 @@ func (w *Web) Texts(lang, prefix string) (map[string]string, error) {
 	return found, nil
 }
 
+// Placeholders names the placeholders of a key's text; false when no text has that key.
+func (w *Web) Placeholders(lang, key string) ([]string, bool) {
+	a, err := w.assets()
+	if err != nil {
+		return nil, false
+	}
+	text, ok := a.translations[lang][key]
+	var names []string
+	for _, found := range placeholder.FindAllString(text, -1) {
+		names = append(names, strings.Trim(found, "{}"))
+	}
+	return names, ok
+}
+
 func (w *Web) Static() http.Handler {
 	static, err := fs.Sub(w.files, "static")
 	if err != nil {

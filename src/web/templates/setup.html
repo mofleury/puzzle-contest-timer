@@ -24,6 +24,7 @@
     {{with .Toast}}
     <p>{{.Text}}</p>
     {{if .UndoID}}<form method="post" action="/setup/undo">
+      {{template "form_contest" $.Header.ContestID}}
       <input type="hidden" name="id" value="{{.UndoID}}">
       <input type="hidden" name="back" value="{{.Back}}">
       <button type="submit">{{t "setup.undo"}}</button>
@@ -38,6 +39,7 @@
 <section class="panel">
   <h2>{{t "setup.contest"}}</h2>
   <form class="autosave row" method="post" action="/setup/contest">
+    {{template "form_contest" $.Header.ContestID}}
     <input type="hidden" name="back" value="{{.Back}}">
     <label class="grow">{{t "admin.contest_name"}} <input id="contest-name" name="name" value="{{.Contest.Name}}" required></label>
   </form>
@@ -47,6 +49,7 @@
   <h2>{{t "setup.rounds"}}</h2>
   <h3>{{t "admin.add_round"}}</h3>
   <form class="row add-round" method="post" action="/setup/rounds">
+    {{template "form_contest" $.Header.ContestID}}
     <input type="hidden" name="back" value="{{.Back}}">
     <label class="grow">{{t "admin.round_name"}} <input name="name" required></label>
     <label>{{t "admin.piece_total"}} <input name="piece_total" type="number" min="1" required></label>
@@ -57,6 +60,7 @@
   {{range .Rounds}}
   <div class="setup-round">
     <form class="autosave row" method="post" action="/setup/rounds/{{.ID}}">
+      {{template "form_contest" $.Header.ContestID}}
       <input type="hidden" name="back" value="{{$.Back}}">
       <label class="grow">{{t "admin.round_name"}} <input id="round-{{.ID}}-name" name="name" value="{{.Name}}" required></label>
       <label>{{t "admin.piece_total"}} <input id="round-{{.ID}}-pieces" name="piece_total" type="number" min="1" value="{{.PieceTotal}}" required{{if .Started}} disabled{{end}}></label>
@@ -71,6 +75,7 @@
       <summary>{{t "setup.delete_round"}}</summary>
       <p>{{t "setup.delete_round_text" "count" .TeamCount}}</p>
       <form method="post" action="/setup/rounds/{{.ID}}/delete">
+        {{template "form_contest" $.Header.ContestID}}
         <input type="hidden" name="back" value="{{$.Back}}">
         <button type="submit" class="danger">{{t "setup.delete_round_confirm" "count" .TeamCount}}</button>
       </form>
@@ -135,6 +140,7 @@
 {{$panel := .}}
 <form id="team-form" class="editor" method="post" action="/setup/teams" data-dirty="{{.Dirty}}" data-new="{{.New}}"
   data-unsaved="{{if .New}}{{t "setup.unsaved_new"}}{{else}}{{t "setup.unsaved_team" "number" .Orig}}{{end}}">
+  {{template "form_contest" $.Header.ContestID}}
   <h2>{{if .New}}{{t "setup.team_new"}}{{else}}{{t "setup.team_title" "number" .Orig}}{{end}}</h2>
   {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
   <input type="hidden" name="back" value="{{$back}}">
@@ -172,6 +178,7 @@
 </form>
 {{if not .New}}
 <form id="team-delete" method="post" action="/setup/teams/{{.Orig}}/delete">
+  {{template "form_contest" $.Header.ContestID}}
   <input type="hidden" name="back" value="{{$back}}">
 </form>
 {{end}}
@@ -200,6 +207,7 @@
   <section class="panel">
     <h2>{{t "setup.participants"}}</h2>
     <form id="new-participant" class="row" method="post" action="/setup/participants">
+      {{template "form_contest" $.Header.ContestID}}
       <input type="hidden" name="back" value="{{.Back}}">
       <label class="grow">{{t "setup.new_participant"}} <input id="new-participant-name" name="name" placeholder="{{t "setup.new_participant_placeholder"}}" autocomplete="off" required{{if not .Participants.Panel}} autofocus{{end}}></label>
       <button type="submit" class="primary">{{t "setup.add_participant"}}</button>
@@ -234,12 +242,14 @@
     {{with .Participants.Panel}}
     <h2>{{t "setup.participant"}}</h2>
     <form class="autosave editor" method="post" action="/setup/participants/{{.ID}}">
+      {{template "form_contest" $.Header.ContestID}}
       <input type="hidden" name="back" value="{{$.Back}}">
       <label>{{t "setup.participant_name"}} <input id="participant-name" name="name" value="{{.Name}}" required></label>
     </form>
     <h3>{{t "setup.participant_teams"}}</h3>
     {{range .Teams}}<p class="ellipsis">{{.Number}} · {{.Round}} · {{.Name}}</p>{{else}}<p class="muted">{{t "setup.participant_in_no_team"}}</p>{{end}}
     <form method="post" action="/setup/participants/{{.ID}}/delete">
+      {{template "form_contest" $.Header.ContestID}}
       <input type="hidden" name="back" value="{{$.Back}}">
       <button type="submit" class="danger"{{if .Teams}} disabled{{end}}>{{t "setup.delete_participant"}}</button>
       {{if .Teams}}<span class="lock">{{t "setup.delete_participant_locked"}}</span>{{end}}
@@ -258,6 +268,7 @@
   <p>{{t "setup.rounds_csv_help"}}</p>
   <p class="page-actions"><a class="button" href="/setup/export-rounds.csv" download>{{t "setup.rounds_export_button"}}</a></p>
   <form method="post" action="/setup/import-rounds" enctype="multipart/form-data">
+    {{template "form_contest" $.Header.ContestID}}
     <label>{{t "setup.import_file"}} <input name="csv" type="file" accept=".csv,text/csv" required></label>
     <button type="submit">{{t "setup.import_preview"}}</button>
   </form>
@@ -269,6 +280,7 @@
   {{if .Rounds}}
   <p>{{t "setup.import_help"}}</p>
   <form method="post" action="/setup/import" enctype="multipart/form-data">
+    {{template "form_contest" $.Header.ContestID}}
     <label>{{t "setup.import_file"}} <input name="csv" type="file" accept=".csv,text/csv" required></label>
     <button type="submit">{{t "setup.import_preview"}}</button>
   </form>
@@ -308,6 +320,7 @@
   {{if .RemovedParticipants}}<h3>{{t "setup.preview_participants_removed" "count" (len .RemovedParticipants)}}</h3>
   <ul id="import-participants-removed">{{range .RemovedParticipants}}<li>{{.}}</li>{{end}}</ul>{{end}}
   <form method="post" action="/setup/import/confirm" class="row">
+    {{template "form_contest" .ContestID}}
     <input type="hidden" name="csv" value="{{.CSV}}">
     <button type="submit" class="primary" id="import-confirm">{{t "setup.preview_confirm"}}</button>
     <a class="button" href="/setup/import">{{t "setup.preview_cancel"}}</a>
@@ -332,6 +345,7 @@
 {{if .Reordered}}<p id="import-rounds-reordered">{{t "setup.preview_rounds_reordered"}}</p>{{end}}
 {{end}}
 <form method="post" action="/setup/import-rounds/confirm" class="row">
+  {{template "form_contest" .ContestID}}
   <input type="hidden" name="csv" value="{{.CSV}}">
   {{if .Rounds.TeamsRemoved}}
   <button type="submit" class="danger" id="import-confirm">{{t "setup.preview_confirm_teams_removed" "count" .Rounds.TeamsRemoved}}</button>

@@ -80,8 +80,8 @@ type joinedView struct {
 func (h handlers) addJudgesPage(mux *http.ServeMux) {
 	mux.HandleFunc("GET /judges", h.judgesPage)
 	mux.HandleFunc("GET /judges/part/{part}", h.judgesPart)
-	mux.HandleFunc("POST /judges/pin", h.newPin)
-	mux.HandleFunc("POST /judges/{id}/sign-out", h.signOutJudge)
+	mux.HandleFunc("POST /judges/pin", h.form("/judges", h.newPin))
+	mux.HandleFunc("POST /judges/{id}/sign-out", h.form("/judges", h.signOutJudge))
 	mux.HandleFunc("GET /judges/tunnel", h.tunnelDialogPage)
 	mux.HandleFunc("POST /judges/tunnel", h.saveAndTestTunnel)
 	mux.HandleFunc("POST /judges/tunnel/use", h.useTunnel)
@@ -110,7 +110,7 @@ func (h handlers) renderJudges(w http.ResponseWriter, r *http.Request, lang stri
 	now := h.Now()
 	page := judgesPage{
 		Header:     h.header(lang, r, store, viewJudges),
-		Error:      h.errorMessage(lang, r),
+		Error:      h.refusalIn(lang, r.URL.Query()),
 		Tiles:      h.judgesTiles(lang, r, now),
 		Pin:        state.JudgePin,
 		TunnelForm: form,
@@ -276,8 +276,9 @@ func localJudgeAddresses(r *http.Request) []string {
 }
 
 type judgesView struct {
-	Pin  string
-	Rows []judgeRow
+	ContestID string
+	Pin       string
+	Rows      []judgeRow
 }
 
 type judgeRow struct {
@@ -326,7 +327,7 @@ func (h handlers) newJudgesView(lang string, state contest.State, events []conte
 			reports[report.Judge]++
 		}
 	}
-	view := judgesView{Pin: state.JudgePin}
+	view := judgesView{ContestID: state.ContestID, Pin: state.JudgePin}
 	for _, judge := range contest.SignedInJudges(state) {
 		row := judgeRow{ID: judge.ID, RowID: judgeRowID(judge.ID), Name: judge.Name, SignedInAt: laptopClock(judge.SignedInAt),
 			Reports: reports[judge.ID]}

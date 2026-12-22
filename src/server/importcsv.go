@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 
@@ -39,27 +38,26 @@ func writeCSV(w http.ResponseWriter, filename string, header []string, rows [][]
 }
 
 func (h handlers) previewImport(w http.ResponseWriter, r *http.Request) {
-	store := h.Contests.Current()
-	r.Body = http.MaxBytesReader(w, r.Body, maxImportBytes+1<<20)
+	f, ok := h.takeForm(w, r, "/setup/import")
+	if !ok {
+		return
+	}
 	data, err := uploadedCSV(r)
 	preview := &importPreview{CSV: string(data)}
 	if err == nil {
 		var plan contest.ImportPlan
-		plan, err = h.planImport(store.Setup(), store.State(), data)
+		plan, err = h.planImport(f.Store.Setup(), f.Store.State(), data)
 		preview.fill(plan)
 	}
 	if refusal, ok := err.(formError); ok {
 		preview.Refused = append(preview.Refused, refusal)
 	}
-	h.renderSetupWith(w, r, store, tabImport, nil, nil, http.StatusOK, preview)
+	h.renderSetupWith(w, r, f.Store, tabImport, nil, nil, http.StatusOK, preview)
 }
 
-func (h handlers) confirmImport(w http.ResponseWriter, r *http.Request) {
-	store := h.Contests.Current()
-	r.Body = http.MaxBytesReader(w, r.Body, maxImportBytes+1<<20)
-	data := []byte(r.FormValue("csv"))
-	state := store.State()
-	id, err := h.saveSetup(store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
+func (h handlers) confirmImport(f organizerForm) (outcome, error) {
+	data, state := []byte(f.FormValue("csv")), f.Store.State()
+	id, err := h.saveSetup(f.Store, func(setup contest.Setup) (contest.Setup, setupNotice, error) {
 		plan, err := h.planImport(setup, state, data)
 		if err == nil && len(plan.Refused) > 0 {
 			err = plan.Refused[0]
@@ -69,7 +67,7 @@ func (h handlers) confirmImport(w http.ResponseWriter, r *http.Request) {
 		}
 		return plan.Next, notice("import", "added", len(plan.Added), "changed", len(plan.Changed), "removed", len(plan.Removed)), nil
 	})
-	h.answerSetup(w, r, &url.URL{Path: "/setup/import"}, id, err)
+	return outcome{UndoID: id}, err
 }
 
 func (h handlers) planImport(setup contest.Setup, state contest.State, data []byte) (contest.ImportPlan, error) {
@@ -86,9 +84,6 @@ func (h handlers) planImport(setup contest.Setup, state contest.State, data []by
 }
 
 func uploadedCSV(r *http.Request) ([]byte, error) {
-	if err := r.ParseMultipartForm(maxImportBytes); err != nil {
-		return nil, refuse("csv_unreadable")
-	}
 	file, _, err := r.FormFile("csv")
 	if err != nil {
 		return nil, refuse("csv_unreadable")
@@ -168,6 +163,7 @@ func parseCSV(data []byte, titles []string) ([]csvRecord, error) {
 // importPreview is the Import and export tab after a file was chosen: Rounds is set for a rounds file, the teams'
 // lists are used otherwise.
 type importPreview struct {
+	ContestID           string
 	CSV                 string
 	Rounds              *roundsChanges
 	Refused             []formError
@@ -215,7 +211,7 @@ func importTeamOf(team contest.TeamView) importTeam {
 func (h handlers) importProblems(lang string, refused []formError) []string {
 	var problems []string
 	for _, refusal := range refused {
-		problems = append(problems, h.refusalText(lang, refusal))
+		problems = append(problems, h.refusalWords(lang, refusal))
 	}
 	return problems
 }

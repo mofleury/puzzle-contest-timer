@@ -450,7 +450,7 @@ func TestOrganizerRoutesAreOnTheLocalhostRouterOnly(t *testing.T) {
 				t.Errorf("GET %s answered %d", path, res.Code)
 			}
 		}
-		for _, path := range []string{"/reports/f1/discard", "/add/finish", "/add/count", "/rounds/r1/start", "/rounds/start", "/judges/pin", "/judges/tunnel", "/judges/j1/sign-out"} {
+		for _, path := range []string{"/reports/f1/discard", "/add/finish", "/add/count", "/rounds/start", "/judges/pin", "/judges/tunnel", "/judges/j1/sign-out"} {
 			if res := post(t, router, path, url.Values{}); res.Code != http.StatusNotFound && res.Code != http.StatusMethodNotAllowed {
 				t.Errorf("POST %s answered %d", path, res.Code)
 			}
