@@ -27,6 +27,8 @@ type Deps struct {
 	// Screens is shared by every router: each notes when a big screen fetched the ranking through it.
 	Screens *ScreenSightings
 	Timings Timings
+	// Now is the laptop's clock, the one the contests stamp their events with.
+	Now func() time.Time
 }
 
 // Timings are the app's timers. Only tests change them, to run without waiting: they are not settings.

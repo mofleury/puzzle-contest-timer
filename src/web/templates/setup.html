@@ -52,6 +52,7 @@
     <label>{{t "admin.piece_total"}} <input name="piece_total" type="number" min="1" required></label>
     <label>{{t "admin.time_limit_minutes"}} <input name="time_limit_minutes" type="number" min="1" required></label>
     <button type="submit">{{t "admin.add_round_button"}}</button>
+    <p class="long-limit" id="add-round-long-limit" role="status" data-above-minutes="{{.WarnMinutes}}" hidden>{{t "setup.time_limit_long"}}</p>
   </form>
   {{range .Rounds}}
   <div class="setup-round">
@@ -60,6 +61,7 @@
       <label class="grow">{{t "admin.round_name"}} <input id="round-{{.ID}}-name" name="name" value="{{.Name}}" required></label>
       <label>{{t "admin.piece_total"}} <input id="round-{{.ID}}-pieces" name="piece_total" type="number" min="1" value="{{.PieceTotal}}" required{{if .Started}} disabled{{end}}></label>
       <label>{{t "admin.time_limit_minutes"}} <input id="round-{{.ID}}-minutes" name="time_limit_minutes" type="number" min="1" value="{{.TimeLimitMinutes}}" required{{if .Started}} disabled{{end}}></label>
+      <p class="long-limit" id="round-{{.ID}}-long-limit" role="status" data-above-minutes="{{$.WarnMinutes}}"{{if not .LongLimit}} hidden{{end}}>{{t "setup.time_limit_long"}}</p>
     </form>
     <p class="muted">{{t "setup.round_teams" "count" .TeamCount}}</p>
     {{if .Started}}

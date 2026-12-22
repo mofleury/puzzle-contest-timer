@@ -20,8 +20,9 @@ type SetupSaver interface {
 	Save(doc json.RawMessage) error
 }
 
-// Store is the one entry point of every data change: Record logs an event, ChangeSetup saves the setup, and each
-// rebuilds the state. One lock covers both, so a setup edit is checked against the log as it is when saved.
+// Store is the one entry point of every data change: Decide and its likes check and log an organizer's decision, Record
+// logs any other event unchecked, ChangeSetup saves the setup, and each rebuilds the state. One lock covers them all, so
+// a decision is checked against the state it changes, and a setup edit against the log as it is when saved.
 type Store struct {
 	mu     sync.RWMutex
 	log    Appender

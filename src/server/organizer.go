@@ -2,7 +2,6 @@ package server
 
 import (
 	"cmp"
-	"crypto/rand"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -38,19 +37,27 @@ type refused struct {
 	Stale bool   `json:"stale,omitempty"`
 }
 
-const reportStale = "report_stale"
-
 type undoAction struct {
 	URL    string            `json:"url"`
 	Fields map[string]string `json:"fields"`
 }
 
-func undoBy(url string, fields ...string) *undoAction {
-	undo := &undoAction{URL: url, Fields: map[string]string{}}
-	for i := 0; i+1 < len(fields); i += 2 {
-		undo.Fields[fields[i]] = fields[i+1]
+// undoRequest is the form that sends an Undo back, with only what the decision needs.
+func undoRequest(reportID string, undo *contest.Decision) *undoAction {
+	if undo == nil {
+		return nil
 	}
-	return undo
+	fields := map[string]string{}
+	if undo.Version != "" {
+		fields["version"] = undo.Version
+	}
+	if undo.Number > 0 {
+		fields["number"] = strconv.Itoa(undo.Number)
+	}
+	if !undo.Time.IsZero() {
+		fields["at"] = undo.Time.Format(time.RFC3339Nano)
+	}
+	return &undoAction{URL: "/reports/" + url.PathEscape(reportID) + "/" + string(undo.Action), Fields: fields}
 }
 
 func wantsJSON(r *http.Request) bool {
@@ -76,7 +83,7 @@ func (h handlers) answerDecision(w http.ResponseWriter, r *http.Request, lang, b
 		for name, value := range refusal.Args {
 			args = append(args, name, value)
 		}
-		status, body = http.StatusUnprocessableEntity, refused{Error: h.tr(lang, "error."+refusal.Code, args...), Stale: refusal.Code == reportStale}
+		status, body = http.StatusUnprocessableEntity, refused{Error: h.tr(lang, "error."+refusal.Code, args...), Stale: refusal.Code == contest.RefusedStale}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -93,99 +100,64 @@ func (h handlers) decideReport(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) doDecide(r *http.Request, lang string) (decided, error) {
-	store := h.Contests.Current()
-	id := r.PathValue("id")
-	report, ok := store.State().Report(id)
-	if !ok {
-		return decided{}, refuse("report_unknown")
+	decision := contest.Decision{
+		Action:    contest.Action(r.PathValue("action")),
+		Version:   r.FormValue("version"),
+		Number:    numberOr(r, "number", 0),
+		TimeOfDay: r.FormValue("time"),
+		Note:      strings.TrimSpace(r.FormValue("note")),
 	}
-	isFinish := report.Kind == contest.ReportFinish
-	reportPath := "/reports/" + url.PathEscape(id) + "/"
-	note := strings.TrimSpace(r.FormValue("note"))
-	version := r.FormValue("version")
-	var payload contest.Payload
-	var result decided
-	switch r.PathValue("action") {
-	case "discard":
-		if isFinish {
-			payload = contest.FinishDiscarded{FinishID: id, Note: note}
-			result.Done = h.tr(lang, "todo.done.discarded_finish")
-			if r.FormValue("as") == "earlier" {
-				result.Done = h.tr(lang, "todo.done.discarded_earlier")
-			}
-		} else {
-			payload = contest.CountDiscarded{CountID: id, Note: note}
-			result.Done = h.tr(lang, "todo.done.discarded_count")
-		}
-		result.Undo = undoBy(reportPath + "restore")
-	case "restore":
-		if isFinish {
-			payload = contest.FinishRestored{FinishID: id, Note: note}
-		} else {
-			payload = contest.CountRestored{CountID: id, Note: note}
-		}
-	case "accept":
-		payload = contest.ReportAccepted{ReportID: id, Version: version, Note: note}
-		result.Done = h.tr(lang, "todo.done.accepted_count")
-		if isFinish {
-			result.Done = h.tr(lang, "todo.done.accepted_finish")
-		}
-		result.Undo = undoBy(reportPath+"unaccept", "version", version)
-	case "unaccept":
-		payload = contest.ReportAcceptanceWithdrawn{ReportID: id, Version: version, Note: note}
-	case "correct-number":
-		number, err := strconv.Atoi(strings.TrimSpace(r.FormValue("number")))
-		switch {
-		case !isFinish:
-			return decided{}, refuse("report_not_finish")
-		case err != nil || number <= 0:
-			return decided{}, refuse("report_number")
-		}
-		corrected := rand.Text()
-		payload = contest.FinishNumberCorrected{ID: corrected, FinishID: id, Corrects: version, Number: number, Note: note}
-		result.Done = h.tr(lang, "todo.done.number", "number", number)
-		result.Undo = undoBy(reportPath+"correct-number", "number", strconv.Itoa(report.Number), "version", corrected)
-	case "correct-time":
-		if !isFinish {
-			return decided{}, refuse("report_not_finish")
-		}
-		at, ok := exactOrTimeOfDay(report.Time, r.FormValue("at"), r.FormValue("time"))
-		if !ok {
+	if at := r.FormValue("at"); at != "" {
+		exact, err := time.Parse(time.RFC3339Nano, at)
+		if err != nil {
 			return decided{}, refuse("report_time")
 		}
-		corrected := rand.Text()
-		payload = contest.FinishTimeCorrected{ID: corrected, FinishID: id, Corrects: version, Time: at, Note: note}
-		result.Done = h.tr(lang, "todo.done.time", "time", laptopClock(at))
-		result.Undo = undoBy(reportPath+"correct-time", "at", report.Time.Format(time.RFC3339Nano), "version", corrected)
-	default:
-		return decided{}, refuse("report_unknown")
+		decision.Time = exact
 	}
-	stale := false
-	_, err := store.RecordFrom(func(state contest.State) []contest.Payload {
-		if current, _ := state.Report(id); aboutVersion(payload) && current.Version != version {
-			stale = true
-			return nil
+	result, err := h.Contests.Current().Decide(r.PathValue("id"), decision)
+	if err != nil {
+		return decided{}, err
+	}
+	return decided{
+		Done: h.doneText(lang, decision.Action, result, r.FormValue("as") == "earlier"),
+		Undo: undoRequest(result.Report.ID, result.Undo),
+	}, nil
+}
+
+// numberOr reads a whole number field; unreadable is a value the contest refuses, given for one that cannot be read.
+func numberOr(r *http.Request, name string, unreadable int) int {
+	n, err := strconv.Atoi(strings.TrimSpace(r.FormValue(name)))
+	if err != nil {
+		return unreadable
+	}
+	return n
+}
+
+// doneText says what was decided; restoring and withdrawing an acceptance have no text.
+func (h handlers) doneText(lang string, action contest.Action, result contest.Decided, earlierFinish bool) string {
+	switch action {
+	case contest.Discard:
+		if earlierFinish && result.Report.Kind == contest.ReportFinish {
+			return h.tr(lang, "todo.done.discarded_earlier")
 		}
-		return []contest.Payload{payload}
-	})
-	if stale {
-		return decided{}, refuse(reportStale)
+		return h.tr(lang, "todo.done.discarded_"+result.Report.Kind)
+	case contest.Accept:
+		return h.tr(lang, "todo.done.accepted_"+result.Report.Kind)
+	case contest.CorrectNumber:
+		return h.tr(lang, "todo.done.number", "number", result.Report.Number)
+	case contest.CorrectTime:
+		return h.finishTimeText(lang, "todo.done.time", result)
 	}
-	return result, err
+	return ""
 }
 
-// aboutVersion tells the decisions about one version of a report from those about the whole report.
-func aboutVersion(p contest.Payload) bool {
-	return contest.DecisionKind(p) != contest.DecisionDiscard
-}
-
-// exactOrTimeOfDay reads at, the exact time an Undo sends back, else the time of day typed on the date of day.
-func exactOrTimeOfDay(day time.Time, at, text string) (time.Time, bool) {
-	if at != "" {
-		exact, err := time.Parse(time.RFC3339Nano, at)
-		return exact, err == nil
+// finishTimeText words a finish time, with its elapsed time when it has one.
+func (h handlers) finishTimeText(lang, key string, result contest.Decided) string {
+	at := laptopClock(result.Report.Time)
+	if !result.HasElapsed {
+		return h.tr(lang, key, "time", at)
 	}
-	return timeOfDayOn(day, text)
+	return h.tr(lang, key+"_elapsed", "time", at, "elapsed", clockText(result.Elapsed))
 }
 
 func (h handlers) addFinish(w http.ResponseWriter, r *http.Request) {
@@ -195,20 +167,11 @@ func (h handlers) addFinish(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) doAddFinish(r *http.Request, lang string) (decided, error) {
-	store := h.Contests.Current()
-	number, err := strconv.Atoi(strings.TrimSpace(r.FormValue("number")))
-	if err != nil || number <= 0 {
-		return decided{}, refuse("add_number")
+	result, err := h.Contests.Current().AddFinish(numberOr(r, "number", 0), r.FormValue("time"), strings.TrimSpace(r.FormValue("note")))
+	if err != nil {
+		return decided{}, err
 	}
-	at, ok := timeOfDayOn(time.Now(), r.FormValue("time"))
-	if !ok {
-		return decided{}, refuse("add_time")
-	}
-	id := rand.Text()
-	_, err = store.Record(contest.FinishAdded{
-		FinishID: id, Number: number, Time: at, Note: strings.TrimSpace(r.FormValue("note")),
-	})
-	return decided{Done: h.tr(lang, "todo.done.finish_added"), Undo: undoBy("/reports/" + id + "/discard")}, err
+	return decided{Done: h.finishTimeText(lang, "todo.done.finish_added", result), Undo: undoRequest(result.Report.ID, result.Undo)}, nil
 }
 
 func (h handlers) addCount(w http.ResponseWriter, r *http.Request) {
@@ -218,24 +181,11 @@ func (h handlers) addCount(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) doAddCount(r *http.Request, lang string) (decided, error) {
-	store := h.Contests.Current()
-	number, err := strconv.Atoi(strings.TrimSpace(r.FormValue("number")))
-	if err != nil || number <= 0 {
-		return decided{}, refuse("add_number")
+	result, err := h.Contests.Current().AddCount(numberOr(r, "number", 0), numberOr(r, "pieces", -1), r.FormValue("mode"), strings.TrimSpace(r.FormValue("note")))
+	if err != nil {
+		return decided{}, err
 	}
-	pieces, err := strconv.Atoi(strings.TrimSpace(r.FormValue("pieces")))
-	if err != nil || pieces < 0 {
-		return decided{}, refuse("add_pieces")
-	}
-	mode := r.FormValue("mode")
-	if mode != contest.CountPlaced && mode != contest.CountRemaining {
-		return decided{}, refuse("add_mode")
-	}
-	id := rand.Text()
-	_, err = store.Record(contest.CountAdded{
-		ID: id, Number: number, Pieces: pieces, Mode: mode, Note: strings.TrimSpace(r.FormValue("note")),
-	})
-	return decided{Done: h.tr(lang, "todo.done.count_added"), Undo: undoBy("/reports/" + id + "/discard")}, err
+	return decided{Done: h.tr(lang, "todo.done.count_added"), Undo: undoRequest(result.Report.ID, result.Undo)}, nil
 }
 
 // tr translates for a view built in Go; a missing key is a bug, logged.

@@ -44,6 +44,23 @@ func (r Round) Started() bool { return !r.StartedAt.IsZero() }
 
 func (r Round) Start() time.Time { return r.StartedAt }
 
+func (s State) round(id string) (Round, bool) {
+	i := slices.IndexFunc(s.Rounds, func(r Round) bool { return r.ID == id })
+	if i < 0 {
+		return Round{}, false
+	}
+	return s.Rounds[i], true
+}
+
+// roundOfNumber finds the round of the team with this number.
+func (s State) roundOfNumber(number int) (Round, bool) {
+	i := slices.IndexFunc(s.Teams, func(t Team) bool { return t.Number == number })
+	if i < 0 {
+		return Round{}, false
+	}
+	return s.round(s.Teams[i].RoundID)
+}
+
 type Team struct {
 	Number int
 	// Name is the team name: the one the organizer gave, else its members' names.

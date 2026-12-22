@@ -5,7 +5,6 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
 	"github.com/mofleury/puzzle-contest-timer/contests"
@@ -65,7 +64,7 @@ func (h handlers) contestMenu(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	openFolder := h.Contests.CurrentFolder()
-	now := time.Now()
+	now := h.Now()
 	view := contestMenuView{Back: localBack(r.URL.Query().Get("back")).String(), Texts: texts}
 	for _, entry := range entries {
 		state := entry.Store.State()

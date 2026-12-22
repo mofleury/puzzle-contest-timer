@@ -63,14 +63,15 @@ func render(t *testing.T, w *web.Web, lang string, data any) string {
 }
 
 type setupData struct {
-	Header  headerData
-	Tab     string
-	Tabs    []struct{}
-	Back    string
-	Error   string
-	Toast   *struct{}
-	Contest struct{ Name string }
-	Rounds  []struct{}
+	WarnMinutes int
+	Header      headerData
+	Tab         string
+	Tabs        []struct{}
+	Back        string
+	Error       string
+	Toast       *struct{}
+	Contest     struct{ Name string }
+	Rounds      []struct{}
 }
 type headerData struct {
 	ContestID, Contest, ContestFull string

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
 )
@@ -191,6 +192,7 @@ type setupView struct {
 	Toast        *setupToast
 	Contest      contestFields
 	Rounds       []setupRound
+	WarnMinutes  int
 	Teams        teamsTab
 	Participants participantsTab
 	Badges       []badgeCard
@@ -232,6 +234,7 @@ type setupRound struct {
 	Name             string
 	PieceTotal       int
 	TimeLimitMinutes int
+	LongLimit        bool
 	TeamCount        int
 	Started          bool
 	Next             int
@@ -337,6 +340,7 @@ func (h handlers) renderSetupWith(w http.ResponseWriter, r *http.Request, store 
 		Contest: contestFields{Name: setup.Contest.Name},
 
 		BadgePapers: h.badgePapers(lang),
+		WarnMinutes: int(contest.LongestSureTimeLimit / time.Minute),
 	}
 	for _, t := range setupTabs {
 		var label string
@@ -360,6 +364,7 @@ func (h handlers) renderSetupWith(w http.ResponseWriter, r *http.Request, store 
 			Name:             round.Name,
 			PieceTotal:       round.PieceTotal,
 			TimeLimitMinutes: round.TimeLimitSeconds / 60,
+			LongLimit:        time.Duration(round.TimeLimitSeconds)*time.Second > contest.LongestSureTimeLimit,
 			TeamCount:        len(teamsOfRound(setup, round.ID)),
 			Started:          started[round.ID],
 			Next:             setup.NextNumber(round.ID),

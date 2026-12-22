@@ -72,7 +72,7 @@ func TestEachDecisionSaysWhatWasDecidedAndItsUndoPutsItBack(t *testing.T) {
 	}
 
 	_, answer = fetch(t, router, "/reports/f1/correct-time", url.Values{"time": {start.Add(80 * time.Minute).Format(time.TimeOnly)}, "version": {"f1"}})
-	if answer.Done != "Time corrected: "+start.Add(80*time.Minute).Format(time.TimeOnly) {
+	if answer.Done != "Time corrected: 10:20:00 (1:20:00)" {
 		t.Errorf("time correction says %q", answer.Done)
 	}
 	undoIt(t, router, answer)
@@ -109,7 +109,7 @@ func TestEachDecisionSaysWhatWasDecidedAndItsUndoPutsItBack(t *testing.T) {
 	}
 
 	_, answer = fetch(t, router, "/add/finish", url.Values{"number": {"3"}, "time": {"10:00"}})
-	if answer.Done != "Finish added" || answer.Undo == nil {
+	if answer.Done != "Finish added: 10:00:00 (1:00:00)" || answer.Undo == nil {
 		t.Errorf("add finish answered %+v", answer)
 	}
 	if codes := openFlags(deps); codes["f1"] != contest.FlagLate || codes["f2"] != contest.FlagUnknown {

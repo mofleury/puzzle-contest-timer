@@ -55,7 +55,7 @@ func (h handlers) roundsPage(w http.ResponseWriter, r *http.Request) {
 	store := h.Contests.Current()
 	lang := pickLang(w, r, "en")
 	state := store.State()
-	now := time.Now()
+	now := h.Now()
 	page := roundsPage{
 		Header: h.header(lang, r, store, viewRounds),
 		Error:  h.errorMessage(lang, r),
@@ -71,13 +71,13 @@ func (h handlers) roundsPage(w http.ResponseWriter, r *http.Request) {
 func (h handlers) roundCardsPart(w http.ResponseWriter, r *http.Request) {
 	store := h.Contests.Current()
 	lang := pickLang(w, r, "en")
-	h.renderPart(w, lang, "rounds", "round_cards", newRoundCards(store.State(), time.Now()))
+	h.renderPart(w, lang, "rounds", "round_cards", newRoundCards(store.State(), h.Now()))
 }
 
 func (h handlers) toDoPart(w http.ResponseWriter, r *http.Request) {
 	store := h.Contests.Current()
 	lang := pickLang(w, r, "en")
-	h.renderPart(w, lang, "rounds", "todo", h.newToDoView(lang, store.State(), time.Now()))
+	h.renderPart(w, lang, "rounds", "todo", h.newToDoView(lang, store.State(), h.Now()))
 }
 
 func (h handlers) rankingPart(w http.ResponseWriter, r *http.Request) {

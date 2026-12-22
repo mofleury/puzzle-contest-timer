@@ -2,7 +2,6 @@ package server
 
 import (
 	"net/http"
-	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
 	"github.com/mofleury/puzzle-contest-timer/web"
@@ -86,14 +85,14 @@ func (h handlers) header(lang string, r *http.Request, store *contest.Store, cur
 func (h handlers) headerStatus(lang string, store *contest.Store, state contest.State) headerStatus {
 	status := headerStatus{
 		ContestID:  state.ContestID,
-		ToDo:       openToDo(state, time.Now()),
+		ToDo:       openToDo(state, h.Now()),
 		Tunnel:     string(h.Tunnel.Runner.State().Status),
 		RefreshURL: "/header/status?lang=" + lang,
 		ClockURL:   "/judges#judges",
 	}
 	status.TunnelText = h.tr(lang, "tunnel.status."+status.Tunnel)
 	var off []judgeRow
-	for _, row := range h.newJudgesView(lang, state, store.Events(), time.Now()).Rows {
+	for _, row := range h.newJudgesView(lang, state, store.Events(), h.Now()).Rows {
 		if row.ClockGapBad {
 			off = append(off, row)
 		}

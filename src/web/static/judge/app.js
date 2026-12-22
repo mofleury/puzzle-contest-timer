@@ -322,12 +322,16 @@ async function switchLang() {
   render();
 }
 
+// The day is the one that puts the typed time closest to near, else near's own: a round may run past midnight. The
+// laptop has the same rule.
 function parseTimeOfDay(text, near) {
   const m = text?.trim().match(/^(\d{1,2})[:h](\d{2})(?::(\d{2}))?$/);
   if (!m) return null;
   const day = new Date(near);
-  day.setHours(+m[1], +m[2], +(m[3] ?? 0), 0);
-  return day.getTime();
+  const onDay = shift =>
+    new Date(day.getFullYear(), day.getMonth(), day.getDate() + shift, +m[1], +m[2], +(m[3] ?? 0)).getTime();
+  return [onDay(0), onDay(-1), onDay(1)].reduce((closest, time) =>
+    Math.abs(time - near) < Math.abs(closest - near) ? time : closest);
 }
 
 root.addEventListener("click", event => {

@@ -46,7 +46,7 @@ func openDeps(t *testing.T, dir string) (server.Deps, *eventlog.Log) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return server.Deps{Contests: fixedContest{store}, Web: w, Log: testlog.New(t), TunnelURL: func() string { return "" }, Timings: server.DefaultTimings()}, log
+	return server.Deps{Contests: fixedContest{store}, Web: w, Log: testlog.New(t), TunnelURL: func() string { return "" }, Timings: server.DefaultTimings(), Now: time.Now}, log
 }
 
 // judgeContest is the setup contest with the PIN and round r1 started; numbers 1-3 are in r1, 4 in r2.
@@ -578,7 +578,7 @@ func TestNothingIsAcknowledgedWhenTheItemsCannotBeLogged(t *testing.T) {
 		t.Fatal(err)
 	}
 	var logged bytes.Buffer
-	deps := server.Deps{Contests: fixedContest{store}, Web: w, Log: testlogToBuffer(&logged), TunnelURL: func() string { return "" }, Timings: server.DefaultTimings()}
+	deps := server.Deps{Contests: fixedContest{store}, Web: w, Log: testlogToBuffer(&logged), TunnelURL: func() string { return "" }, Timings: server.DefaultTimings(), Now: time.Now}
 	judgeContest(t, deps)
 	router := server.NewTunnelRouter(deps)
 	lea := signedIn(t, router, "Léa")

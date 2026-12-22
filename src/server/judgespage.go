@@ -103,7 +103,7 @@ func (h handlers) renderJudges(w http.ResponseWriter, r *http.Request, lang stri
 	if form.Address == "" {
 		form.Address = cfg.Address
 	}
-	now := time.Now()
+	now := h.Now()
 	page := judgesPage{
 		Header:     h.header(lang, r, store, viewJudges),
 		Error:      h.errorMessage(lang, r),
@@ -129,7 +129,7 @@ func (h handlers) judgesPart(w http.ResponseWriter, r *http.Request) {
 	store := h.Contests.Current()
 	lang := pickLang(w, r, "en")
 	state := store.State()
-	now := time.Now()
+	now := h.Now()
 	switch r.PathValue("part") {
 	case "tiles":
 		h.renderPart(w, lang, "judges", "judges_tiles", h.judgesTiles(lang, r, now))

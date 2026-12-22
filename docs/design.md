@@ -90,6 +90,14 @@ may be lost and every decision is traced; the setup needs editing, CSV round tri
   every reply carries the laptop's time and the judge page asks to turn on automatic date and time beyond 1 s of gap.
 - The judge may adjust the time before confirming only; the judge tap time never changes and every value stays in
   the log.
+- Nobody types a date: a typed time is on the day that puts it closest to a reference, on the laptop and on the phone.
+  For a finish it is the middle of its team's round (the start plus half the time limit), else, for a number of no team
+  or a round not started, when it was recorded (now, for one being added); for a round's start it is the current start;
+  for the judge's typed time it is the tap. Why: rounds may run past midnight. Why the round rather than when the finish
+  was recorded: one added the next morning, sent by a phone long offline, or stamped by a phone set to a wrong date
+  still gets the right day. An Undo puts back the exact time, day included.
+- Beyond a 24 h time limit the day of a typed time is ambiguous. Accepted, with a warning where the limit is set; a date
+  field for such rounds was set aside, to keep the forms bare.
 
 ## Event log and flags
 

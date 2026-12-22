@@ -56,7 +56,7 @@ func parseAPITime(text string) (time.Time, bool) {
 	return t.UTC(), err == nil
 }
 
-func laptopTime() string { return apiTime(time.Now()) }
+func (h handlers) laptopTime() string { return apiTime(h.Now()) }
 
 type errorReply struct {
 	Error      string `json:"error"`
@@ -77,7 +77,7 @@ func (h handlers) writeJSON(w http.ResponseWriter, status int, reply any) {
 }
 
 func (h handlers) writeError(w http.ResponseWriter, status int, code string) {
-	h.writeJSON(w, status, errorReply{Error: code, LaptopTime: laptopTime()})
+	h.writeJSON(w, status, errorReply{Error: code, LaptopTime: h.laptopTime()})
 }
 
 func readJSON(w http.ResponseWriter, r *http.Request, maxBytes int64, into any) bool {
@@ -125,7 +125,7 @@ func (h handlers) signIn(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, http.StatusInternalServerError, "server_error")
 		return
 	}
-	h.writeJSON(w, http.StatusOK, signInReply{ContestID: store.State().ContestID, Token: token, JudgeID: judgeID, Name: name, LaptopTime: laptopTime()})
+	h.writeJSON(w, http.StatusOK, signInReply{ContestID: store.State().ContestID, Token: token, JudgeID: judgeID, Name: name, LaptopTime: h.laptopTime()})
 }
 
 func (h handlers) refuseSignIn(w http.ResponseWriter, code string) {
@@ -215,7 +215,7 @@ func (h handlers) judgeContest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := newContestData(state)
-	h.writeJSON(w, http.StatusOK, contestReply{Data: data, DataVersion: data.version(), LaptopTime: laptopTime()})
+	h.writeJSON(w, http.StatusOK, contestReply{Data: data, DataVersion: data.version(), LaptopTime: h.laptopTime()})
 }
 
 type batchRequest struct {
@@ -314,7 +314,7 @@ func (h handlers) batch(w http.ResponseWriter, r *http.Request) {
 		for _, m := range messages {
 			results[m.id] = itemResult{Status: statusSignedOut}
 		}
-		h.writeJSON(w, http.StatusOK, batchReply{Results: results, LaptopTime: laptopTime()})
+		h.writeJSON(w, http.StatusOK, batchReply{Results: results, LaptopTime: h.laptopTime()})
 		return
 	}
 	flags := contest.FlagByReport(state)
@@ -333,7 +333,7 @@ func (h handlers) batch(w http.ResponseWriter, r *http.Request) {
 		results[id] = itemResult{Status: statusFlagged, Flag: newFlagData(state, flag, judge.ID)}
 	}
 	data := newContestData(state)
-	reply := batchReply{Results: results, LaptopTime: laptopTime(), DataVersion: data.version()}
+	reply := batchReply{Results: results, LaptopTime: h.laptopTime(), DataVersion: data.version()}
 	if req.DataVersion != reply.DataVersion {
 		reply.Data = &data
 	}

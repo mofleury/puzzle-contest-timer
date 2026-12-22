@@ -124,12 +124,12 @@ func (h handlers) screenPage(w http.ResponseWriter, r *http.Request) {
 	if !h.allowed(w, r, lang) {
 		return
 	}
-	h.Screens.seen(h.route, time.Now())
+	h.Screens.seen(h.route, h.Now())
 	query := h.screenQuery(r, lang)
 	h.render(w, lang, "screen", screenView{
 		RefreshURL: "/screen/ranking?" + query.Encode(),
 		RefreshMS:  h.screenRefresh().Milliseconds(),
-		Ranking:    newScreenRanking(store.State(), time.Now(), query),
+		Ranking:    newScreenRanking(store.State(), h.Now(), query),
 	})
 }
 
@@ -139,8 +139,8 @@ func (h handlers) screenRankingPart(w http.ResponseWriter, r *http.Request) {
 	if !h.allowed(w, r, lang) {
 		return
 	}
-	h.Screens.seen(h.route, time.Now())
-	h.renderPart(w, lang, "screen", "ranking", newScreenRanking(store.State(), time.Now(), h.screenQuery(r, lang)))
+	h.Screens.seen(h.route, h.Now())
+	h.renderPart(w, lang, "screen", "ranking", newScreenRanking(store.State(), h.Now(), h.screenQuery(r, lang)))
 }
 
 // screenQuery is what the screen's own links carry: the language, the key when needed and the round shown.

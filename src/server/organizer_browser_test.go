@@ -447,7 +447,7 @@ func TestALateFinishCorrectedToATimeStillLateStaysToDecide(t *testing.T) {
 	l.click(`#todo-f1 [data-toggle]`)
 	l.typeInto(`#todo-f1 input[name=time]`, "10:35:00"+kb.Enter)
 	l.waitFor(lateLineStillFlagged)
-	l.wantText("#todo-f1 .todo-done", "Time corrected: 10:35:00, but still flagged", "Undo")
+	l.wantText("#todo-f1 .todo-done", "Time corrected: 10:35:00 (1:35:00), but still flagged", "Undo")
 	l.wantText("#todo-f1 .todo-why", "10:35:00", "1:35:00 after the start")
 	if !eval[bool](l.browserPage, `document.activeElement === document.querySelector("#todo-f1 .todo-done")`) {
 		t.Error("the focus is not on what the correction did")
@@ -468,7 +468,7 @@ func TestALateFinishCorrectedToATimeStillLateStaysToDecide(t *testing.T) {
 	l.typeInto(`#todo-f1 input[name=time]`, "10:33:00")
 	l.click(`#todo-f1 button[formaction$="/correct-time"]`)
 	l.waitFor(`document.querySelector("#todo-f1 .todo-why").innerText.includes("1:33:00 after the start")`)
-	l.wantText("#todo-f1 .todo-done", "Time corrected: 10:33:00, but still flagged")
+	l.wantText("#todo-f1 .todo-done", "Time corrected: 10:33:00 (1:33:00), but still flagged")
 
 	l.click(`#todo-f1 button[formaction$="/accept"]`)
 	l.waitFor(`document.getElementById("todo-f1").classList.contains("decided")`)

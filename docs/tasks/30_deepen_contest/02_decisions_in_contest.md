@@ -1,4 +1,4 @@
-Status: active; depends on: 30_deepen_contest/07_open_points, 30_deepen_contest/01_item_as_it_stands
+Status: done; depends on: 30_deepen_contest/07_open_points, 30_deepen_contest/01_item_as_it_stands; Store.Decide checks and records; typed times land on the right day
 Labels:
 
 # 02: Deciding on a finish or count, inside contest
@@ -47,9 +47,30 @@ Labels:
   `TestFlagActionsLogTheirDecisionWithTheNoteAndClearTheFlag`.
 
 ## State
-Not started.
+Done.
 
 ## Open questions
 
 ## Outcome
-(filled when done)
+- `contest/decide.go`: `Store.Decide`, `AddFinish`, `AddCount`, `CorrectStart`, with `Action`, `Decision`, `Decided`. All
+  check and record under the Store's lock. `contest/timeofday.go`: the day of a typed time (`closestTimeOfDay`,
+  `finishReference`) and `LongestSureTimeLimit`. Tests beside them; `server` keeps those of forms, wording and pages.
+- `server/organizer.go` and `doCorrectStart` only read forms and word answers. `parseTimeOfDay` (`judge/app.js`) has the
+  same rule of the day.
+- `server.Deps.Now` is required; `apptest.NewDepsAt(t, now)` gives the pages and the contest log a chosen clock.
+- The warning over 24 h is in Setup, tab "Contest and rounds" (`setup.html`, `setup.js`).
+- `docs/design.md` (Timing) has the rule and its limit.
+
+Choices and differences from the sketch:
+- `Decision` has both `TimeOfDay` (typed) and `Time` (exact, sent back by an Undo; wins when set).
+- `Decided` gives the report as it now stands, `Elapsed` with `HasElapsed`, and `Undo`. The report's ID, needed to send
+  the Undo, is in `Decided.Report`.
+- The confirmation gives no elapsed time either for a finish before its round's start: it would read 0:00:00.
+- At equal distance (12 h) the reference's own day is taken.
+- The judge page's cache name (`judge-v1`) is not bumped: it never was for a change of these files, since the service
+  worker asks the laptop first and replaces what it cached.
+
+For later subtasks:
+- `State.round(id)` and `State.roundOfNumber(number)` are private in `contest/state.go`; `server` still has `findRound`.
+- `contest.RefusedStale` replaces the server's `reportStale`.
+- `CorrectStart` gives only an error.

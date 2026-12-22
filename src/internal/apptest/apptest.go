@@ -30,11 +30,22 @@ func NewDeps(t *testing.T) server.Deps {
 	return NewDepsIn(t, t.TempDir())
 }
 
+// NewDepsAt is NewDeps with now as the laptop's clock.
+func NewDepsAt(t *testing.T, now func() time.Time) server.Deps {
+	t.Helper()
+	return newDeps(t, t.TempDir(), now)
+}
+
 // NewDepsIn is NewDeps over the contest stored in dataDir, as the app opens it at start: calling it again on the same
 // folder is a laptop restart.
 func NewDepsIn(t *testing.T, dataDir string) server.Deps {
 	t.Helper()
-	all, err := contests.Open(dataDir, time.Now)
+	return newDeps(t, dataDir, time.Now)
+}
+
+func newDeps(t *testing.T, dataDir string, now func() time.Time) server.Deps {
+	t.Helper()
+	all, err := contests.Open(dataDir, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +54,7 @@ func NewDepsIn(t *testing.T, dataDir string) server.Deps {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deps := server.Deps{Contests: all, Web: pages, Log: testlog.New(t), Screens: server.NewScreenSightings(), Timings: server.DefaultTimings()}
+	deps := server.Deps{Contests: all, Web: pages, Log: testlog.New(t), Screens: server.NewScreenSightings(), Timings: server.DefaultTimings(), Now: now}
 	tunnelRouter := http.NotFoundHandler()
 	runner := tunnel.NewRunner(func(ctx context.Context, listener net.Listener) error {
 		return server.Serve(ctx, listener, tunnelRouter, deps.Log)

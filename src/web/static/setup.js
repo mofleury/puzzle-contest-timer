@@ -40,6 +40,15 @@ for (const form of document.querySelectorAll("form.autosave")) {
   });
 }
 
+for (const warning of document.querySelectorAll(".long-limit")) {
+  const minutes = warning.closest("form").elements.time_limit_minutes;
+  const check = () => {
+    warning.hidden = !(Number(minutes.value) > Number(warning.dataset.aboveMinutes));
+  };
+  minutes.addEventListener("input", check);
+  check();
+}
+
 function listFilter({ search, round, rows, noMatch, links }) {
   const apply = () => {
     const query = fold(search.value);

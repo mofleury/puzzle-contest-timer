@@ -5,7 +5,6 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/mofleury/puzzle-contest-timer/contest"
 )
@@ -69,47 +68,11 @@ var errorPlaceholders = map[string][]string{
 	"report_not_finish":         nil,
 	"report_number":             nil,
 	"report_time":               nil,
-	reportStale:                 nil,
+	contest.RefusedStale:        nil,
 	"add_number":                nil,
 	"add_time":                  nil,
 	"add_pieces":                nil,
 	"add_mode":                  nil,
-}
-
-type roundView struct {
-	ID               string
-	Name             string
-	PieceTotal       int
-	TimeLimitMinutes int
-	Started          bool
-	StartTime        string
-	StartDate        string
-	Corrected        bool
-	Note             string
-	Teams            []contest.Team
-}
-
-func newRoundView(round contest.Round, teams []contest.Team) roundView {
-	view := roundView{
-		ID:               round.ID,
-		Name:             round.Name,
-		PieceTotal:       round.PieceTotal,
-		TimeLimitMinutes: int(round.TimeLimit / time.Minute),
-		Started:          round.Started(),
-		Corrected:        round.StartCorrected,
-		Note:             round.StartNote,
-	}
-	if round.Started() {
-		view.StartTime = laptopClock(round.StartedAt)
-		view.StartDate = round.StartedAt.Local().Format(time.DateOnly)
-	}
-	for _, team := range teams {
-		if team.RoundID == round.ID {
-			view.Teams = append(view.Teams, team)
-		}
-	}
-	sortTeams(view.Teams)
-	return view
 }
 
 func sortTeams(teams []contest.Team) {
@@ -195,37 +158,6 @@ func (h handlers) correctStart(w http.ResponseWriter, r *http.Request) {
 	h.answerDecision(w, r, pickLang(w, r, "en"), "/", decided{}, h.doCorrectStart(r))
 }
 
-// doCorrectStart reads the time of day on the date of the round's current start, in the zone of that start.
 func (h handlers) doCorrectStart(r *http.Request) error {
-	store := h.Contests.Current()
-	round := findRound(store.State(), r.PathValue("id"))
-	if round == nil {
-		return refuse("round_unknown")
-	}
-	if !round.Started() {
-		return refuse("start_not_started")
-	}
-	corrected, ok := timeOfDayOn(round.StartedAt, r.FormValue("time"))
-	if !ok {
-		return refuse("start_time")
-	}
-	_, err := store.Record(contest.RoundStartCorrected{
-		RoundID:   round.ID,
-		StartedAt: corrected,
-		Note:      strings.TrimSpace(r.FormValue("note")),
-	})
-	return err
-}
-
-// timeOfDayOn reads HH:MM:SS (or HH:MM) as that time on the date of day, in its zone.
-func timeOfDayOn(day time.Time, text string) (time.Time, bool) {
-	text = strings.TrimSpace(text)
-	timeOfDay, err := time.Parse(time.TimeOnly, text)
-	if err != nil {
-		if timeOfDay, err = time.Parse("15:04", text); err != nil {
-			return time.Time{}, false
-		}
-	}
-	year, month, date := day.Local().Date()
-	return time.Date(year, month, date, timeOfDay.Hour(), timeOfDay.Minute(), timeOfDay.Second(), 0, time.Local), true
+	return h.Contests.Current().CorrectStart(r.PathValue("id"), r.FormValue("time"), strings.TrimSpace(r.FormValue("note")))
 }

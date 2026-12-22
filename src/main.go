@@ -67,7 +67,7 @@ func run(dev, opensBrowser bool, log *slog.Logger) error {
 		return err
 	}
 
-	deps := server.Deps{Contests: allContests, Web: pages, Log: log, Screens: server.NewScreenSightings(), Timings: server.DefaultTimings()}
+	deps := server.Deps{Contests: allContests, Web: pages, Log: log, Screens: server.NewScreenSightings(), Timings: server.DefaultTimings(), Now: time.Now}
 	tunnelRouter := http.NotFoundHandler()
 	runner := tunnel.NewRunner(func(ctx context.Context, listener net.Listener) error {
 		return server.Serve(ctx, listener, tunnelRouter, log)

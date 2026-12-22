@@ -1,4 +1,4 @@
-Status: todo; depends on: 30_deepen_contest/07_open_points, 30_deepen_contest/01_item_as_it_stands, 30_deepen_contest/02_decisions_in_contest
+Status: active; depends on: 30_deepen_contest/07_open_points, 30_deepen_contest/01_item_as_it_stands, 30_deepen_contest/02_decisions_in_contest
 Labels:
 
 # 06: What an event is about, stated once per kind

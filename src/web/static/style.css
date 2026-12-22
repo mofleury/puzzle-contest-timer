@@ -1394,6 +1394,14 @@ select:disabled {
   padding-bottom: 1rem;
 }
 
+.long-limit {
+  flex: 1 0 100%;
+  margin: 0;
+  color: #92400e;
+  font-size: 0.9rem;
+  text-align: end;
+}
+
 .setup-round {
   border-top: 1px solid #eee;
   padding: 0.5rem 0;
