@@ -264,7 +264,7 @@ func TestStartLogsTheLaptopTimeAndASecondStartChangesNothing(t *testing.T) {
 	if !deps.Contests.Current().State().Rounds[1].StartedAt.IsZero() {
 		t.Error("the other round started")
 	}
-	assertRedirect(t, post(t, router, "/rounds/r1/start", url.Values{}), "/")
+	assertRefused(t, router, post(t, router, "/rounds/r1/start", url.Values{}), "This action did not start: “Solo” (already started at "+started.Format(time.TimeOnly)+").")
 	if !deps.Contests.Current().State().Rounds[0].StartedAt.Equal(started) {
 		t.Error("a second Start moved the start")
 	}

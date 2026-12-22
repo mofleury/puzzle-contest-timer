@@ -164,6 +164,18 @@ with three variants.
   organizer; the ranking is not crucial and sits in a side panel. One list keeps two running rounds workable without
   splitting the screen, and gives unknown numbers a place (a line with no round). A live feed and progress counts on
   the cards were not wanted.
+- **Rounds that play together, such as the categories, are started by one action at one same instant**, and stay rounds of
+  their own in everything else (ranking, time limit, start correction): a "category" above the round would add a notion
+  to every page for the sake of one tap.
+- **One start dialog, two ways in**: from a round's card, where the round is ticked and locked and the others waiting can
+  join it, and from a quiet link beside the title, with nothing ticked. A single start keeps its taps; the link only
+  makes the common start known before the first one. Ticking on the cards was set aside (a forgotten tick blocks the
+  single starts), and so was a second dialog.
+- **A start cannot be undone, so what starts is what the dialog showed.** The open dialog keeps its rows: a round started
+  or deleted elsewhere loses its tick and says why, a round added comes at the next opening. The laptop checks again, by
+  name too since a deleted round's ID is used again: what no longer matches is left alone and named, the others start.
+- **Playing in several rounds at once is a warning, never a refusal**: only the organizer knows whether the rounds really
+  overlap for that person. It counts the running rounds too, and comes under the start button, which so never moves.
 - **All the results export as one table with a round column**, not a file per round: it is filtered, sorted and pasted at
   once when publishing to the participants. Only started rounds are in it; a round's own export has the same columns. A
   team of one has no team name in it, even when it was given one: its participant says who it is. The warning beside

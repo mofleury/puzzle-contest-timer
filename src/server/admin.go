@@ -47,6 +47,8 @@ var errorPlaceholders = map[string][]string{
 	"round_unknown":             nil,
 	"start_time":                nil,
 	"start_not_started":         nil,
+	"start_skipped":             {"rounds"},
+	"start_other_contest":       nil,
 	"csv_unreadable":            nil,
 	"csv_header":                {"titles"},
 	"csv_empty":                 nil,
@@ -135,23 +137,6 @@ func findRound(state contest.State, id string) *contest.Round {
 		}
 	}
 	return nil
-}
-
-func (h handlers) startRound(w http.ResponseWriter, r *http.Request) {
-	h.redirectAfter(w, r, h.doStartRound(r.PathValue("id")))
-}
-
-func (h handlers) doStartRound(id string) error {
-	store := h.Contests.Current()
-	round := findRound(store.State(), id)
-	if round == nil {
-		return refuse("round_unknown")
-	}
-	if round.Started() {
-		return nil
-	}
-	_, err := store.Record(contest.RoundStarted{RoundID: id})
-	return err
 }
 
 func (h handlers) correctStart(w http.ResponseWriter, r *http.Request) {

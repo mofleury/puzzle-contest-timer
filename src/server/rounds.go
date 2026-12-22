@@ -20,6 +20,7 @@ type roundsPage struct {
 	Header   headerView
 	Error    string
 	Cards    []roundCard
+	Start    startDialog
 	Results  resultsExport
 	ToDo     toDoView
 	Rankings []rankingPanel
@@ -65,6 +66,7 @@ func (h handlers) roundsPage(w http.ResponseWriter, r *http.Request) {
 		Header:  h.header(lang, r, store, viewRounds),
 		Error:   h.errorMessage(lang, r),
 		Cards:   newRoundCards(state, toDo, now),
+		Start:   h.newStartDialog(lang, store, state, now),
 		Results: newResultsExport(state),
 		ToDo:    h.newToDoView(lang, state, toDo),
 	}
@@ -112,11 +114,16 @@ func (h handlers) rankingPart(w http.ResponseWriter, r *http.Request) {
 	h.renderPart(w, lang, "rounds", "ranking_table", newRankingPanel(state, *round))
 }
 
-func newRoundCards(state contest.State, toDo contest.ToDo, now time.Time) []roundCard {
+func teamCounts(state contest.State) map[string]int {
 	teams := map[string]int{}
 	for _, team := range state.Teams {
 		teams[team.RoundID]++
 	}
+	return teams
+}
+
+func newRoundCards(state contest.State, toDo contest.ToDo, now time.Time) []roundCard {
+	teams := teamCounts(state)
 	var cards []roundCard
 	for _, round := range state.Rounds {
 		card := roundCard{
@@ -129,7 +136,7 @@ func newRoundCards(state contest.State, toDo contest.ToDo, now time.Time) []roun
 			card.StartTime = laptopClock(round.Start())
 			card.StartMS = round.Start().UnixMilli()
 			card.Elapsed = clockText(max(elapsed, 0))
-			card.Remaining = clockText(max(round.TimeLimit-elapsed, 0))
+			card.Remaining = timeLeftText(round, now)
 		}
 		cards = append(cards, card)
 	}

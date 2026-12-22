@@ -1,4 +1,4 @@
-// The rounds view: the cards' clocks, the start dialogs and the to-do list; a card's to-do count filters the list on its
+// The rounds view: the cards' clocks and the to-do list; a card's to-do count filters the list on its
 // round. The list's rules are in todolist.js; here it is fetched every data-refresh-ms, shown with the elements the
 // server built, and sent the decisions. What is typed, the focus and a form's refusal stay in the elements. Decisions
 // are sent with fetch, so a refused one keeps what was typed and shows why beside it.
@@ -33,12 +33,12 @@ const timeOfDay = (date) => date.toTimeString().slice(0, 8);
 
 function tickClocks() {
   for (const card of document.querySelectorAll("[data-start-ms]")) {
-    const elapsedMs = Math.min(Date.now() - Number(card.dataset.startMs), Number(card.dataset.limitMs));
+    const elapsedMs = Math.min(Math.max(Date.now() - Number(card.dataset.startMs), 0), Number(card.dataset.limitMs));
     const clock = card.querySelector("[data-clock]");
     if (clock) clock.textContent = clockText(elapsedMs);
     const stage = card.querySelector("[data-stage-template]");
     const remainingMs = Number(card.dataset.limitMs) - elapsedMs;
-    if (stage && remainingMs > 0) stage.textContent = stage.dataset.stageTemplate.replace("%R", clockText(remainingMs));
+    if (stage && remainingMs > 0) stage.textContent = stage.dataset.stageTemplate.replace("%R", clockText(Math.ceil(remainingMs / 1000) * 1000));
   }
 }
 
@@ -255,12 +255,10 @@ async function undo(id, button) {
 }
 
 document.addEventListener("click", (event) => {
-  const target = event.target.closest("[data-open-dialog], [data-open-details], [data-toggle], [data-open-form], [data-filter], [data-show-round], [data-undo]");
+  const target = event.target.closest("[data-open-details], [data-toggle], [data-open-form], [data-filter], [data-show-round], [data-undo]");
   if (!target) return;
   const id = target.closest("[data-line]")?.dataset.line;
-  if (target.matches("[data-open-dialog]")) {
-    document.getElementById(target.dataset.openDialog).showModal();
-  } else if (target.matches("[data-open-details]")) {
+  if (target.matches("[data-open-details]")) {
     document.getElementById(target.dataset.openDetails).open = true;
   } else if (target.matches("[data-toggle]")) {
     dispatch({ type: "toggled", id });

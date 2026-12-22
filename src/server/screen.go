@@ -255,7 +255,7 @@ func newScreenCountdown(round contest.Round, now time.Time) screenCountdown {
 }
 
 // timeLeftText is rounded up to the whole second, so that it reaches zero only when the time limit is reached;
-// web/static/screen.js rounds the same way.
+// web/static/screen.js and rounds.js round the same way.
 func timeLeftText(round contest.Round, now time.Time) string {
 	left := min(max(round.LimitEnd().Sub(now), 0), round.TimeLimit)
 	return clockText(left + time.Second - 1)

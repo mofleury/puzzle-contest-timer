@@ -105,8 +105,8 @@ func (s *Store) Record(payload Payload) (Event, error) {
 	return event, nil
 }
 
-// RecordAll logs the payloads in order with one write and sync and one rebuild: all of them are recorded or, on error,
-// none are.
+// RecordAll logs the payloads in order, stamped with one same time, with one write and sync and one rebuild: all of them
+// are recorded or, on error, none are.
 func (s *Store) RecordAll(payloads ...Payload) ([]Event, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -129,10 +129,11 @@ func (s *Store) RecordFrom(decide func(State) []Payload) (State, error) {
 }
 
 func (s *Store) recordAll(payloads []Payload) ([]Event, error) {
+	at := s.now()
 	events := make([]Event, len(payloads))
 	lines := make([]json.RawMessage, len(payloads))
 	for i, payload := range payloads {
-		events[i] = Event{At: s.now(), Payload: payload}
+		events[i] = Event{At: at, Payload: payload}
 		line, err := Encode(events[i])
 		if err != nil {
 			return nil, err

@@ -2,6 +2,7 @@
 
 {{define "scripts"}}
 <script type="module" src="/static/rounds.js"></script>
+<script type="module" src="/static/startdialog.js"></script>
 {{end}}
 
 {{define "body_class"}}organizer{{end}}
@@ -12,6 +13,7 @@
   <div class="rounds-head">
     <h1>{{t "nav.rounds"}}</h1>
     {{if .Cards}}
+    <button type="button" class="link-button" data-start-several{{if not .Start.Data.Several}} hidden{{end}}>{{t "rounds.start_several"}}</button>
     {{/* Two parts: a clicked link keeps the focus, which stops its part's refresh but not the warning's. */}}
     <p class="results-warning" data-refresh-url="/rounds/results-warning?lang={{lang}}" data-refresh-ms="{{$.Header.RefreshMS}}">{{template "results_warning" .Results}}</p>
     <div data-refresh-url="/rounds/results-button?lang={{lang}}" data-refresh-ms="{{$.Header.RefreshMS}}">{{template "results_button" .Results}}</div>
@@ -24,18 +26,27 @@
   {{else}}
   <div id="round-cards" class="round-cards" data-refresh-url="/rounds/cards?lang={{lang}}" data-refresh-ms="{{$.Header.RefreshMS}}">{{template "round_cards" .Cards}}</div>
 
-  {{range .Cards}}{{if eq .Stage "waiting"}}
-  <dialog id="start-{{.ID}}" class="start-dialog">
-    <form method="post" action="/rounds/{{.ID}}/start">
-      <h2>{{t "rounds.start_title" "round" .Name}}</h2>
-      <p>{{t "rounds.start_text" "teams" .Teams "limit" .LimitMinutes}}</p>
+  <script type="application/json" id="start-data">{{.Start.Data}}</script>
+  <script type="application/json" id="start-texts">{{.Start.Texts}}</script>
+  <dialog id="start-dialog" class="start-dialog" aria-labelledby="start-title" data-url="/rounds/to-start" data-refresh-ms="{{$.Header.RefreshMS}}">
+    <form method="post" action="/rounds/start">
+      <h2 id="start-title"><span></span><span data-title-name></span><span></span></h2>
+      <p class="start-text"></p>
+      <div data-locked></div>
+      <div data-others>
+        <p id="start-others-title" class="picks-title"></p>
+        <div class="picks" role="group" aria-labelledby="start-others-title"></div>
+      </div>
       <div class="dialog-actions">
-        <button type="submit" formmethod="dialog">{{t "rounds.start_cancel"}}</button>
+        <button type="submit" formmethod="dialog" autofocus>{{t "rounds.start_cancel"}}</button>
         <button type="submit" class="primary">{{t "rounds.start_now"}}</button>
       </div>
+      {{/* Below the buttons, so that it moves none of them when it comes and goes. */}}
+      <div class="start-shared" role="status"></div>
+      <div data-sent hidden></div>
     </form>
+    <template><label class="pick"><input type="checkbox"><span class="pick-name"></span><span class="pick-meta"></span></label></template>
   </dialog>
-  {{end}}{{end}}
 
   <section id="todo" class="todo-section">
     <h2>{{t "todo.title"}}</h2>
@@ -89,7 +100,7 @@
   <div class="round-card-row">
     <button type="button" class="card-todo{{if .ToDo}} card-todo-open{{end}}" data-show-round="{{.ID}}"{{if not .ToDo}} disabled{{end}}>{{t "rounds.to_do" "count" .ToDo}}</button>
     {{if eq .Stage "waiting"}}
-    <button type="button" class="primary" data-open-dialog="start-{{.ID}}">{{t "rounds.start"}}</button>
+    <button type="button" class="primary" data-start-round="{{.ID}}" data-name="{{.Name}}">{{t "rounds.start"}}</button>
     {{else}}
     <a class="button" href="#ranking-{{.ID}}">{{t "rounds.ranking"}}</a>
     {{end}}

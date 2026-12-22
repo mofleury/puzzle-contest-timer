@@ -445,12 +445,12 @@ func TestOrganizerRoutesAreOnTheLocalhostRouterOnly(t *testing.T) {
 	deps := newDeps(t)
 	liveContest(t, deps)
 	for _, router := range []http.Handler{server.NewLocalNetworkRouter(deps), server.NewTunnelRouter(deps)} {
-		for _, path := range []string{"/live", "/judges", "/judges/part/table", "/judges/tunnel", "/rounds/todo", "/rounds/cards", "/rounds/ranking/r1", "/export/r1.csv", "/export/results.csv", "/rounds/results-button", "/rounds/results-warning", "/setup"} {
+		for _, path := range []string{"/live", "/judges", "/judges/part/table", "/judges/tunnel", "/rounds/todo", "/rounds/cards", "/rounds/ranking/r1", "/export/r1.csv", "/export/results.csv", "/rounds/results-button", "/rounds/results-warning", "/rounds/to-start", "/setup"} {
 			if res := get(t, router, path); res.Code != http.StatusNotFound {
 				t.Errorf("GET %s answered %d", path, res.Code)
 			}
 		}
-		for _, path := range []string{"/reports/f1/discard", "/add/finish", "/add/count", "/rounds/r1/start", "/judges/pin", "/judges/tunnel", "/judges/j1/sign-out"} {
+		for _, path := range []string{"/reports/f1/discard", "/add/finish", "/add/count", "/rounds/r1/start", "/rounds/start", "/judges/pin", "/judges/tunnel", "/judges/j1/sign-out"} {
 			if res := post(t, router, path, url.Values{}); res.Code != http.StatusNotFound && res.Code != http.StatusMethodNotAllowed {
 				t.Errorf("POST %s answered %d", path, res.Code)
 			}

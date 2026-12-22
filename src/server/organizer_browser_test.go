@@ -46,19 +46,19 @@ func TestRoundsViewStartsARoundOnlyAfterItsConfirmation(t *testing.T) {
 	addTeam(t, deps, 1, "r1", "Anna")
 	l := openRoundsView(t, deps, "/")
 
-	l.click(`[data-open-dialog="start-r1"]`)
-	l.waitFor(`document.getElementById("start-r1").open`)
-	if text := eval[string](l.browserPage, `document.getElementById("start-r1").innerText`); !strings.Contains(text, "cannot be undone") || !strings.Contains(text, "1 teams, 90 min") {
+	l.click(`[data-start-round="r1"]`)
+	l.waitFor(`document.getElementById("start-dialog").open`)
+	if text := eval[string](l.browserPage, `document.getElementById("start-dialog").innerText`); !strings.Contains(text, "cannot be undone") || !strings.Contains(text, "1 team, 90 min") {
 		t.Errorf("the confirmation says %q", text)
 	}
-	l.click(`#start-r1 button[formmethod="dialog"]`)
-	l.waitFor(`!document.getElementById("start-r1").open`)
+	l.click(`#start-dialog button[formmethod="dialog"]`)
+	l.waitFor(`!document.getElementById("start-dialog").open`)
 	if deps.Contests.Current().State().Rounds[0].Started() {
 		t.Fatal("Don't start started the round")
 	}
 
-	l.click(`[data-open-dialog="start-r1"]`)
-	l.click(`#start-r1 button.primary`)
+	l.click(`[data-start-round="r1"]`)
+	l.click(`#start-dialog button.primary`)
 	l.waitFor(`document.querySelector('.round-card[data-round="r1"]')?.classList.contains("stage-running") === true`)
 	if !deps.Contests.Current().State().Rounds[0].Started() || deps.Contests.Current().State().Rounds[1].Started() {
 		t.Errorf("rounds %+v", deps.Contests.Current().State().Rounds)
@@ -336,9 +336,9 @@ func TestEscapeClosesTheRankingPanelAsItsCloseLinkDoes(t *testing.T) {
 		t.Error("the Escape that closed the contest menu closed the ranking too")
 	}
 
-	l.run(`document.getElementById("start-r2").showModal()`)
+	l.run(`document.getElementById("start-dialog").showModal()`)
 	l.do(chromedp.KeyEvent(kb.Escape))
-	l.waitFor(`!document.getElementById("start-r2").open`)
+	l.waitFor(`!document.getElementById("start-dialog").open`)
 	if !eval[bool](l.browserPage, rankingShown) {
 		t.Error("the Escape that closed a dialog closed the ranking too")
 	}

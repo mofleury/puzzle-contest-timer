@@ -1,4 +1,4 @@
-Status: todo; depends on: 34_ux_review_fixes/03_big_screen_log_rounds
+Status: done; depends on: 34_ux_review_fixes/03_big_screen_log_rounds; one dialog, from a card or a link beside the title, starts the rounds ticked at one same instant
 Labels:
 
 # 35: Start several rounds at the same time
@@ -34,10 +34,21 @@ Covered by tests; `./test.sh` passes.
 - Dialog: `src/web/templates/rounds.html`, `start-dialog`.
 
 ## State
-Prototype done, variant chosen; the real change is not started.
+Done 2026-12-22.
 
 ## Open questions
-- Does a start correction of one of these rounds offer to correct the others too? Default: no, one at a time.
+None. A start correction stays one round at a time.
 
 ## Outcome
-(filled when done)
+- `POST /rounds/start` takes the rounds as the dialog showed them (ID and name) and the contest they belong to;
+  `StartRounds` in `src/contest/start.go` checks and logs them under one lock. All events of one write now carry one same
+  time, the judges' batches included.
+- A round already started, deleted or renamed since is skipped and named above the cards, with the reason; the others
+  start. A second start of the same round, silent before, now says so too.
+- The dialog's rules are in `src/web/static/startrounds.js` (pure), its elements in `startdialog.js`. It fetches its rounds
+  apart from the cards, whose refresh stops while one of their buttons has the focus.
+- Its rows stay as they were at the opening. It closes by itself only when another contest is opened, as it would hide
+  the notice saying so.
+- The participant warning is under the buttons, following `UX_GUIDELINES.md`; it also counts the running rounds, whether
+  or not the participant has finished there.
+- The cards' time left rounds up as on the big screen.
