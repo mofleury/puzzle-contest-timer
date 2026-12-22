@@ -39,6 +39,10 @@ The judge card's first draft (French and English) is in the judge page flow prot
 situations, "stay in this browser tab; if closed, reopen the link or scan the QR code again", what "N non envoyés"
 means, and the three-step switch to the local network.
 
+To look at on the iPhone, as the UX review (2026-12-22) used Chrome only: the judge page's layout in Safari, its clock
+warning and its signed-out screen. Known: at 360×640 with two issue lines (clock off and laptop unreachable), the footer
+covers the lower 15 px of the number screen's last row of keys.
+
 ## State
 Not started. Waits until the organizer is satisfied with the app: the storage, participant management and
 organizer UX work was the organizer rework (task 08, done). Before starting: if the iPhone ever opened the tunnel prototype, delete the ngrok domain's website data

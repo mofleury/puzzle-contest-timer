@@ -55,6 +55,9 @@ The README's quick start is a five-minute English tour for strangers; this guide
 Written after the Solo check, from what actually happened there. The judge card and the training script are the
 Rehearsal's outputs, not this guide's.
 
+To check while writing, as it needs an ngrok account: that ngrok's endpoints page lists the account's address, as the
+tunnel setup dialog says (the domains page is its fallback link).
+
 ## State
 Not started.
 
