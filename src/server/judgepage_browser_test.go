@@ -116,10 +116,14 @@ func (p phone) itemText(prefix string) string {
 		.find(row => row.querySelector(".big").innerText.startsWith(%q))?.innerText ?? ""`, prefix))
 }
 
+// waitItem waits for a row with the badge want or, when no badge is worded so, containing it: "envoyé" is also in
+// "non envoyé".
 func (p phone) waitItem(prefix, want string) {
 	p.t.Helper()
 	p.waitFor(fmt.Sprintf(`[...document.querySelectorAll("[data-item]")]
-		.some(row => row.querySelector(".big").innerText.startsWith(%q) && row.innerText.includes(%q))`, prefix, want))
+		.filter(row => row.querySelector(".big").innerText.startsWith(%q))
+		.some(row => %t ? row.querySelector(".badge").innerText === %q : row.innerText.includes(%q))`,
+		prefix, strings.Contains(want, "envoyé"), want, want))
 }
 
 // fitsPhone fails when anything on the page reaches past the 360 px wide screen.
@@ -415,7 +419,7 @@ func TestJudgeCountsPiecesPlacedOrRemaining(t *testing.T) {
 		t.Errorf("warning %q, want the earlier count", warning)
 	}
 	p.click(`[data-act=confirm_count]`)
-	p.waitItem("Comptage 2 · 400 posées", "envoyé")
+	p.waitItem("Comptage 2 · 400 posées", "envoyé, signalé")
 	p.waitItem("Comptage 2 · 120 restantes", "remplacé")
 
 	counts := map[string]contest.Report{}
