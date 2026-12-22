@@ -200,18 +200,30 @@ type setupView struct {
 	Import       *importPreview
 }
 
-// badgeCard is what a badge shows: the number large, the team's name (else its members' names), its round.
+// badgeCard is what a badge shows. Participants is empty when the name already says who plays.
 type badgeCard struct {
-	Number      int
-	Name, Round string
+	Number       int
+	Name, Round  string
+	Participants []string
 }
 
+const mostParticipantsListedOneByOne = 4
+
+func (b badgeCard) ListsOneByOne() bool { return len(b.Participants) <= mostParticipantsListedOneByOne }
+
+func (b badgeCard) JoinedParticipants() string { return strings.Join(b.Participants, ", ") }
+
 func badgeOf(team contest.TeamSetup, names, rounds map[string]string) badgeCard {
-	name := strings.TrimSpace(team.Name)
-	if name == "" {
-		name = memberNames(team, names)
+	card := badgeCard{Number: team.Number, Name: strings.TrimSpace(team.Name), Round: rounds[team.RoundID]}
+	members := memberNames(team, names)
+	if card.Name == "" || contest.SameName(card.Name, members) {
+		card.Name = members
+		return card
 	}
-	return badgeCard{Number: team.Number, Name: name, Round: rounds[team.RoundID]}
+	for _, id := range team.MemberIDs {
+		card.Participants = append(card.Participants, names[id])
+	}
+	return card
 }
 
 type setupTab struct {

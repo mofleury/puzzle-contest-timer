@@ -5,12 +5,16 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
+
+	"github.com/mofleury/puzzle-contest-timer/contest"
+	"github.com/mofleury/puzzle-contest-timer/server"
 )
 
 func (p browserPage) choosePaper(code string) {
@@ -133,5 +137,81 @@ func TestBrowserPrintsOneTeamsBadgeAloneOnTheLabelAsked(t *testing.T) {
 	p.run(`dispatchEvent(new Event("afterprint"))`)
 	if !eval[bool](p, `!document.body.classList.contains("print-one") && document.querySelector("main #badge-sheets") !== null`) {
 		t.Error("the team page is not back after printing")
+	}
+}
+
+func addNamedTeam(t *testing.T, deps server.Deps, number int, name string, members ...string) {
+	t.Helper()
+	addTeam(t, deps, number, "r1", members...)
+	change := func(setup contest.Setup) (contest.Setup, error) {
+		setup = setup.Clone()
+		i := slices.IndexFunc(setup.Teams, func(team contest.TeamSetup) bool { return team.Number == number })
+		setup.Teams[i].Name = name
+		return setup, nil
+	}
+	if _, err := deps.Contests.Current().ChangeSetup(change); err != nil {
+		t.Fatal(err)
+	}
+}
+
+const badgeTexts = `[...document.querySelectorAll(".badge")].map(b => [...b.querySelectorAll("p")].map(p =>
+	p.children.length ? [...p.children].map(c => c.textContent).join(" + ") : p.textContent.trim()).join(" | "))`
+
+// badgeLayoutProblems lists, for each badge, text outside its margins, sizes in the wrong order and cuts without "…". Chrome lets the "…" of a
+// clamped text overhang by a pixel.
+const badgeLayoutProblems = `[...document.querySelectorAll(".badge")].flatMap(b => {
+	const problems = [], number = b.querySelector(".badge-number"), box = b.getBoundingClientRect(), style = getComputedStyle(b);
+	const zoom = box.width / b.offsetWidth, size = e => parseFloat(getComputedStyle(e).fontSize);
+	const report = text => problems.push(number.textContent + ": " + text);
+	for (const e of b.querySelectorAll("p, span")) {
+		const r = e.getBoundingClientRect(), slack = 0.5;
+		if (r.top < box.top + parseFloat(style.paddingTop) * zoom - slack || r.bottom > box.bottom - parseFloat(style.paddingBottom) * zoom + slack ||
+			r.left < box.left + parseFloat(style.paddingLeft) * zoom - slack || r.right > box.right - parseFloat(style.paddingRight) * zoom + slack) report(e.className + " in the margin: " + e.textContent.trim());
+		if (e !== number && size(e) >= size(number)) report(e.className + " as large as the number");
+		if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).textOverflow !== "ellipsis") report(e.className + " cut without an ellipsis");
+	}
+	const participants = b.querySelector(".badge-participants");
+	if (participants && size(participants) >= size(b.querySelector(".badge-names"))) report("participants as large as the team name");
+	return problems;
+})`
+
+func TestBrowserBadgesShowTheTeamNameAndItsParticipantsWithinTheLabel(t *testing.T) {
+	deps := newDeps(t)
+	setupContest(t, deps)
+	long := []string{"Anne-Charlotte Montgomery-Featherstonehaugh", "Maximilien de Montmorency-Laval",
+		"Wilhelmina Throckmorton-Weatherington", "Bartholomew Oluwaseun Wolfeschlegelstein"}
+	longTeam := "The Most Extraordinarily Meticulous Jigsaw Puzzle Assembly Society of Greater Lausanne and Surroundings"
+	addTeam(t, deps, 101, "r1", "Anna Martin")
+	addNamedTeam(t, deps, 102, "Lone Wolf", "Bruno Keller")
+	addNamedTeam(t, deps, 103, "chloé dubois", "Chloé Dubois")
+	addNamedTeam(t, deps, 104, "Edge First", "Emma Weber", "Luc Favre")
+	addNamedTeam(t, deps, 105, "The Corner Pieces", long...)
+	addNamedTeam(t, deps, 106, longTeam, "Paul Rey", "Nina Roth", "Hugo Blanc")
+	addNamedTeam(t, deps, 107, longTeam+" 2", long[0]+" II", long[1]+" II", long[2]+" II", long[3]+" II")
+	addNamedTeam(t, deps, 108, "Big Table", long[0]+" III", long[1]+" III", long[2]+" III", long[3]+" III", "Zoé Zimmermann-Vuilleumier", "Yves Yersin")
+	p, base := setupBrowser(t, deps)
+	p.do(chromedp.Navigate(base+"/setup/badges"), chromedp.WaitVisible(".badge-sheet"))
+	texts := eval[[]string](p, badgeTexts)
+	want := []string{
+		"101 | Anna Martin | Solo",
+		"102 | Lone Wolf | Bruno Keller | Solo",
+		"103 | Chloé Dubois | Solo",
+		"104 | Edge First | Emma Weber + Luc Favre | Solo",
+		"105 | The Corner Pieces | " + strings.Join(long, " + ") + " | Solo",
+	}
+	if len(texts) != 8 || !slices.Equal(texts[:5], want) {
+		t.Errorf("badges\n got %q\nwant %q", texts, want)
+	}
+	p.do(chromedp.EmulateViewport(794, 1123), printMedia("print"))
+	for _, paper := range eval[[]string](p, `[...document.getElementById("badge-paper").options].map(o => o.value)`) {
+		p.choosePaper(paper)
+		if problems := eval[[]string](p, badgeLayoutProblems); len(problems) != 0 {
+			t.Errorf("%s: %q", paper, problems)
+		}
+	}
+
+	p.do(printMedia(""), chromedp.Navigate(base+"/setup/teams?team=105"), chromedp.WaitVisible(".badge-options summary"))
+	if got := eval[[]string](p, badgeTexts); !slices.Equal(got, want[4:]) {
+		t.Errorf("the team's own badge %q, want %q", got, want[4:])
 	}
 }

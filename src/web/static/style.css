@@ -1604,21 +1604,64 @@ dialog form {
   line-height: 0.85;
 }
 
+.badge-with-participants .badge-number {
+  font-size: min(0.4 * var(--text-height), 0.4 * var(--text-width));
+}
+
 .badge-names {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   flex: none;
-  font-size: calc(0.12 * var(--text-height));
+  font-size: min(0.13 * var(--text-height), 0.07 * var(--text-width));
   font-weight: bold;
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
 
+.badge .badge-participants {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 2mm;
+  width: 100%;
+  font-size: min(0.095 * var(--text-height), 0.045 * var(--text-width));
+  line-height: 1.2;
+}
+
+.badge-participants span {
+  flex: none;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge-participants-many span {
+  width: calc(50% - 1mm);
+}
+
+.badge-sheet-tall-labels .badge-participants-many span {
+  width: 100%;
+}
+
+.badge .badge-participants-joined {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.badge-sheet-tall-labels .badge-participants-joined {
+  -webkit-line-clamp: 4;
+}
+
 .badge-round {
   flex: none;
+  width: 100%;
   color: #555;
-  font-size: calc(0.1 * var(--text-height));
+  font-size: min(0.09 * var(--text-height), 0.05 * var(--text-width));
   font-style: italic;
   line-height: 1.2;
   text-overflow: ellipsis;

@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: done; depends on: none; badges show the participants' names under the team name, on every paper
 Labels:
 
 # 36: Participants' names on team badges
@@ -21,10 +21,15 @@ Covered by a browser test on the smallest label; `./test.sh` passes.
 - `GLOSSARY.md`, **Badge**, says it shows a team's number: update it.
 
 ## State
-Not started.
+Done 2026-12-22.
 
 ## Open questions
 None.
 
 ## Outcome
-(filled when done)
+- Participants are listed one per line; three or four go in two columns on labels too low for four lines (all but plain
+  paper and 3669). Each name is cut on its own with "…", so every participant stays recognisable.
+- A team has no size limit: from five participants, the names follow each other, separated by commas, and the end is cut.
+- A team of one whose team name is its participant's name (case and spaces aside) shows it once.
+- On 70 × 37 mm the number is 11.6 mm (font size) when participants are listed, 17.4 mm as before otherwise; the team
+  name 3.8 mm, the participants 2.7 mm, the round 2.6 mm.

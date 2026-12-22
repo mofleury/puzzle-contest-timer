@@ -372,9 +372,16 @@
 {{end}}
 
 {{define "badge_card"}}
-<section class="badge">
+<section class="badge{{if .Participants}} badge-with-participants{{end}}">
   <p class="badge-number">{{.Number}}</p>
   {{if .Name}}<p class="badge-names" title="{{.Name}}">{{.Name}}</p>{{end}}
+  {{if .Participants}}
+  {{if .ListsOneByOne}}
+  <p class="badge-participants{{if gt (len .Participants) 2}} badge-participants-many{{end}}">
+    {{range .Participants}}<span title="{{.}}">{{.}}</span>{{end}}
+  </p>
+  {{else}}<p class="badge-participants badge-participants-joined" title="{{.JoinedParticipants}}">{{.JoinedParticipants}}</p>{{end}}
+  {{end}}
   <p class="badge-round">{{.Round}}</p>
 </section>
 {{end}}

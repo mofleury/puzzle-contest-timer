@@ -2,6 +2,7 @@
 // kept in this browser.
 
 const storageKey = "badge-paper";
+const tallLabelRatio = 0.7;
 
 const sheets = document.getElementById("badge-sheets");
 if (sheets) {
@@ -23,6 +24,7 @@ if (sheets) {
     for (let start = 0; start < cells.length; start += perPage) {
       const page = document.createElement("div");
       page.className = "badge-sheet";
+      page.classList.toggle("badge-sheet-tall-labels", height / width >= tallLabelRatio);
       page.style.gridTemplate = `repeat(${rows}, ${height}mm) / repeat(${columns}, ${width}mm)`;
       page.style.setProperty("--label-width", `${width}mm`);
       page.style.setProperty("--label-height", `${height}mm`);

@@ -37,7 +37,7 @@ The short number that identifies a team (never a participant), unique within the
 _Avoid_: Bib, ID, code
 
 **Badge**:
-The printed card showing a team's number.
+The printed card showing a team's number, large, with its team name, its participants' names and its round.
 _Avoid_: Bib, tag
 
 ### People
