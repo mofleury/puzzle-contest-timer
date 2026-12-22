@@ -229,7 +229,7 @@ func TestBadgesTabShowsNumberNameAndRoundInNumberOrder(t *testing.T) {
 	addTeam(t, deps, 3, "r1", "Anna <b>", "Luc")
 	res = get(t, router, "/setup/badges")
 	assertPage(t, res, http.StatusOK, `<p class="badge-number">3</p>`, `<p class="badge-number">12</p>`, "Anna &lt;b&gt;, Luc",
-		`<p class="badge-round">`, "Print the badges (2)", "Two badges per A4 page.")
+		`<p class="badge-round">`, "Print the badges (2)", "Plain A4 paper to cut, 8 per page", "Label sheet 3652: 70 × 42.3 mm, 21 per page")
 	body := res.Body.String()
 	if strings.Index(body, ">3<") > strings.Index(body, ">12<") {
 		t.Errorf("badges not in number order:\n%s", pageInfo(t, body))
@@ -242,7 +242,7 @@ func TestTeamPanelOffersToPrintItsBadgeButNotForANewTeam(t *testing.T) {
 	setupContest(t, deps)
 	addTeam(t, deps, 3, "r1", "Anna")
 	router := server.NewLocalhostRouter(deps)
-	assertPage(t, get(t, router, "/setup/teams?team=3"), http.StatusOK, "Print this badge", `class="badges badge-single"`)
+	assertPage(t, get(t, router, "/setup/teams?team=3"), http.StatusOK, "Print this badge", `class="badge-sheets badge-single"`)
 	res := get(t, router, "/setup/teams?team=new")
 	if strings.Contains(res.Body.String(), "Print this badge") {
 		t.Errorf("a new team offers to print its badge")

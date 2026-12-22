@@ -55,47 +55,16 @@ th {
   text-align: left;
 }
 
-.badges {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: 1rem;
-}
-
-.badge {
-  border: 2px solid #000;
-  padding: 1rem;
-  text-align: center;
-  break-inside: avoid;
-}
-
-.badge-number {
-  font-size: 6rem;
-  font-weight: bold;
-  line-height: 1;
-  margin: 0;
-}
-
-.badge-names {
-  overflow-wrap: anywhere;
-}
-
 @media print {
+  /* Important: a component's own display rule, further down, would otherwise bring it back. */
   .no-print {
-    display: none;
+    display: none !important;
   }
 
   body,
   body.organizer main {
     max-width: none;
     padding: 0;
-  }
-
-  .badges {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .badge-number {
-    font-size: 9rem;
   }
 }
 
@@ -1597,19 +1566,113 @@ dialog form {
   display: block;
 }
 
-/* Badges: on screen a preview, printed two per A4 page; one badge alone from the team panel. */
-.badge-round {
+/* Badges: the preview is the printed pages, smaller. Sizes inside a badge follow its label's, given as lengths: Firefox
+   resolves container query units against the page when it prints. */
+.badge-sheets {
+  zoom: 0.6;
+  margin-top: 1rem;
+  padding: 1px;
+  overflow-x: auto;
+}
+
+.badge-sheet {
+  display: grid;
+  place-content: center;
+  box-sizing: border-box;
+  width: 210mm;
+  height: 297mm;
+  margin-bottom: 1.5rem;
+  background: #fff;
+  color: #000;
+  outline: 1px solid #ccc;
+}
+
+.badge {
+  --text-width: calc(var(--label-width) - 10mm);
+  --text-height: calc(var(--label-height) - 8mm);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 4mm 5mm;
+  text-align: center;
+}
+
+.badge-cutting-lines .badge {
+  outline: 0.25mm solid #888;
+}
+
+.badge p {
+  max-width: 100%;
   margin: 0;
+  overflow: hidden;
+}
+
+.badge .badge-number {
+  flex: none;
+  font-size: min(0.6 * var(--text-height), 0.4 * var(--text-width));
+  font-weight: bold;
+  line-height: 0.85;
+}
+
+.badge-names {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  flex: none;
+  font-size: calc(0.12 * var(--text-height));
+  font-weight: bold;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.badge-round {
+  flex: none;
   color: #555;
+  font-size: calc(0.1 * var(--text-height));
+  font-style: italic;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .badge-single {
   display: none;
 }
 
+.badge-options summary {
+  min-height: 2.75rem;
+  line-height: 2.75rem;
+  cursor: pointer;
+}
+
+.badge-options select {
+  max-width: 100%;
+}
+
+label.badge-lines {
+  flex-direction: row;
+  align-items: center;
+  min-height: 2.75rem;
+  white-space: nowrap;
+}
+
+.badge-lines input {
+  width: 1.4rem;
+  min-height: 1.4rem;
+  margin: 0;
+}
+
+#badge-first-field[hidden] {
+  display: none;
+}
+
 @media print {
   body.setup-page main {
     max-width: none;
+    margin: 0;
     padding: 0;
   }
 
@@ -1619,21 +1682,32 @@ dialog form {
     margin: 0;
   }
 
-  body.print-one * {
-    visibility: hidden;
+  .badge-sheets {
+    zoom: 1;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
   }
 
-  body.print-one .badge-single,
-  body.print-one .badge-single * {
-    visibility: visible;
+  /* A hair under the page, which rounding would otherwise spill onto a blank one. */
+  .badge-sheet {
+    height: 296.9mm;
+    margin: 0;
+    outline: none;
+    overflow: clip;
+    break-inside: avoid;
   }
 
-  body.print-one .badge-single {
+  .badge-sheet + .badge-sheet {
+    break-before: page;
+  }
+
+  body.print-one > :not(.badge-sheets) {
+    display: none;
+  }
+
+  body.print-one > .badge-single {
     display: block;
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 50%;
   }
 }
 

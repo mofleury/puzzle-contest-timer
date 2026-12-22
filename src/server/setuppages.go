@@ -194,6 +194,7 @@ type setupView struct {
 	Teams        teamsTab
 	Participants participantsTab
 	Badges       []badgeCard
+	BadgePapers  []badgePaper
 	Import       *importPreview
 }
 
@@ -334,6 +335,8 @@ func (h handlers) renderSetupWith(w http.ResponseWriter, r *http.Request, store 
 		Tab:     tab,
 		Back:    back.String(),
 		Contest: contestFields{Name: setup.Contest.Name},
+
+		BadgePapers: h.badgePapers(lang),
 	}
 	for _, t := range setupTabs {
 		var label string

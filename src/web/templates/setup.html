@@ -2,7 +2,7 @@
 
 {{define "body_class"}}organizer setup-page{{end}}
 
-{{define "scripts"}}<script type="module" src="/static/setup.js"></script>{{end}}
+{{define "scripts"}}<script type="module" src="/static/setup.js"></script><script type="module" src="/static/badges.js"></script>{{end}}
 
 {{define "content"}}
 {{template "app_header" .Header}}
@@ -172,7 +172,13 @@
   <input type="hidden" name="back" value="{{$back}}">
 </form>
 {{end}}
-{{with .Badge}}<div class="badges badge-single" aria-hidden="true">{{template "badge_card" .}}</div>{{end}}
+{{if .Badge}}
+<details class="badge-options">
+  <summary>{{t "badges.paper_title"}}</summary>
+  {{template "badge_paper" $.BadgePapers}}
+</details>
+<div id="badge-sheets" class="badge-sheets badge-single" aria-hidden="true">{{template "badge_card" .Badge}}</div>
+{{end}}
 <dialog id="unsaved-dialog">
   <form method="dialog">
     <p id="unsaved-text"></p>
@@ -339,19 +345,33 @@
     <h2>{{t "badges.title"}}</h2>
     {{if .Badges}}
     <p class="page-actions"><button type="button" class="primary" data-print>{{t "badges.print" "count" (len .Badges)}}</button></p>
-    <p class="muted">{{t "badges.hint"}}</p>
+    {{template "badge_paper" .BadgePapers}}
     {{else}}<p class="empty">{{t "badges.empty"}}</p>{{end}}
   </div>
-  <div class="badges">
+  {{if .Badges}}<div id="badge-sheets" class="badge-sheets">
     {{range .Badges}}{{template "badge_card" .}}{{end}}
-  </div>
+  </div>{{end}}
 </section>
+{{end}}
+
+{{define "badge_paper"}}
+<style>@page { size: A4 portrait; margin: 0; }</style>
+<div class="row">
+  <label>{{t "badges.paper"}}
+    <select id="badge-paper" autocomplete="off">
+      {{range .}}<option value="{{.Code}}" data-width="{{.WidthMM}}" data-height="{{.HeightMM}}" data-columns="{{.Columns}}" data-rows="{{.Rows}}" data-column-gap="{{.ColumnGapMM}}" data-row-gap="{{.RowGapMM}}" data-lines="{{.CuttingLines}}">{{.Label}}</option>{{end}}
+    </select>
+  </label>
+  <label id="badge-first-field" hidden>{{t "badges.first"}} <input id="badge-first" type="number" min="1" value="1" autocomplete="off"></label>
+  <label class="badge-lines"><input id="badge-lines" type="checkbox" autocomplete="off"> {{t "badges.lines"}}</label>
+</div>
+<p class="muted" id="badge-labels-hint" hidden>{{t "badges.labels_hint"}}</p>
 {{end}}
 
 {{define "badge_card"}}
 <section class="badge">
   <p class="badge-number">{{.Number}}</p>
-  {{if .Name}}<p class="badge-names">{{.Name}}</p>{{end}}
+  {{if .Name}}<p class="badge-names" title="{{.Name}}">{{.Name}}</p>{{end}}
   <p class="badge-round">{{.Round}}</p>
 </section>
 {{end}}

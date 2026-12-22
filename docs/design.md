@@ -38,6 +38,10 @@ phones, a live ranking on a big screen, results exported as CSV.
   number at no cost in the UI, while ranges set per round would need a size and rules for a full range.
 - Badges print all at once, or one team from its panel for a late fix: late fixes come one team at a time, so a
   filter or a selection would add controls for nothing.
+- Badges print on plain A4 or on pre-cut label sheets, each described by its label size, grid and gaps, centred on the
+  page. The paper is remembered by the laptop's browser, not in the contest: it goes with the printer's tray. Cutting
+  lines are a choice on every paper, so a label size can also be printed on plain paper and cut.
+- A badge's text stays 4 to 5 mm inside its label: many printers cannot print the page's edge, and paper shifts.
 - What counts as a placed piece is the organizer's rule, applied by the judges when counting.
 
 ### Setup and its edits
