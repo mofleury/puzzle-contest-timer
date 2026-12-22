@@ -69,6 +69,7 @@ var errorPlaceholders = map[string][]string{
 	"item_not_finish":           nil,
 	"item_number":               nil,
 	"item_time":                 nil,
+	itemStale:                   nil,
 	"add_number":                nil,
 	"add_time":                  nil,
 	"add_pieces":                nil,

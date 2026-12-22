@@ -111,6 +111,10 @@ _Avoid_: Error, rejection, warning
 An organizer's decision about a finish, a count or a round's start, such as discarding a duplicate or fixing a number, recorded as an event of its own; the original stays in the log.
 _Avoid_: Edit, override, fix
 
+**Version**:
+A finish as its last time or number correction left it, or as first recorded; an acceptance covers one version only. A count has a single version.
+_Avoid_: Revision, state
+
 **Event**:
 Something that happened during a contest and was recorded, such as a round's start or a finish; the contest's state is everything its events say.
 _Avoid_: Log entry, record, fact

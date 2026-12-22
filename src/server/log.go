@@ -21,6 +21,7 @@ const noRoundTab = "none"
 
 type logPage struct {
 	Header   headerView
+	Error    string
 	BackURL  string
 	Tabs     []logTab
 	Form     logForm
@@ -84,6 +85,7 @@ type logEventView struct {
 // come back to. Action ends with "/", the decision's name follows it.
 type itemFix struct {
 	Action    string
+	Version   string
 	Back      string
 	Finish    bool
 	Number    int
@@ -517,7 +519,10 @@ func (h handlers) logPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	page := logPage{Header: h.header(lang, r, store, viewLog), BackURL: q.Back, ClearURL: logQuery{Round: q.Round, Mark: q.Mark, Back: q.Back}.URL()}
+	page := logPage{
+		Header: h.header(lang, r, store, viewLog), Error: h.errorMessage(lang, r), BackURL: q.Back,
+		ClearURL: logQuery{Round: q.Round, Mark: q.Mark, Back: q.Back}.URL(),
+	}
 	addTab := func(id, label string) {
 		page.Tabs = append(page.Tabs, logTab{
 			Label: label, Count: counts[id], Current: id == q.Round, URL: logQuery{Round: id, Mark: q.Mark, Back: q.Back}.URL(),
@@ -694,7 +699,7 @@ func rawJSON(h handlers, e contest.Event) string {
 // newItemFix gives the fold of a finish or count by its ID, nil for any other ID.
 func newItemFix(state contest.State, id, back string) *itemFix {
 	d := state.Decisions[id]
-	fix := &itemFix{Action: "/items/" + url.PathEscape(id) + "/", Back: back, Discarded: d.Discarded.Value}
+	fix := &itemFix{Action: "/items/" + url.PathEscape(id) + "/", Version: state.Version(id), Back: back, Discarded: d.Discarded}
 	if f, ok := state.Finishes[id]; ok {
 		if d.Time.Made {
 			f.CorrectedTime = d.Time.Value

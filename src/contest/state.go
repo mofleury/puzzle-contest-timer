@@ -18,7 +18,8 @@ type State struct {
 	Cancels  map[string]Cancel
 	Counts   map[string]Count
 
-	Decisions map[string]ItemDecisions
+	Decisions      map[string]ItemDecisions
+	decisionEvents map[string][]Event
 
 	JudgePin string
 	Judges   map[string]Judge
@@ -54,7 +55,8 @@ type Team struct {
 }
 
 // Build applies the events to the setup in the order of their laptop time, never of their position in the log;
-// events logged at the same time keep their log order.
+// events logged at the same time keep their log order. Decisions about a finish or a count take effect once all events
+// are applied, since a chain of corrections may run against the laptop time.
 func Build(setup Setup, events []Event) State {
 	ordered := slices.Clone(events)
 	slices.SortStableFunc(ordered, func(a, b Event) int { return a.At.Compare(b.At) })
@@ -62,5 +64,6 @@ func Build(setup Setup, events []Event) State {
 	for _, e := range ordered {
 		e.Payload.apply(&state, e.At)
 	}
+	state.applyDecisions()
 	return state
 }

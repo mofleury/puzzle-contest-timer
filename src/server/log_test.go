@@ -22,9 +22,9 @@ func historyContest(t *testing.T, deps server.Deps) {
 		contest.JudgeSignedIn{JudgeID: "j1", Name: "Jade", TokenHash: "h1"},
 		contest.JudgeSignedIn{JudgeID: "j2", Name: "Jules", TokenHash: "h2"},
 		contest.FinishRecorded{FinishID: "f1", Number: 81, TapTime: start.Add(40*minute + 13*time.Second), Judge: "j1"},
-		contest.FinishNumberCorrected{FinishID: "f1", Number: 18, Note: "typo"},
-		contest.FinishNumberCorrected{FinishID: "f1", Number: 2, Note: "really"},
-		contest.FinishTimeCorrected{FinishID: "f1", Time: start.Add(40*minute + 10*time.Second)},
+		contest.FinishNumberCorrected{ID: "n1", FinishID: "f1", Corrects: "f1", Number: 18, Note: "typo"},
+		contest.FinishNumberCorrected{ID: "n2", FinishID: "f1", Corrects: "n1", Number: 2, Note: "really"},
+		contest.FinishTimeCorrected{ID: "t1", FinishID: "f1", Corrects: "n2", Time: start.Add(40*minute + 10*time.Second)},
 		contest.FinishRecorded{FinishID: "f2", Number: 1, TapTime: start.Add(30 * minute), Judge: "j2"},
 		contest.FinishDiscarded{FinishID: "f2", Note: "wrong"},
 		contest.FinishCancelled{ID: "x2", FinishID: "f2", Judge: "j2"},
@@ -218,7 +218,7 @@ func TestLogIsOnTheLocalhostRouterOnly(t *testing.T) {
 func TestKindFilterNamesAnAcceptanceNeutrally(t *testing.T) {
 	deps := newDeps(t)
 	historyContest(t, deps)
-	record(t, deps, contest.ItemAccepted{ItemID: "c1"})
+	record(t, deps, contest.ItemAccepted{ItemID: "c1", Version: "c1"})
 	res := get(t, server.NewLocalhostRouter(deps), "/log?lang=en")
 	assertPage(t, res, http.StatusOK, `value="item_accepted"`, ">Accepted<")
 	if strings.Contains(between(res.Body.String(), `name="kind"`, `</select>`), "Finish accepted") {

@@ -178,6 +178,21 @@ function showDecided(line, answer) {
 // A disabled button may have dropped the focus to the body already.
 const holdsFocus = (line) => document.activeElement === document.body || line.contains(document.activeElement);
 
+function takeFocus(message) {
+  message.tabIndex = -1;
+  message.focus();
+}
+
+// The line leaves the kept ones for the merge to replace it with its content in the list just fetched.
+function reopenFresh(line, content) {
+  setOpen(line, false);
+  line.classList.remove("decided");
+  applyToDo(content);
+  const fresh = document.getElementById(line.dataset.line);
+  setOpen(fresh, true);
+  return fresh;
+}
+
 async function showFlagDecided(line, answer) {
   const id = line.dataset.line;
   const content = await fetchToDo().catch(() => null);
@@ -189,15 +204,40 @@ async function showFlagDecided(line, answer) {
   }
   const focused = holdsFocus(line);
   stillFlagged.set(id, answer);
-  setOpen(line, false);
-  applyToDo(content);
-  const flagged = document.getElementById(id);
-  setOpen(flagged, true);
-  if (focused) {
-    const done = flagged.querySelector(":scope > .todo-done");
-    done.tabIndex = -1;
-    done.focus();
+  const flagged = reopenFresh(line, content);
+  if (focused) takeFocus(flagged.querySelector(":scope > .todo-done"));
+}
+
+function showError(line, text) {
+  const error = line.querySelector(":scope > .todo-panel:not([hidden]) > .form-error") ?? line.querySelector(":scope > .todo-done .todo-done-text");
+  error.textContent = text;
+  error.hidden = false;
+}
+
+// A decision on a finish corrected since the line showed it was refused: the line takes the finish as it now is, with
+// what was typed.
+async function showFlagStale(line, message) {
+  const id = line.dataset.line;
+  const content = await fetchToDo().catch(() => null);
+  if (!content) {
+    showError(line, message);
+    return;
   }
+  stillFlagged.delete(id);
+  if (!content.getElementById(id)) {
+    showDecided(line, { done: message });
+    applyToDo(content);
+    return;
+  }
+  const focused = holdsFocus(line);
+  const typed = [...line.querySelectorAll(":scope > .todo-panel input")].filter((input) => input.value !== input.defaultValue);
+  const flagged = reopenFresh(line, content);
+  for (const { name, value } of typed) {
+    const input = flagged.querySelector(`:scope > .todo-panel input[name="${name}"]`);
+    if (input) input.value = value;
+  }
+  showError(flagged, message);
+  if (focused) takeFocus(flagged.querySelector(".form-error"));
 }
 
 async function showFlagUndone(id) {
@@ -221,7 +261,9 @@ async function submit(form, submitter) {
   for (const button of buttons) button.disabled = true;
   try {
     const { ok, answer } = await post(submitter?.getAttribute("formaction") || form.getAttribute("action"), new URLSearchParams(new FormData(form, submitter)));
-    if (!ok) {
+    if (answer.stale && flag) {
+      await showFlagStale(flag, answer.error);
+    } else if (!ok) {
       error.textContent = answer.error;
       error.hidden = false;
     } else if (form.matches("[data-inline]")) {
@@ -242,10 +284,14 @@ async function submit(form, submitter) {
 async function undo(line, button) {
   button.disabled = true;
   try {
-    const { ok } = await post(line.undo.url, new URLSearchParams(line.undo.fields));
-    if (ok && line.matches(".todo-flag")) {
+    const { ok, answer } = await post(line.undo.url, new URLSearchParams(line.undo.fields));
+    if (answer.stale) {
+      await showFlagStale(line, answer.error);
+    } else if (!ok) {
+      showError(line, answer.error);
+    } else if (line.matches(".todo-flag")) {
       await showFlagUndone(line.dataset.line);
-    } else if (ok) {
+    } else {
       line.classList.remove("decided");
       line.querySelector(":scope > .todo-done").hidden = true;
     }

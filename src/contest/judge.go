@@ -137,7 +137,7 @@ func LiveFinishes(state State) []Finish {
 	var live []Finish
 	for id, f := range state.Finishes {
 		d := state.Decisions[id]
-		if _, cancelled := state.Cancels[id]; cancelled || d.Discarded.Value {
+		if _, cancelled := state.Cancels[id]; cancelled || d.Discarded {
 			continue
 		}
 		if d.Number.Made {
@@ -158,7 +158,7 @@ func LiveFinishes(state State) []Finish {
 func LiveCounts(state State) []Count {
 	var live []Count
 	for id, c := range state.Counts {
-		if !state.Decisions[id].Discarded.Value {
+		if !state.Decisions[id].Discarded {
 			live = append(live, c)
 		}
 	}

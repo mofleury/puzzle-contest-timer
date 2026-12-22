@@ -32,6 +32,14 @@ type decided struct {
 	Undo *undoAction `json:"undo,omitempty"`
 }
 
+// refused is the answer to a decision not recorded. Stale is set when the item was corrected since the page showed it.
+type refused struct {
+	Error string `json:"error"`
+	Stale bool   `json:"stale,omitempty"`
+}
+
+const itemStale = "item_stale"
+
 type undoAction struct {
 	URL    string            `json:"url"`
 	Fields map[string]string `json:"fields"`
@@ -68,7 +76,7 @@ func (h handlers) answerDecision(w http.ResponseWriter, r *http.Request, lang, b
 		for name, value := range refusal.Args {
 			args = append(args, name, value)
 		}
-		status, body = http.StatusUnprocessableEntity, map[string]string{"error": h.tr(lang, "error."+refusal.Code, args...)}
+		status, body = http.StatusUnprocessableEntity, refused{Error: h.tr(lang, "error."+refusal.Code, args...), Stale: refusal.Code == itemStale}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -95,6 +103,7 @@ func (h handlers) doDecide(r *http.Request, lang string) (decided, error) {
 	}
 	itemPath := "/items/" + url.PathEscape(id) + "/"
 	note := strings.TrimSpace(r.FormValue("note"))
+	version := r.FormValue("version")
 	var payload contest.Payload
 	var result decided
 	switch r.PathValue("action") {
@@ -117,14 +126,14 @@ func (h handlers) doDecide(r *http.Request, lang string) (decided, error) {
 			payload = contest.CountRestored{CountID: id, Note: note}
 		}
 	case "accept":
-		payload = contest.ItemAccepted{ItemID: id, Note: note}
+		payload = contest.ItemAccepted{ItemID: id, Version: version, Note: note}
 		result.Done = h.tr(lang, "todo.done.accepted_count")
 		if isFinish {
 			result.Done = h.tr(lang, "todo.done.accepted_finish")
 		}
-		result.Undo = undoBy(itemPath + "unaccept")
+		result.Undo = undoBy(itemPath+"unaccept", "version", version)
 	case "unaccept":
-		payload = contest.ItemAcceptanceWithdrawn{ItemID: id, Note: note}
+		payload = contest.ItemAcceptanceWithdrawn{ItemID: id, Version: version, Note: note}
 	case "correct-number":
 		number, err := strconv.Atoi(strings.TrimSpace(r.FormValue("number")))
 		switch {
@@ -137,9 +146,10 @@ func (h handlers) doDecide(r *http.Request, lang string) (decided, error) {
 		if d := state.Decisions[id]; d.Number.Made {
 			previous = d.Number.Value
 		}
-		payload = contest.FinishNumberCorrected{FinishID: id, Number: number, Note: note}
+		corrected := rand.Text()
+		payload = contest.FinishNumberCorrected{ID: corrected, FinishID: id, Corrects: version, Number: number, Note: note}
 		result.Done = h.tr(lang, "todo.done.number", "number", number)
-		result.Undo = undoBy(itemPath+"correct-number", "number", strconv.Itoa(previous))
+		result.Undo = undoBy(itemPath+"correct-number", "number", strconv.Itoa(previous), "version", corrected)
 	case "correct-time":
 		if !isFinish {
 			return decided{}, refuse("item_not_finish")
@@ -147,18 +157,34 @@ func (h handlers) doDecide(r *http.Request, lang string) (decided, error) {
 		if d := state.Decisions[id]; d.Time.Made {
 			finish.CorrectedTime = d.Time.Value
 		}
-		corrected, ok := exactOrTimeOfDay(finish.Time(), r.FormValue("at"), r.FormValue("time"))
+		at, ok := exactOrTimeOfDay(finish.Time(), r.FormValue("at"), r.FormValue("time"))
 		if !ok {
 			return decided{}, refuse("item_time")
 		}
-		payload = contest.FinishTimeCorrected{FinishID: id, Time: corrected, Note: note}
-		result.Done = h.tr(lang, "todo.done.time", "time", laptopClock(corrected))
-		result.Undo = undoBy(itemPath+"correct-time", "at", finish.Time().Format(time.RFC3339Nano))
+		corrected := rand.Text()
+		payload = contest.FinishTimeCorrected{ID: corrected, FinishID: id, Corrects: version, Time: at, Note: note}
+		result.Done = h.tr(lang, "todo.done.time", "time", laptopClock(at))
+		result.Undo = undoBy(itemPath+"correct-time", "at", finish.Time().Format(time.RFC3339Nano), "version", corrected)
 	default:
 		return decided{}, refuse("item_unknown")
 	}
-	_, err := store.Record(payload)
+	stale := false
+	_, err := store.RecordFrom(func(state contest.State) []contest.Payload {
+		if aboutVersion(payload) && state.Version(id) != version {
+			stale = true
+			return nil
+		}
+		return []contest.Payload{payload}
+	})
+	if stale {
+		return decided{}, refuse(itemStale)
+	}
 	return result, err
+}
+
+// aboutVersion tells the decisions about one version of an item from those about the whole item.
+func aboutVersion(p contest.Payload) bool {
+	return contest.DecisionKind(p) != contest.DecisionDiscard
 }
 
 // exactOrTimeOfDay reads at, the exact time an Undo sends back, else the time of day typed on the date of day.

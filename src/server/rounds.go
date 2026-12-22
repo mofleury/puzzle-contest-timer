@@ -236,6 +236,7 @@ type flagRow struct {
 	Code      string
 	Item      string
 	ItemID    string
+	Version   string
 	Number    int
 	Names     string
 	NumberURL string
@@ -302,7 +303,8 @@ func (h handlers) newToDoView(lang string, state contest.State, now time.Time) t
 
 func (h handlers) flagLine(lang string, state contest.State, names map[int]string, f contest.Flag, key, roundName string) toDoLine {
 	row := flagRow{
-		Code: f.Code, Item: f.Item, ItemID: f.ItemID, Number: f.Number, Names: names[f.Number],
+		Code: f.Code, Item: f.Item, ItemID: f.ItemID, Version: state.Version(f.ItemID),
+		Number: f.Number, Names: names[f.Number],
 		NumberURL: numberLogURL(f.RoundID, f.Number),
 		Judge:     h.judgeName(lang, state, f.Judge), Time: laptopClock(f.Time), Elapsed: clockText(f.Elapsed),
 		Limit: clockText(f.TimeLimit),

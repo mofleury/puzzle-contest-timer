@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"cmp"
 	"net/http"
 	"net/url"
 	"strings"
@@ -39,6 +40,21 @@ func openFlags(deps server.Deps) map[string]string {
 func lastEvent(deps server.Deps) contest.Event {
 	events := deps.Contests.Current().Events()
 	return events[len(events)-1]
+}
+
+// withMadeID gives a wanted correction the ID that the server made for the logged one, which must have one.
+func withMadeID(want, logged contest.Payload) contest.Payload {
+	switch want := want.(type) {
+	case contest.FinishNumberCorrected:
+		got, _ := logged.(contest.FinishNumberCorrected)
+		want.ID = cmp.Or(got.ID, "an ID made by the server")
+		return want
+	case contest.FinishTimeCorrected:
+		got, _ := logged.(contest.FinishTimeCorrected)
+		want.ID = cmp.Or(got.ID, "an ID made by the server")
+		return want
+	}
+	return want
 }
 
 func TestFlagActionsLogTheirDecisionWithTheNoteAndClearTheFlag(t *testing.T) {
@@ -93,15 +109,15 @@ func TestFlagActionsLogTheirDecisionWithTheNoteAndClearTheFlag(t *testing.T) {
 	for _, test := range []scenario{
 		{"dup, discard the flagged finish", dup, "dup", "f2", "discard", note, contest.FinishDiscarded{FinishID: "f2", Note: "checked with the judge"}},
 		{"dup, discard the earlier finish", dup, "dup", "f1", "discard", note, contest.FinishDiscarded{FinishID: "f1", Note: "checked with the judge"}},
-		{"dup, correct the number", dup, "dup", "f2", "correct-number", withNote(url.Values{"number": {"2"}}), contest.FinishNumberCorrected{FinishID: "f2", Number: 2, Note: "checked with the judge"}},
-		{"unknown, correct the number", unknown, "unknown", "f1", "correct-number", withNote(url.Values{"number": {"3"}}), contest.FinishNumberCorrected{FinishID: "f1", Number: 3, Note: "checked with the judge"}},
+		{"dup, correct the number", dup, "dup", "f2", "correct-number", withNote(url.Values{"number": {"2"}, "version": {"f2"}}), contest.FinishNumberCorrected{FinishID: "f2", Corrects: "f2", Number: 2, Note: "checked with the judge"}},
+		{"unknown, correct the number", unknown, "unknown", "f1", "correct-number", withNote(url.Values{"number": {"3"}, "version": {"f1"}}), contest.FinishNumberCorrected{FinishID: "f1", Corrects: "f1", Number: 3, Note: "checked with the judge"}},
 		{"unknown, discard", unknown, "unknown", "f1", "discard", note, contest.FinishDiscarded{FinishID: "f1", Note: "checked with the judge"}},
-		{"late, accept", late, "late", "f1", "accept", note, contest.ItemAccepted{ItemID: "f1", Note: "checked with the judge"}},
+		{"late, accept", late, "late", "f1", "accept", withNote(url.Values{"version": {"f1"}}), contest.ItemAccepted{ItemID: "f1", Version: "f1", Note: "checked with the judge"}},
 		{"late, discard", late, "late", "f1", "discard", url.Values{}, contest.FinishDiscarded{FinishID: "f1"}},
 		{"counted, discard", counted, "counted", "c1", "discard", note, contest.CountDiscarded{CountID: "c1", Note: "checked with the judge"}},
 		{"hasFinish, discard the count", hasFinish, "hasFinish", "c1", "discard", note, contest.CountDiscarded{CountID: "c1", Note: "checked with the judge"}},
 		{"hasFinish, discard the finish", hasFinish, "hasFinish", "f1", "discard", note, contest.FinishDiscarded{FinishID: "f1", Note: "checked with the judge"}},
-		{"early, accept", early, "early", "c1", "accept", note, contest.ItemAccepted{ItemID: "c1", Note: "checked with the judge"}},
+		{"early, accept", early, "early", "c1", "accept", withNote(url.Values{"version": {"c1"}}), contest.ItemAccepted{ItemID: "c1", Version: "c1", Note: "checked with the judge"}},
 		{"beforeStart, discard", beforeStart, "beforeStart", "f1", "discard", note, contest.FinishDiscarded{FinishID: "f1", Note: "checked with the judge"}},
 		{"early, discard", early, "early", "c1", "discard", note, contest.CountDiscarded{CountID: "c1", Note: "checked with the judge"}},
 	} {
@@ -127,8 +143,8 @@ func TestFlagActionsLogTheirDecisionWithTheNoteAndClearTheFlag(t *testing.T) {
 
 			assertRedirect(t, post(t, router, "/items/"+test.item+"/"+test.action, test.form), "/")
 			got := lastEvent(deps).Payload
-			if got != test.want {
-				t.Errorf("logged %#v, want %#v", got, test.want)
+			if want := withMadeID(test.want, got); got != want {
+				t.Errorf("logged %#v, want %#v", got, want)
 			}
 			if code, open := openFlags(deps)[flagged]; open {
 				t.Errorf("the %s flag on %s is still open", code, flagged)
@@ -143,9 +159,9 @@ func TestLateFinishTimeCorrectionClearsTheFlag(t *testing.T) {
 	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), Judge: "j1"})
 	router := server.NewLocalhostRouter(deps)
 
-	assertRedirect(t, post(t, router, "/items/f1/correct-time", url.Values{"time": {start.Add(30 * time.Minute).Format(time.TimeOnly)}, "note": {"misread"}}), "/")
+	assertRedirect(t, post(t, router, "/items/f1/correct-time", url.Values{"time": {start.Add(30 * time.Minute).Format(time.TimeOnly)}, "note": {"misread"}, "version": {"f1"}}), "/")
 	got, ok := lastEvent(deps).Payload.(contest.FinishTimeCorrected)
-	if !ok || got.FinishID != "f1" || got.Note != "misread" || !got.Time.Equal(start.Add(30*time.Minute)) {
+	if !ok || got.FinishID != "f1" || got.ID == "" || got.Corrects != "f1" || got.Note != "misread" || !got.Time.Equal(start.Add(30*time.Minute)) {
 		t.Errorf("logged %#v", lastEvent(deps).Payload)
 	}
 	if len(openFlags(deps)) != 0 {
@@ -167,7 +183,7 @@ func TestFinishBeforeTheStartIsWordedWithTheStartAndItsCorrections(t *testing.T)
 	}
 	assertPage(t, get(t, router, "/rounds/todo", "Accept-Language", "fr"), http.StatusOK, "Avant le départ", "Corriger le départ de la manche")
 
-	assertRedirect(t, post(t, router, "/items/f1/correct-time", url.Values{"time": {start.Add(30 * time.Minute).Format(time.TimeOnly)}}), "/")
+	assertRedirect(t, post(t, router, "/items/f1/correct-time", url.Values{"time": {start.Add(30 * time.Minute).Format(time.TimeOnly)}, "version": {"f1"}}), "/")
 	if len(openFlags(deps)) != 0 {
 		t.Errorf("flags after the time correction %v", openFlags(deps))
 	}
@@ -236,8 +252,8 @@ func TestOrganizerFormMistakesAreShownTranslatedNotAsErrors(t *testing.T) {
 	assertRefused(t, router, post(t, router, "/items/nope/discard", nil), "This finish or count does not exist.")
 	assertRefused(t, router, post(t, router, "/items/f1/explode", nil), "This finish or count does not exist.")
 	assertRefused(t, router, post(t, router, "/items/c1/correct-number", url.Values{"number": {"3"}}), "Only a finish has a number or a time to correct.")
-	assertRefused(t, router, post(t, router, "/items/f1/correct-number", url.Values{"number": {"zero"}}), "Enter the right number")
-	assertRefused(t, router, post(t, router, "/items/f1/correct-time", url.Values{"time": {"late"}}), "Enter the time as HH:MM:SS.")
+	assertRefused(t, router, post(t, router, "/items/f1/correct-number", url.Values{"number": {"zero"}, "version": {"f1"}}), "Enter the right number")
+	assertRefused(t, router, post(t, router, "/items/f1/correct-time", url.Values{"time": {"late"}, "version": {"f1"}}), "Enter the time as HH:MM:SS.")
 	assertRefused(t, router, post(t, router, "/add/finish", url.Values{"number": {"0"}, "time": {"09:00:00"}}), "Enter the number")
 	assertRefused(t, router, post(t, router, "/add/finish", url.Values{"number": {"1"}, "time": {"noon"}}), "Enter the time as HH:MM:SS.")
 	assertRefused(t, router, post(t, router, "/add/count", url.Values{"number": {"1"}, "pieces": {"-3"}, "mode": {"placed"}}), "Enter the pieces")
@@ -269,7 +285,7 @@ func TestToDoListsFlagsWithTheirReasonJudgeAndTime(t *testing.T) {
 		t.Error("the fragment has a layout")
 	}
 
-	assertRedirect(t, post(t, router, "/items/f1/accept", nil), "/")
+	assertRedirect(t, post(t, router, "/items/f1/accept", url.Values{"version": {"f1"}}), "/")
 	assertPage(t, get(t, router, "/header/status"), http.StatusOK, "To do: 1")
 	if strings.Contains(get(t, router, "/rounds/todo").Body.String(), "Finish, number 1") {
 		t.Error("the accepted flag is still to do")
@@ -284,7 +300,7 @@ func TestRankingShowsTheJudgeTapTimeNextToAnAdjustedOrCorrectedTime(t *testing.T
 		contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(10 * time.Minute), AdjustedTime: start.Add(9 * time.Minute), Judge: "j1"},
 		contest.FinishRecorded{FinishID: "f2", Number: 2, TapTime: start.Add(20 * time.Minute), Judge: "j1"},
 		contest.FinishRecorded{FinishID: "f3", Number: 3, TapTime: start.Add(40 * time.Minute), Judge: "j1"},
-		contest.FinishTimeCorrected{FinishID: "f3", Time: start.Add(30 * time.Minute)},
+		contest.FinishTimeCorrected{ID: "t1", FinishID: "f3", Corrects: "f3", Time: start.Add(30 * time.Minute)},
 	)
 	res := get(t, server.NewLocalhostRouter(deps), "/rounds/ranking/r1")
 	assertPage(t, res, http.StatusOK, "0:09:00", "judge tap time 0:10:00", "0:30:00", "judge tap time 0:40:00", "0:20:00", `href="/export/r1.csv"`,

@@ -60,8 +60,8 @@ func DecisionKind(p Payload) string {
 }
 
 // ItemEntry is one event about an item. Current is set on the decision in effect for its kind; a decision that is
-// not current has no effect: a later decision of its kind replaced it, or the judge cancelled
-// the finish, which wins over every decision.
+// not current has no effect: a later decision of its kind replaced it, it accepts a version corrected since, or the
+// judge cancelled the finish, which wins over every decision.
 type ItemEntry struct {
 	Event    Event
 	Decision string
@@ -70,8 +70,8 @@ type ItemEntry struct {
 
 func (e ItemEntry) NoEffect() bool { return e.Decision != "" && !e.Current }
 
-// ItemHistory lists the events about one item by laptop time, ties in log order, with the same latest-wins rule as the
-// rebuild.
+// ItemHistory lists the events about one item by laptop time, ties in log order, with the decisions that the rebuild
+// puts in effect.
 func ItemHistory(events []Event, itemID string) []ItemEntry {
 	var entries []ItemEntry
 	cancelled := false
@@ -86,13 +86,12 @@ func ItemHistory(events []Event, itemID string) []ItemEntry {
 	if cancelled {
 		return entries
 	}
-	latest := map[string]int{}
+	ordered := make([]Event, len(entries))
 	for i, entry := range entries {
-		if entry.Decision != "" {
-			latest[entry.Decision] = i
-		}
+		ordered[i] = entry.Event
 	}
-	for _, i := range latest {
+	_, inEffect := decisionsInEffect(itemID, ordered)
+	for _, i := range inEffect {
 		entries[i].Current = true
 	}
 	return entries

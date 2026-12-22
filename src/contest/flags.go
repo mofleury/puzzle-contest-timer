@@ -118,7 +118,7 @@ func assess(state State) assessment {
 			a.flags = append(a.flags, countFlag(FlagUnknown, Round{}, c))
 		}
 	}
-	accepted := func(itemID string) bool { return state.Decisions[itemID].Accepted.Value }
+	accepted := func(itemID string) bool { return state.Decisions[itemID].Accepted }
 
 	for _, team := range state.Teams {
 		round := rounds[team.RoundID]

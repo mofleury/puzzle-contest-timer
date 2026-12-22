@@ -2,6 +2,8 @@ package server_test
 
 import (
 	"fmt"
+	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -76,7 +78,7 @@ func TestDecidingAFlagGreysItsLineWithUndoUntilTheNextReload(t *testing.T) {
 	if text := eval[string](l.browserPage, `document.querySelector("#todo-f1 .todo-done").innerText`); !strings.Contains(text, "Accepted") || !strings.Contains(text, "Undo") {
 		t.Errorf("the decided line says %q", text)
 	}
-	if got := lastEvent(deps).Payload; got != (contest.ItemAccepted{ItemID: "f1", Note: "checked with the judge"}) {
+	if got := lastEvent(deps).Payload; got != (contest.ItemAccepted{ItemID: "f1", Version: "f1", Note: "checked with the judge"}) {
 		t.Errorf("logged %#v", got)
 	}
 
@@ -88,7 +90,7 @@ func TestDecidingAFlagGreysItsLineWithUndoUntilTheNextReload(t *testing.T) {
 
 	l.click(`#todo-f1 [data-undo]`)
 	l.waitFor(`!document.getElementById("todo-f1").classList.contains("decided")`)
-	if got := lastEvent(deps).Payload; got != (contest.ItemAcceptanceWithdrawn{ItemID: "f1"}) {
+	if got := lastEvent(deps).Payload; got != (contest.ItemAcceptanceWithdrawn{ItemID: "f1", Version: "f1"}) {
 		t.Errorf("Undo logged %#v", got)
 	}
 	if _, open := openFlags(deps)["f1"]; !open {
@@ -352,12 +354,12 @@ func TestEnterInAToDoPanelsFieldActsWithThatFieldsButton(t *testing.T) {
 		{"late, note", func(start time.Time) []contest.Payload {
 			return []contest.Payload{finish("i1", 1, start.Add(100*time.Minute))}
 		}, "note", "seen", func(_ time.Time, got contest.Payload) bool {
-			return got == contest.ItemAccepted{ItemID: "i1", Note: "seen"}
+			return got == contest.ItemAccepted{ItemID: "i1", Version: "i1", Note: "seen"}
 		}},
 		{"unknown, new number", func(start time.Time) []contest.Payload {
 			return []contest.Payload{finish("i1", 99, start.Add(time.Hour))}
 		}, "number", "2", func(_ time.Time, got contest.Payload) bool {
-			return got == contest.FinishNumberCorrected{FinishID: "i1", Number: 2}
+			return got == withMadeID(contest.FinishNumberCorrected{FinishID: "i1", Corrects: "i1", Number: 2}, got)
 		}},
 		{"counted, pieces", func(start time.Time) []contest.Payload {
 			return []contest.Payload{count("i1", start.Add(91*time.Minute)), count("i2", start.Add(92*time.Minute))}
@@ -586,4 +588,110 @@ func TestACorrectionWhoseListCannotBeFetchedGreysItsLine(t *testing.T) {
 	l.click(`#todo-f1 button[formaction$="/correct-time"]`)
 	l.waitFor(`document.getElementById("todo-f1").classList.contains("decided")`)
 	l.wantText("#todo-f1 .todo-done", "Time corrected: 10:35:00", "Undo")
+}
+
+// elsewhere decides on a finish as another page of the organizer would.
+func elsewhere(t *testing.T, deps server.Deps, id, action string, form url.Values) {
+	t.Helper()
+	form.Set("version", deps.Contests.Current().State().Version(id))
+	if code, answer := fetch(t, server.NewLocalhostRouter(deps), "/items/"+id+"/"+action, form); code != http.StatusOK {
+		t.Fatalf("%s elsewhere answered %d %+v", action, code, answer)
+	}
+}
+
+func TestAcceptingAFinishCorrectedMeanwhileIsRefusedAndShowsItAsItNowIs(t *testing.T) {
+	deps := newFastDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), Judge: "j1"})
+	l := openRoundsView(t, deps, "/")
+
+	l.click(`#todo-f1 [data-toggle]`)
+	l.typeInto(`#todo-f1 input[name=note]`, "checked")
+	elsewhere(t, deps, "f1", "correct-time", url.Values{"time": {"10:35:00"}})
+	l.waitForRefresh()
+	l.wantText("#todo-f1 .todo-why", "1:40:00 after the start")
+	logged := len(deps.Contests.Current().Events())
+
+	l.click(`#todo-f1 button[formaction$="/accept"]`)
+	l.waitFor(`document.querySelector("#todo-f1 .form-error")?.checkVisibility() === true`)
+	l.wantText("#todo-f1 .form-error", correctedMeanwhile)
+	l.wantText("#todo-f1 .todo-why", "10:35:00", "1:35:00 after the start")
+	if after := len(deps.Contests.Current().Events()); after != logged {
+		t.Fatalf("the refused Accept logged %d events", after-logged)
+	}
+	kept := `document.querySelector("#todo-f1 input[name=note]").value === "checked" && document.querySelector("#todo-f1 input[name=time]").value === "10:35:00"`
+	if !eval[bool](l.browserPage, kept) {
+		t.Error("the line lost the note typed, or does not start from the corrected time")
+	}
+	l.waitForRefresh()
+	l.wantText("#todo-f1 .form-error", correctedMeanwhile)
+
+	l.click(`#todo-f1 button[formaction$="/accept"]`)
+	l.waitFor(`document.getElementById("todo-f1").classList.contains("decided")`)
+	if _, open := openFlags(deps)["f1"]; open {
+		t.Error("the finish accepted as it now is, is still flagged")
+	}
+}
+
+func TestDecidingOnAFinishSettledMeanwhileGreysItsLineWithTheReason(t *testing.T) {
+	deps := newFastDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), Judge: "j1"})
+	l := openRoundsView(t, deps, "/")
+
+	l.click(`#todo-f1 [data-toggle]`)
+	elsewhere(t, deps, "f1", "correct-time", url.Values{"time": {"10:20:00"}})
+	l.click(`#todo-f1 button[formaction$="/accept"]`)
+	l.waitFor(`document.getElementById("todo-f1").classList.contains("decided")`)
+	l.wantText("#todo-f1 .todo-done", correctedMeanwhile)
+	if !eval[bool](l.browserPage, `document.querySelector("#todo-f1 [data-undo]").hidden`) {
+		t.Error("Undo is offered for a decision that was refused")
+	}
+}
+
+func TestAnAcceptedFinishCorrectedToATimeStillLateIsFlaggedAgain(t *testing.T) {
+	deps := newFastDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), Judge: "j1"})
+	l := openRoundsView(t, deps, "/")
+
+	l.click(`#todo-f1 [data-toggle]`)
+	l.click(`#todo-f1 button[formaction$="/accept"]`)
+	l.waitFor(`document.getElementById("todo-f1").classList.contains("decided")`)
+	l.do(chromedp.Reload(), chromedp.WaitReady(chromedp.CSS("#todo-body")))
+	if eval[bool](l.browserPage, `document.getElementById("todo-f1") !== null`) {
+		t.Fatal("the accepted finish is still to do")
+	}
+
+	l.do(chromedp.Navigate(eval[string](l.browserPage, `location.origin`)+"/log?round=r1&number=1"), chromedp.WaitVisible(".log-detail .log-fold summary"))
+	l.click(".log-detail .log-fold summary")
+	l.typeInto(`form[data-fix] input[name=time]`, "10:35:00"+kb.Enter)
+	l.waitFor(`document.querySelector(".log-detail .fix-state")?.textContent.includes("finished at 10:35:00")`)
+	l.do(chromedp.Navigate(eval[string](l.browserPage, `location.origin`)+"/"), chromedp.WaitReady(chromedp.CSS("#todo-body")))
+	l.wantText("#todo-f1 .todo-why", "1:35:00 after the start")
+	l.click(`#todo-f1 [data-toggle]`)
+	l.click(`#todo-f1 button[formaction$="/accept"]`)
+	l.waitFor(`document.getElementById("todo-f1").classList.contains("decided")`)
+	if _, open := openFlags(deps)["f1"]; open {
+		t.Error("the finish accepted again is still flagged")
+	}
+}
+
+func TestUndoOfADecisionOnAFinishCorrectedSinceIsRefusedAndShowsItAsItNowIs(t *testing.T) {
+	deps := newFastDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), Judge: "j1"})
+	l := openRoundsView(t, deps, "/")
+
+	l.click(`#todo-f1 [data-toggle]`)
+	l.click(`#todo-f1 button[formaction$="/accept"]`)
+	l.waitFor(`document.getElementById("todo-f1").classList.contains("decided")`)
+	elsewhere(t, deps, "f1", "correct-time", url.Values{"time": {"10:35:00"}})
+	l.click(`#todo-f1 [data-undo]`)
+	l.waitFor(`document.querySelector("#todo-f1 .form-error")?.checkVisibility() === true`)
+	l.wantText("#todo-f1 .form-error", correctedMeanwhile)
+	l.wantText("#todo-f1 .todo-why", "1:35:00 after the start")
+	if !eval[bool](l.browserPage, `document.querySelector("#todo-f1 .todo-done").hidden && !document.getElementById("todo-f1").classList.contains("decided")`) {
+		t.Error("the line still shows the decision as made")
+	}
 }

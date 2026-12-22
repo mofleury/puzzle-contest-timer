@@ -16,6 +16,7 @@ import (
 type decisionAnswer struct {
 	Done  string `json:"done"`
 	Error string `json:"error"`
+	Stale bool   `json:"stale"`
 	Undo  *struct {
 		URL    string            `json:"url"`
 		Fields map[string]string `json:"fields"`
@@ -61,16 +62,16 @@ func TestEachDecisionSaysWhatWasDecidedAndItsUndoPutsItBack(t *testing.T) {
 	router := server.NewLocalhostRouter(deps)
 	before := deps.Contests.Current().State()
 
-	code, answer := fetch(t, router, "/items/f1/accept", url.Values{"note": {"ok"}})
+	code, answer := fetch(t, router, "/items/f1/accept", url.Values{"note": {"ok"}, "version": {"f1"}})
 	if code != http.StatusOK || answer.Done != "Accepted" {
 		t.Errorf("accept answered %d %+v", code, answer)
 	}
 	undoIt(t, router, answer)
-	if got := lastEvent(deps).Payload; got != (contest.ItemAcceptanceWithdrawn{ItemID: "f1"}) {
+	if got := lastEvent(deps).Payload; got != (contest.ItemAcceptanceWithdrawn{ItemID: "f1", Version: "f1"}) {
 		t.Errorf("Undo of accept logged %#v", got)
 	}
 
-	_, answer = fetch(t, router, "/items/f1/correct-time", url.Values{"time": {start.Add(80 * time.Minute).Format(time.TimeOnly)}})
+	_, answer = fetch(t, router, "/items/f1/correct-time", url.Values{"time": {start.Add(80 * time.Minute).Format(time.TimeOnly)}, "version": {"f1"}})
 	if answer.Done != "Time corrected: "+start.Add(80*time.Minute).Format(time.TimeOnly) {
 		t.Errorf("time correction says %q", answer.Done)
 	}
@@ -79,7 +80,7 @@ func TestEachDecisionSaysWhatWasDecidedAndItsUndoPutsItBack(t *testing.T) {
 		t.Errorf("Undo put the time back to %v, want %v", got.Time(), before.Finishes["f1"].Time())
 	}
 
-	_, answer = fetch(t, router, "/items/f2/correct-number", url.Values{"number": {"2"}})
+	_, answer = fetch(t, router, "/items/f2/correct-number", url.Values{"number": {"2"}, "version": {"f2"}})
 	if answer.Done != "Number corrected: 2" {
 		t.Errorf("number correction says %q", answer.Done)
 	}
@@ -122,7 +123,7 @@ func TestARefusedFetchAnswersWithItsMessageAndLogsNothing(t *testing.T) {
 	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), Judge: "j1"})
 	router := server.NewLocalhostRouter(deps)
 	before := len(deps.Contests.Current().Events())
-	code, answer := fetch(t, router, "/items/f1/correct-time?lang=fr", url.Values{"time": {"midi"}})
+	code, answer := fetch(t, router, "/items/f1/correct-time?lang=fr", url.Values{"time": {"midi"}, "version": {"f1"}})
 	if code != http.StatusUnprocessableEntity || answer.Error != "Saisissez l'heure au format HH:MM:SS." {
 		t.Errorf("answered %d %+v", code, answer)
 	}

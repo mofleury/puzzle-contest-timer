@@ -90,8 +90,21 @@ may be lost and every decision is traced; the setup needs editing, CSV round tri
 ## Event log and flags
 
 No event carries an aggregated or partial state. The rebuilt state does not depend on the order judge messages
-arrived in; organizer events are ordered by laptop time, never by file position. An Undo is a new event reversing the
-decision (a restore, a correction back, an acceptance withdrawn): the log never loses what was decided.
+arrived in, nor on any event's position in the file. An Undo is a new event reversing the decision (a restore, a
+correction back, an acceptance withdrawn): the log never loses what was decided.
+
+- **A decision on a finish's time or number, or an acceptance, names the version it is about**: the finish as its last
+  correction left it, or as first recorded. Each correction makes a new version from the one it names, so a finish's
+  corrections form one chain, and its values come from that chain, not from laptop times.
+- **An acceptance holds only while its version is the current one.** A finish corrected after it was accepted is checked
+  again and flagged if still wrong, even when the correction is undone: the organizer accepts again, which costs one
+  click and avoids comparing values. Correcting a round's start leaves the finishes' versions, so also their
+  acceptances, as they are.
+- **A request about another version than the current one is refused and says so**, Undo included; the to-do line then
+  shows the finish as it now is. Why names and not times: a page left open would otherwise accept a time nobody saw on
+  it, and a laptop clock moved back would make an acceptance look older than the correction it accepts.
+- Discards and restores are about the whole item, whatever its version. Between them, between an acceptance and its
+  withdrawal, and between corrections of a round's start, the latest by laptop time wins.
 
 ### Flags
 

@@ -1,4 +1,4 @@
-Status: active; depends on: none
+Status: done; depends on: none; corrections form a chain, an acceptance covers one version of the finish
 Labels:
 
 # 28: An acceptance covers only the event it points to
@@ -44,10 +44,16 @@ again, and flagged again if it is still wrong.
 - `ItemHistory` (`src/contest/history.go`) repeats the latest-wins rule and has to follow.
 
 ## State
-Not started. Reproduced: a finish accepted at 1:40, corrected to 1:35 (limit 1:30), then moved to another team, stays
-accepted with no flag throughout.
+Done.
 
 ## Open questions
 
 ## Outcome
-(filled when done)
+Corrections carry their own `id` and the version they correct (`corrects`); acceptances and withdrawals carry the
+`version` they are about. One function (`decisionsInEffect`, `src/contest/decisions.go`) decides what is in effect, for
+the state and for the item's history. The pages send `version`; another one, or none, answers 422 with `stale` and logs
+nothing. The to-do line then takes the finish as it now is, keeping what was typed, or greys with the message if the
+finish is no longer flagged. The Log page now shows refusals: it showed none before. The rule is in `docs/design.md`.
+
+After the laptop clock moved back, an item's history still lists its events by laptop time, so the "before" value of a
+correction can be wrong there; which one is in effect is right.

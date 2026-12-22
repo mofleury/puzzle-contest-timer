@@ -124,6 +124,7 @@
     {{else if eq .Code "beforeStart"}}{{t "flag.before_start" "start" .Start}}{{end}}</p>
   {{template "todo_done"}}
   <form class="todo-panel" method="post" action="/items/{{.ItemID}}/discard" data-decide hidden>
+    <input type="hidden" name="version" value="{{.Version}}">
     <label>{{t "live.note"}} <input name="note" placeholder="{{t "todo.note_placeholder"}}" autocomplete="off"></label>
     <div class="todo-actions">
       {{if eq .Code "late"}}<button type="submit" class="primary" formaction="/items/{{.ItemID}}/accept">{{t "live.accept_finish"}}</button>{{end}}

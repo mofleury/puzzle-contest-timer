@@ -10,6 +10,7 @@
 {{template "app_header" .Header}}
 <main class="log-page">
   <h1>{{t "log.title"}}</h1>
+  {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
   {{if .BackURL}}<p class="log-back"><a href="{{.BackURL}}">{{t "log.back"}}</a></p>{{end}}
   <nav class="log-tabs" aria-label="{{t "log.tabs"}}">
     {{range .Tabs}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}} <span class="log-count">{{.Count}}</span></a>{{end}}
@@ -117,6 +118,7 @@
   <summary><span class="fold-title">{{if .Finish}}{{t "log.correct_finish"}}{{else}}{{t "log.correct_count"}}{{end}}</span> <span class="fix-state">{{template "item_state" .}}</span></summary>
   <form class="fold-panel" method="post" action="{{.Action}}{{if .Discarded}}restore{{else}}discard{{end}}" data-fix>
     <input type="hidden" name="back" value="{{.Back}}">
+    <input type="hidden" name="version" value="{{.Version}}">
     {{if .Finish}}
     <div class="fold-row"><label>{{t "live.new_time"}} <input name="time" value="{{.Time}}" placeholder="{{t "todo.time_placeholder"}}" inputmode="numeric" size="8" autocomplete="off"></label>
       <button type="submit" formaction="{{.Action}}correct-time">{{t "live.correct_time"}}</button></div>

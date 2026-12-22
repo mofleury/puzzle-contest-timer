@@ -206,6 +206,7 @@
   "error.item_not_finish": "Seule une arrivée a un numéro ou une heure à corriger.",
   "error.item_number": "Saisissez le bon numéro, un entier supérieur à 0.",
   "error.item_time": "Saisissez l'heure au format HH:MM:SS.",
+  "error.item_stale": "Pas enregistré : cette arrivée a été corrigée entre-temps. Vérifiez-la avant de décider.",
   "error.add_number": "Saisissez le numéro, un entier supérieur à 0.",
   "error.add_time": "Saisissez l'heure au format HH:MM:SS.",
   "error.add_pieces": "Saisissez les pièces, un entier (0 ou plus).",

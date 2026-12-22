@@ -5,15 +5,15 @@ import (
 	"time"
 )
 
-func TestItemHistoryMarksTheLatestDecisionPerKindAndNothingAfterACancel(t *testing.T) {
+func TestItemHistoryMarksTheDecisionInEffectPerKindAndNothingAfterACancel(t *testing.T) {
 	at := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
 	event := func(minutes int, p Payload) Event {
 		return Event{At: at.Add(time.Duration(minutes) * time.Minute), Payload: p}
 	}
 	events := []Event{
-		event(3, FinishNumberCorrected{FinishID: "f1", Number: 5}),
+		event(3, FinishNumberCorrected{ID: "n2", FinishID: "f1", Corrects: "n1", Number: 5}),
 		event(1, FinishRecorded{FinishID: "f1", Number: 4}),
-		event(2, FinishNumberCorrected{FinishID: "f1", Number: 3}),
+		event(2, FinishNumberCorrected{ID: "n1", FinishID: "f1", Corrects: "f1", Number: 3}),
 		event(4, FinishDiscarded{FinishID: "f1"}),
 		event(1, FinishRecorded{FinishID: "other", Number: 4}),
 	}
