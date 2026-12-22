@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"cmp"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -342,6 +343,37 @@ func TestJudgesPanelShowsTheClockGapInRedBeyondOneSecond(t *testing.T) {
 	if !strings.Contains(body, "<td>2</td>") {
 		t.Errorf("no report count of 2:\n%s", pageInfo(t, body))
 	}
+}
+
+func TestJudgesTableCountsWhatTheirJudgeDidNotCancel(t *testing.T) {
+	deps := newDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps,
+		contest.JudgeSignedIn{JudgeID: "j1", Name: "Judith", TokenHash: "h1"},
+		contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(10 * time.Minute), Judge: "j1"},
+		contest.CountRecorded{ID: "k1", Number: 3, Pieces: 5, Mode: contest.CountPlaced, Judge: "j1", CountedAt: start},
+	)
+	router := server.NewLocalhostRouter(deps)
+	assertCounted := func(what string, want int) {
+		t.Helper()
+		body := get(t, router, "/judges/part/table").Body.String()
+		if !strings.Contains(body, fmt.Sprintf("<td>%d</td>", want)) {
+			t.Errorf("%s: want %d finishes and counts:\n%s", what, want, pageInfo(t, body))
+		}
+	}
+	assertCounted("a finish and a count", 2)
+
+	record(t, deps,
+		contest.FinishCancelled{ID: "x1", FinishID: "f1", Judge: "j1"},
+		contest.FinishRecorded{FinishID: "f2", Number: 2, TapTime: start.Add(10 * time.Minute), Judge: "j1"},
+	)
+	assertCounted("the finish fixed", 2)
+
+	record(t, deps, contest.FinishDiscarded{FinishID: "f2"})
+	assertCounted("the finish discarded by the organizer", 2)
+
+	record(t, deps, contest.FinishCancelled{ID: "x2", FinishID: "f2", Judge: "j1"})
+	assertCounted("the finish cancelled", 1)
 }
 
 func TestExportGivesTheRoundAsAnExcelFriendlyCSVAndWarnsAboutOpenFlags(t *testing.T) {

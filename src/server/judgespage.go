@@ -291,10 +291,9 @@ type judgeRow struct {
 
 func (h handlers) newJudgesView(lang string, state contest.State, events []contest.Event, now time.Time) judgesView {
 	type seen struct {
-		last    time.Time
-		reports int
-		gapMS   int
-		hasGap  bool
+		last   time.Time
+		gapMS  int
+		hasGap bool
 	}
 	byJudge := map[string]*seen{}
 	touch := func(judge string, at time.Time) *seen {
@@ -303,7 +302,6 @@ func (h handlers) newJudgesView(lang string, state contest.State, events []conte
 			s = &seen{}
 			byJudge[judge] = s
 		}
-		s.reports++
 		if at.After(s.last) {
 			s.last = at
 		}
@@ -320,14 +318,20 @@ func (h handlers) newJudgesView(lang string, state contest.State, events []conte
 			touch(p.Judge, e.At)
 		}
 	}
+	reports := map[string]int{}
+	for _, report := range state.Reports() {
+		if !report.Cancelled {
+			reports[report.Judge]++
+		}
+	}
 	view := judgesView{Pin: state.JudgePin}
 	for _, judge := range contest.SignedInJudges(state) {
-		row := judgeRow{ID: judge.ID, RowID: judgeRowID(judge.ID), Name: judge.Name, SignedInAt: laptopClock(judge.SignedInAt)}
+		row := judgeRow{ID: judge.ID, RowID: judgeRowID(judge.ID), Name: judge.Name, SignedInAt: laptopClock(judge.SignedInAt),
+			Reports: reports[judge.ID]}
 		if judge.Route != "" {
 			row.Route = h.tr(lang, "judges.route_"+judge.Route)
 		}
 		if s := byJudge[judge.ID]; s != nil {
-			row.Reports = s.reports
 			row.LastMessage = h.ago(lang, now.Sub(s.last))
 			if s.hasGap {
 				row.HasGap = true
