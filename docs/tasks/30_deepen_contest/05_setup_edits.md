@@ -21,7 +21,6 @@ Labels:
   heaviest. `contest/roundsimport.go` has its own deletion of a round's teams.
 - `WithTeam` names a team of several after its members, which no page does; it is used in 8 test files.
 - Refused drafts, notices and Undo stay in `server`.
-- Commit the badge work (`29_badges_on_label_sheets`) first: it changes `setuppages.go`.
 
 ## State
 Not started.

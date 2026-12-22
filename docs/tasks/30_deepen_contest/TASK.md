@@ -21,8 +21,7 @@ Not started; `07_open_points` comes first. What decides the order of the others,
 - Subtasks 1, 2 and 6 all change `contest/decisions.go`, and 1 and 6 `server/log.go`: one at a time.
 - Subtask 3 changes `server/rounds.go`, which 1 also touches in one place.
 - Subtask 4 is JavaScript and its tests; no other subtask changes `rounds.js`.
-- Subtask 5 changes `server/setuppages.go`, which the badge work (`29_badges_on_label_sheets`) also changes: commit
-  that first.
+- Subtask 5 changes `server/setuppages.go` and `contest/setup.go`, which no other subtask does.
 
 ## Outcome
 (filled when done)
