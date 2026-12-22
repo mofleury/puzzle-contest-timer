@@ -474,6 +474,7 @@
   "todo.show_teams": "Voir les équipes",
   "todo.add_count": "Ajouter un comptage",
   "todo.add_finish": "Ajouter une arrivée",
+  "todo.still_flagged": "{done}, mais l'alerte reste",
   "todo.done.accepted_finish": "Acceptée",
   "todo.done.accepted_count": "Accepté",
   "todo.done.discarded_finish": "Arrivée écartée",

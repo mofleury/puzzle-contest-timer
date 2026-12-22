@@ -474,6 +474,7 @@
   "todo.show_teams": "Show teams",
   "todo.add_count": "Add a count",
   "todo.add_finish": "Add a finish",
+  "todo.still_flagged": "{done}, but still flagged",
   "todo.done.accepted_finish": "Accepted",
   "todo.done.accepted_count": "Accepted",
   "todo.done.discarded_finish": "Finish discarded",

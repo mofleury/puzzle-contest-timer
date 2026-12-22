@@ -1,4 +1,4 @@
-Status: active; depends on: none
+Status: done; depends on: none; a line still flagged after a decision stays open, with its new reason and Undo
 Labels:
 
 # 27: A corrected line that is still flagged stays to do
@@ -33,11 +33,15 @@ corrected item is checked again like any other.
 - If that fetch fails, grey the line as today.
 
 ## State
-Not started. Reproduced in Chrome: a `late` finish corrected from 1:40 to 1:35 (limit 1:30) greys as "Time corrected"
-while flagged and out of the ranking; Enter in the note of a `beforeStart` flag does the same with the time unchanged.
-The number cases are from reading the code.
+Done.
 
 ## Open questions
 
 ## Outcome
-(filled when done)
+In `src/web/static/rounds.js`, a decision or an Undo on a flag line fetches the list at once. Still in it: the line takes
+the fresh content, stays open with "…, but still flagged" and Undo, and keeps its place and stays shown under the filter
+it was decided in, even if its round changed. Closing it keeps the notice and Undo until the reload. A list asked for
+before a decision never replaces a newer one. Undo goes back one decision only. Browser tests in
+`src/server/organizer_browser_test.go`; the behaviour is in `docs/design.md`.
+
+A line already greyed stays greyed if something else flags its item again later, until a reload.

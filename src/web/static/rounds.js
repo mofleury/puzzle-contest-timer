@@ -1,11 +1,20 @@
 // The rounds view: the cards' clocks, the start dialogs and the to-do list; a card's to-do count filters the list on its
 // round. The list is fetched again every data-refresh-ms and merged in place: a line the organizer has open, or has
 // decided, stays where it is with what is typed in it, until the page is reloaded. Decisions are sent with fetch, so a
-// refused one keeps what was typed and shows why beside it.
+// refused one keeps what was typed and shows why beside it. A flag's line is greyed as decided only once the list
+// fetched after the decision no longer holds it; else it takes that list's content and stays to decide.
 
 const todoBody = document.getElementById("todo-body");
 const todoRefreshMs = Number(todoBody?.dataset.refreshMs);
 let filter = "all";
+
+// By line, until the page is reloaded: the filter each flag was last decided under, and the decisions that left their
+// flag open.
+const decidedUnder = new Map();
+const stillFlagged = new Map();
+
+let requests = 0;
+let newest = { request: 0, content: null };
 
 const clockText = (ms) => {
   const seconds = Math.max(0, Math.floor(ms / 1000));
@@ -29,22 +38,28 @@ function tickClocks() {
 const isKept = (line) =>
   line.classList.contains("open") || line.classList.contains("decided") || line.querySelector(".open, .decided") !== null;
 
+function newLine(freshLine) {
+  const line = document.importNode(freshLine, true);
+  const answer = stillFlagged.get(line.dataset.line);
+  if (answer) showDone(line, todoBody.dataset.stillFlagged.replace("%D", () => answer.done), answer.undo);
+  return line;
+}
+
 // merge puts the fresh lines into the list, keeping the kept lines (and their nodes, so focus and typing survive) in
-// their place; a kept line that is no longer to do stays after the line it followed.
+// their place; a kept line that is no longer to do, or a flag that a decision may have moved to another round, stays
+// after the line it followed.
 function merge(list, freshList) {
   const fresh = new Map([...freshList.children].map((line) => [line.dataset.line, line]));
   const old = [...list.children];
   const kept = new Map(old.filter(isKept).map((line) => [line.dataset.line, line]));
-  const order = [...fresh.keys()];
+  const heldInPlace = new Set(old.map((line) => line.dataset.line).filter((id) => decidedUnder.has(id)));
+  const order = [...fresh.keys()].filter((id) => !heldInPlace.has(id));
   let anchor = null;
   for (const line of old) {
     const id = line.dataset.line;
-    if (fresh.has(id) && !kept.has(id)) {
-      anchor = id;
-    } else if (kept.has(id)) {
-      if (!fresh.has(id)) order.splice(anchor === null ? 0 : order.indexOf(anchor) + 1, 0, id);
-      anchor = id;
-    }
+    if (!fresh.has(id) && !kept.has(id)) continue;
+    if (!order.includes(id)) order.splice(anchor === null ? 0 : order.indexOf(anchor) + 1, 0, id);
+    anchor = id;
   }
   for (const line of old) {
     if (!kept.has(line.dataset.line)) line.remove();
@@ -57,7 +72,7 @@ function merge(list, freshList) {
   }
   let next = list.firstElementChild;
   for (const id of order) {
-    const line = kept.get(id) ?? document.importNode(fresh.get(id), true);
+    const line = kept.get(id) ?? newLine(fresh.get(id));
     if (line === next) {
       next = next.nextElementSibling;
     } else {
@@ -72,22 +87,33 @@ function applyFilter() {
   }
   const list = todoBody.querySelector(".todo-list");
   for (const line of list.children) {
-    line.hidden = filter !== "all" && line.dataset.round !== filter;
+    line.hidden = filter !== "all" && line.dataset.round !== filter && decidedUnder.get(line.dataset.line) !== filter;
   }
   todoBody.querySelector(".todo-empty").hidden = list.children.length > 0;
 }
 
+// Answers can arrive out of order: the content given is that of the latest request answered so far, so a list asked for
+// before a decision never replaces one asked for after it.
+async function fetchToDo() {
+  const request = ++requests;
+  const response = await fetch(todoBody.dataset.todoUrl, { cache: "no-store" });
+  if (!response.ok) throw new Error(response.statusText);
+  const fresh = document.createElement("template");
+  fresh.innerHTML = await response.text();
+  if (request > newest.request) newest = { request, content: fresh.content };
+  return newest.content;
+}
+
+function applyToDo(content) {
+  todoBody.querySelector(".todo-filters").replaceWith(document.importNode(content.querySelector(".todo-filters"), true));
+  merge(todoBody.querySelector(".todo-list"), content.querySelector(".todo-list"));
+  applyFilter();
+  todoBody.dispatchEvent(new CustomEvent("refreshed"));
+}
+
 async function refreshToDo() {
   try {
-    const response = await fetch(todoBody.dataset.todoUrl, { cache: "no-store" });
-    if (response.ok) {
-      const fresh = document.createElement("template");
-      fresh.innerHTML = await response.text();
-      todoBody.querySelector(".todo-filters").replaceWith(document.importNode(fresh.content.querySelector(".todo-filters"), true));
-      merge(todoBody.querySelector(".todo-list"), fresh.content.querySelector(".todo-list"));
-      applyFilter();
-      todoBody.dispatchEvent(new CustomEvent("refreshed"));
-    }
+    applyToDo(await fetchToDo());
   } catch {
     // Offline or the laptop is restarting: the list stays as it is until a fetch succeeds.
   }
@@ -134,20 +160,64 @@ async function post(url, body) {
   throw new Error(response.statusText);
 }
 
+function showDone(line, text, undo) {
+  const done = line.querySelector(":scope > .todo-done");
+  done.querySelector(".todo-done-text").textContent = text;
+  done.querySelector("[data-undo]").hidden = !undo;
+  done.hidden = false;
+  line.undo = undo;
+}
+
 function showDecided(line, answer) {
   line.classList.remove("open");
   line.classList.add("decided");
   for (const panel of line.querySelectorAll(":scope > .todo-panel, :scope > .todo-teams")) panel.hidden = true;
-  const done = line.querySelector(":scope > .todo-done");
-  done.querySelector(".todo-done-text").textContent = answer.done;
-  done.querySelector("[data-undo]").hidden = !answer.undo;
-  done.hidden = false;
-  line.undo = answer.undo;
+  showDone(line, answer.done, answer.undo);
+}
+
+// A disabled button may have dropped the focus to the body already.
+const holdsFocus = (line) => document.activeElement === document.body || line.contains(document.activeElement);
+
+async function showFlagDecided(line, answer) {
+  const id = line.dataset.line;
+  const content = await fetchToDo().catch(() => null);
+  if (!content?.getElementById(id)) {
+    stillFlagged.delete(id);
+    showDecided(line, answer);
+    if (content) applyToDo(content);
+    return;
+  }
+  const focused = holdsFocus(line);
+  stillFlagged.set(id, answer);
+  setOpen(line, false);
+  applyToDo(content);
+  const flagged = document.getElementById(id);
+  setOpen(flagged, true);
+  if (focused) {
+    const done = flagged.querySelector(":scope > .todo-done");
+    done.tabIndex = -1;
+    done.focus();
+  }
+}
+
+async function showFlagUndone(id) {
+  const content = await fetchToDo().catch(() => null);
+  stillFlagged.delete(id);
+  const line = document.getElementById(id);
+  if (!line) return;
+  const focused = holdsFocus(line);
+  line.classList.remove("decided");
+  line.querySelector(":scope > .todo-done").hidden = true;
+  setOpen(line, false);
+  if (content) applyToDo(content);
+  if (focused) document.getElementById(id)?.querySelector("[data-toggle]").focus();
 }
 
 async function submit(form, submitter) {
   const error = form.querySelector(".form-error");
-  const buttons = form.querySelectorAll("button");
+  const flag = form.closest(".todo-flag");
+  const buttons = (flag ?? form).querySelectorAll("button");
+  if (flag) decidedUnder.set(flag.dataset.line, filter);
   for (const button of buttons) button.disabled = true;
   try {
     const { ok, answer } = await post(submitter?.getAttribute("formaction") || form.getAttribute("action"), new URLSearchParams(new FormData(form, submitter)));
@@ -158,7 +228,8 @@ async function submit(form, submitter) {
       location.reload();
     } else {
       error.hidden = true;
-      showDecided(form.closest("[data-line]"), answer);
+      if (flag) await showFlagDecided(flag, answer);
+      else showDecided(form.closest("[data-line]"), answer);
     }
   } catch {
     error.textContent = todoBody.dataset.notSaved;
@@ -172,7 +243,9 @@ async function undo(line, button) {
   button.disabled = true;
   try {
     const { ok } = await post(line.undo.url, new URLSearchParams(line.undo.fields));
-    if (ok) {
+    if (ok && line.matches(".todo-flag")) {
+      await showFlagUndone(line.dataset.line);
+    } else if (ok) {
       line.classList.remove("decided");
       line.querySelector(":scope > .todo-done").hidden = true;
     }

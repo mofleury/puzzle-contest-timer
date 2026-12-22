@@ -414,3 +414,176 @@ func TestEnterInTheNoteOfAPanelWithNothingToAcceptDoesNothing(t *testing.T) {
 		})
 	}
 }
+
+const lateLineStillFlagged = `(() => {
+	const line = document.getElementById("todo-f1");
+	return line.classList.contains("open") && !line.classList.contains("decided") && !line.querySelector(".todo-done").hidden &&
+		document.querySelectorAll("#todo-f1").length === 1;
+})()`
+
+func (l laptop) shownLines() string {
+	l.t.Helper()
+	return eval[string](l.browserPage, `[...document.querySelectorAll(".todo-list > li")].filter((li) => !li.hidden).map((li) => li.id).join(" ")`)
+}
+
+func (l laptop) wantText(selector string, parts ...string) {
+	l.t.Helper()
+	text := l.text(selector)
+	for _, part := range parts {
+		if !strings.Contains(text, part) {
+			l.t.Errorf("%s says %q, without %q", selector, text, part)
+		}
+	}
+}
+
+func TestALateFinishCorrectedToATimeStillLateStaysToDecide(t *testing.T) {
+	deps := newFastDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), Judge: "j1"})
+	l := openRoundsView(t, deps, "/")
+
+	l.click(`#todo-f1 [data-toggle]`)
+	l.typeInto(`#todo-f1 input[name=time]`, "10:35:00"+kb.Enter)
+	l.waitFor(lateLineStillFlagged)
+	l.wantText("#todo-f1 .todo-done", "Time corrected: 10:35:00, but still flagged", "Undo")
+	l.wantText("#todo-f1 .todo-why", "10:35:00", "1:35:00 after the start")
+	if !eval[bool](l.browserPage, `document.activeElement === document.querySelector("#todo-f1 .todo-done")`) {
+		t.Error("the focus is not on what the correction did")
+	}
+
+	l.typeInto(`#todo-f1 input[name=note]`, "half typed")
+	l.waitForRefresh()
+	l.waitForRefresh()
+	if !eval[bool](l.browserPage, lateLineStillFlagged+` && document.querySelector("#todo-f1 input[name=note]").value === "half typed"`) {
+		t.Fatal("a live refresh changed the line being decided")
+	}
+
+	l.click(`#todo-f1 [data-toggle]`)
+	l.waitForRefresh()
+	l.wantText("#todo-f1 .todo-done", "Time corrected: 10:35:00", "Undo")
+	l.click(`#todo-f1 [data-toggle]`)
+
+	l.typeInto(`#todo-f1 input[name=time]`, "10:33:00")
+	l.click(`#todo-f1 button[formaction$="/correct-time"]`)
+	l.waitFor(`document.querySelector("#todo-f1 .todo-why").innerText.includes("1:33:00 after the start")`)
+	l.wantText("#todo-f1 .todo-done", "Time corrected: 10:33:00, but still flagged")
+
+	l.click(`#todo-f1 button[formaction$="/accept"]`)
+	l.waitFor(`document.getElementById("todo-f1").classList.contains("decided")`)
+	if text := l.text("#todo-f1 .todo-done"); !strings.Contains(text, "Accepted") || strings.Contains(text, "flagged") {
+		t.Errorf("the accepted line says %q", text)
+	}
+	if _, open := openFlags(deps)["f1"]; open {
+		t.Error("the accepted finish is still flagged")
+	}
+}
+
+func TestUndoingACorrectionStillFlaggedShowsTheLineAsItWas(t *testing.T) {
+	deps := newFastDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), Judge: "j1"})
+	l := openRoundsView(t, deps, "/")
+
+	l.click(`#todo-f1 [data-toggle]`)
+	l.typeInto(`#todo-f1 input[name=time]`, "10:35:00")
+	l.click(`#todo-f1 button[formaction$="/correct-time"]`)
+	l.waitFor(lateLineStillFlagged)
+	l.click(`#todo-f1 [data-undo]`)
+	l.waitFor(`document.querySelector("#todo-f1 .todo-done").hidden`)
+	l.wantText("#todo-f1 .todo-why", "10:40:00", "1:40:00 after the start")
+	if time := eval[string](l.browserPage, `document.querySelector("#todo-f1 input[name=time]").value`); time != "10:40:00" {
+		t.Errorf("the new time starts from %q after Undo", time)
+	}
+
+	l.waitForRefresh()
+	l.click(`#todo-f1 [data-toggle]`)
+	l.typeInto(`#todo-f1 input[name=time]`, "10:20:00")
+	l.click(`#todo-f1 button[formaction$="/correct-time"]`)
+	l.waitFor(`document.getElementById("todo-f1").classList.contains("decided")`)
+	if text := l.text("#todo-f1 .todo-done"); !strings.Contains(text, "Time corrected: 10:20:00") || strings.Contains(text, "flagged") {
+		t.Errorf("the settled line says %q", text)
+	}
+}
+
+func TestANumberCorrectedToOneStillFlaggedKeepsItsLineInPlaceAndInView(t *testing.T) {
+	deps := newFastDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps,
+		contest.FinishRecorded{FinishID: "first", Number: 1, TapTime: start.Add(30 * time.Minute), Judge: "j1"},
+		contest.FinishRecorded{FinishID: "d1", Number: 1, TapTime: start.Add(40 * time.Minute), Judge: "j1"},
+		contest.FinishRecorded{FinishID: "d2", Number: 1, TapTime: start.Add(50 * time.Minute), Judge: "j1"},
+	)
+	l := openRoundsView(t, deps, "/?lang=fr")
+	const lines = "todo-d1 todo-d2 todo-missing-r1"
+	correct := func(number, wantReason string) {
+		t.Helper()
+		l.typeInto(`#todo-d2 input[name=number]`, number)
+		l.click(`#todo-d2 button[formaction$="/correct-number"]`)
+		l.waitFor(fmt.Sprintf(`document.querySelector("#todo-d2 .todo-done").innerText.includes(%q)`, "Numéro corrigé : "+number+", mais l'alerte reste"))
+		l.wantText("#todo-d2 .todo-tags", wantReason)
+		l.waitForRefresh()
+		if shown := l.shownLines(); shown != lines {
+			t.Errorf("number %s: the filter shows %q, want %q", number, shown, lines)
+		}
+	}
+
+	l.click(`[data-filter="r1"]`)
+	l.click(`#todo-d2 [data-toggle]`)
+	correct("99", "Numéro inconnu")
+	l.wantText("#todo-d2 .todo-why", "Aucune équipe n'a ce numéro")
+	correct("1", "Numéro déjà arrivé")
+	correct("98", "Numéro inconnu")
+	if !eval[bool](l.browserPage, `document.documentElement.scrollWidth <= window.innerWidth`) {
+		t.Error("the page overflows at 1024 px")
+	}
+
+	l.click(`#todo-d2 [data-undo]`)
+	l.waitFor(`document.querySelector("#todo-d2 .todo-done").hidden`)
+	l.wantText("#todo-d2 .todo-tags", "Numéro déjà arrivé")
+	if shown := l.shownLines(); shown != lines {
+		t.Errorf("after Undo the filter shows %q, want %q", shown, lines)
+	}
+}
+
+func TestAListAskedForBeforeACorrectionDoesNotOverwriteItsResult(t *testing.T) {
+	deps := newFastDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), Judge: "j1"})
+	l := openRoundsView(t, deps, "/")
+	l.run(`window.release = null;
+		window.reasons = [];
+		const send = window.fetch;
+		window.fetch = async (url, options) => {
+			const response = await send(url, options);
+			if (String(url).includes("/rounds/todo") && !window.release) await new Promise((resolve) => { window.release = resolve; });
+			return response;
+		};
+		document.getElementById("todo-body").addEventListener("refreshed", () => reasons.push(document.querySelector("#todo-f1 .todo-why").innerText))`)
+	l.waitFor(`window.release !== null`)
+
+	l.click(`#todo-f1 [data-toggle]`)
+	l.typeInto(`#todo-f1 input[name=time]`, "10:35:00")
+	l.click(`#todo-f1 button[formaction$="/correct-time"]`)
+	l.waitFor(lateLineStillFlagged)
+	l.click(`#todo-f1 [data-toggle]`)
+	l.run(`window.reasons = []; window.release()`)
+	l.waitFor(`window.reasons.length >= 2`)
+	if stale := eval[bool](l.browserPage, `window.reasons.some((reason) => reason.includes("1:40:00"))`); stale {
+		t.Error("the older list put the old time back")
+	}
+}
+
+func TestACorrectionWhoseListCannotBeFetchedGreysItsLine(t *testing.T) {
+	deps := newDeps(t)
+	start := liveContest(t, deps)
+	record(t, deps, contest.FinishRecorded{FinishID: "f1", Number: 1, TapTime: start.Add(100 * time.Minute), Judge: "j1"})
+	l := openRoundsView(t, deps, "/")
+	l.run(`const send = window.fetch;
+		window.fetch = (url, options) => String(url).includes("/rounds/todo") ? Promise.reject(new TypeError("offline")) : send(url, options)`)
+
+	l.click(`#todo-f1 [data-toggle]`)
+	l.typeInto(`#todo-f1 input[name=time]`, "10:35:00")
+	l.click(`#todo-f1 button[formaction$="/correct-time"]`)
+	l.waitFor(`document.getElementById("todo-f1").classList.contains("decided")`)
+	l.wantText("#todo-f1 .todo-done", "Time corrected: 10:35:00", "Undo")
+}

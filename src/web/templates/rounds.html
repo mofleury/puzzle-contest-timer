@@ -32,7 +32,7 @@
 
   <section id="todo" class="todo-section">
     <h2>{{t "todo.title"}}</h2>
-    <div id="todo-body" data-todo-url="/rounds/todo?lang={{lang}}" data-refresh-ms="{{$.Header.RefreshMS}}" data-not-saved="{{t "todo.not_saved"}}">{{template "todo" .ToDo}}</div>
+    <div id="todo-body" data-todo-url="/rounds/todo?lang={{lang}}" data-refresh-ms="{{$.Header.RefreshMS}}" data-not-saved="{{t "todo.not_saved"}}" data-still-flagged="{{t "todo.still_flagged" "done" "%D"}}">{{template "todo" .ToDo}}</div>
   </section>
 
   {{range .Rankings}}

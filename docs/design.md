@@ -114,7 +114,9 @@ with three variants.
   the cards were not wanted.
 - **The list stays still under the finger**: a new line lands at the end of its round's flags, and a decided line
   stays greyed with Undo until the next reload. Newest first would push the line about to be tapped; removing a line
-  at once makes a second tap hit the wrong one; an Undo in a passing message fades before it is read.
+  at once makes a second tap hit the wrong one; an Undo in a passing message fades before it is read. A line whose
+  item is still flagged after a decision is not decided: it stays open where it was, even if its round changed, with
+  its new reason and what was done.
 - **Teams with no result make one line per round**: a big round reaches its time limit with dozens of them at once,
   expected work that would bury the flags as separate lines. Such a line counts as one in the to-do counts, which
   count lines to handle, not teams.
