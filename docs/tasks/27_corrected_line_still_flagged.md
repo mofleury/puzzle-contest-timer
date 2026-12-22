@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: active; depends on: none
 Labels:
 
 # 27: A corrected line that is still flagged stays to do
@@ -23,6 +23,14 @@ corrected item is checked again like any other.
 	Meanwhile the line offers only Undo.
 - The answer to a decision (`decided`, `src/server/organizer.go`) does not say whether the item is still flagged; the
 	flags computed after recording do (`contest.FlagByItem`).
+
+- Decided: the page finds out by itself. After a decision on a flag line (`.todo-flag`) is recorded, `rounds.js` fetches
+	the to-do list at once; if it still holds that line, the item is still flagged: the line takes the fresh content
+	(reason, values, buttons), stays open, and shows what was done, that it is still flagged, and Undo. Else it greys as
+	today. Why: this also covers a decision on the other item (discarding the earlier finish), with no change to the
+	server's answer.
+- The line must stay in view even if its round changed (a number with no team) while the list is filtered.
+- If that fetch fails, grey the line as today.
 
 ## State
 Not started. Reproduced in Chrome: a `late` finish corrected from 1:40 to 1:35 (limit 1:30) greys as "Time corrected"
