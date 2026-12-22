@@ -22,14 +22,18 @@ handles focus.
   `requests` with `newest`. `showFlagDecided`, `showFlagStale` and `showFlagUndone` repeat the same steps with small
   differences, in an order that matters.
 - Precedents: `web/static/judge/judge.js` and `sender.js`.
-- The two Enter handlers differ: with no button on the field's row, `rounds.js` uses the panel's primary button.
+- The cut: `next = reduce(list, { type: "refreshed", request, lines })`, a line being
+  `{ id, round, open, decided, message, undo, decidedUnder }`. The module also holds the filter and which request is
+  the newest. `rounds.js` keeps the server's HTML, the typed text, the focus and the fetches.
+- One Enter rule for both pages: the button of the field's own row, else the form's primary button, else nothing. The
+  Log page's fields without a button are all in forms whose only button is the primary one, so nothing changes there.
+- If the result is not simpler, or needs lines rendered in JavaScript: revert it, write why in `TASK.md` (Pivots), and
+  mark this subtask `dropped`. The shared Enter rule stands on its own and is kept.
 
 ## State
 Not started.
 
 ## Open questions
-- Where to cut between the module and `rounds.js`: open panels and typed text live in the DOM. If the cut needs lines
-  rendered in JavaScript, stop: that goes against the design.
 
 ## Outcome
 (filled when done)

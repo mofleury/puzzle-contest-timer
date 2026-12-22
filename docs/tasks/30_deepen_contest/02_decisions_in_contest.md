@@ -11,15 +11,38 @@ Labels:
 - The handlers of `organizer.go` only read the form, call `contest`, and word the answer in JSON or as a redirect.
 - The stale check still runs under the store's lock.
 - The rules are tested in `contest`, concurrent decisions included; HTTP tests remain for the forms and answers.
-- The day a typed time falls on is one rule, in one place, as decided below.
+- The day of a typed time follows `DESIGN.md` (The day of a typed time), as one function of `contest` for the laptop and
+  one for the judge page. Tests cover, for each line of its table, a time across midnight, and a finish from a phone
+  set to a wrong date.
+- `server` gets its clock as a required `Now` function and calls `time.Now` nowhere; the tests of its pages can choose
+  the time.
 - `roundView` and `newRoundView` (`admin.go`), which nothing uses, are gone, and the comments of `doCorrectStart` and
   `timeOfDayOn` no longer say the time is read in the start's zone.
+- Visible changes, in English and French:
+  - the confirmation of a time corrected or a finish added gives the time and the elapsed time, "Time corrected:
+    00:10:00 (2:10:00)"; no elapsed time when the round has not started or the number is of no team;
+  - the Rounds tab warns, without refusing, when a time limit is over 24 hours: corrected times may then fall on the
+    wrong day.
+- `docs/design.md` (Timing) states the rule of the day and its limit.
 - `./test.sh` passes.
 
 ## Approach
 - Today it is all in `doDecide`, `aboutVersion` and `exactOrTimeOfDay` (`server/organizer.go`); `Store.Record` logs a
   stale correction without complaint. `docs/design.md` (Event log and flags) states the version rule.
 - Refusals: `contest.Refusal` exists, and `server` already words refusals from their code.
+- The shape:
+
+  ```go
+  decided, err := store.Decide(reportID, contest.Decision{
+  	Action: contest.CorrectTime, Version: version, TimeOfDay: typed, Note: note,
+  })
+  ```
+
+  `decided.Undo` is itself a `Decision`, holding the exact time, or nil. The Store checks and records under one lock and
+  makes the IDs. `AddFinish`, `AddCount` and `CorrectStart` are Store operations of the same kind; correcting a start
+  still has no Undo.
+- `Store.Record` stays for the other events and for tests; it does not check decisions.
+- The judge page's rule is `parseTimeOfDay` (`web/static/judge/app.js`).
 - Tests to move: most of `server/decisions_test.go`, and the table
   `TestFlagActionsLogTheirDecisionWithTheNoteAndClearTheFlag`.
 
@@ -27,10 +50,6 @@ Labels:
 Not started.
 
 ## Open questions
-- For the user: on which day is the time of a finish added by hand? Today it is the current day, so a finish added the
-  day after its round is a day late, and `TestAddByHandLogsAFinishAndACountWithServerMadeIDs` expects that. A corrected
-  time uses the finish's own date. Proposal: the date of the round's start; the current day if the number is of no team
-  or the round has not started.
 
 ## Outcome
 (filled when done)

@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: done; depends on: none; every open point settled, the subtasks run without the user
 Labels: wayfinder:grilling
 
 # 07: Open points, settled with the user
@@ -52,7 +52,9 @@ Subtask 06, event kinds:
 - What the log shows when a chain of corrections and the laptop times disagree.
 
 ## State
-Not started.
+Done.
 
 ## Outcome
-(filled when done)
+The answers are in `DESIGN.md`, the subtasks and `GLOSSARY.md` (Report). The user confirmed on 2026-12-22 that the
+subtasks run without them. Found on the way: a typed time lands on the wrong day around midnight in three places
+(subtask 02).

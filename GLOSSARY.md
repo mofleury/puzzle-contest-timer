@@ -103,8 +103,12 @@ _Avoid_: DNF, unfinished team
 What a judge records for a non-finisher at the time limit: the pieces placed, or the pieces remaining, whichever was easier to count. In French: comptage.
 _Avoid_: Score, tally; in French, décompte
 
+**Report**:
+A finish or a count, when what is said holds for both, whoever recorded it and whether or not it still counts.
+_Avoid_: Item, entry, record, result
+
 **Flag**:
-A mark on a finish or count that needs the organizer's decision, such as a number already finished or a finish past the time limit; flagged items are kept, never refused.
+A mark on a report that needs the organizer's decision, such as a number already finished or a finish past the time limit; flagged reports are kept, never refused.
 _Avoid_: Error, rejection, warning
 
 **Correction**:

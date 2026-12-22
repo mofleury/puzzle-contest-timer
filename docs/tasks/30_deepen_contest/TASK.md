@@ -1,4 +1,4 @@
-Status: todo; depends on: none
+Status: active; depends on: none
 Labels:
 
 # 30: Deepen the contest package
@@ -17,7 +17,7 @@ requests, words the answers and formats the pages. From the architecture review 
 ## Pivots
 
 ## State
-Not started; `07_open_points` comes first. What decides the order of the others, beyond `depends on`:
+The subtasks run as `DESIGN.md` says, on the branch `deepen-contest`: 01, 02, 06, 03, 05, 04. What they share:
 - Subtasks 1, 2 and 6 all change `contest/decisions.go`, and 1 and 6 `server/log.go`: one at a time.
 - Subtask 3 changes `server/rounds.go`, which 1 also touches in one place.
 - Subtask 4 is JavaScript and its tests; no other subtask changes `rounds.js`.
