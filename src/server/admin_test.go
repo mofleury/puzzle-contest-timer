@@ -298,7 +298,7 @@ func TestStartLogsTheLaptopTimeAndASecondStartChangesNothing(t *testing.T) {
 }
 
 func TestStartCorrectionSetsTheTimeOfDayOnTheStartDate(t *testing.T) {
-	deps := newDeps(t)
+	deps := apptest.NewDepsAt(t, func() time.Time { return time.Date(2026, 12, 22, 10, 0, 0, 0, time.Local) })
 	setupContest(t, deps)
 	router := server.NewLocalhostRouter(deps)
 
