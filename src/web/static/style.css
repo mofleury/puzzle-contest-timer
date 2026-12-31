@@ -134,33 +134,30 @@ body.screen {
   display: grid;
   flex: 1;
   grid-auto-rows: minmax(0, 1fr);
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   gap: var(--screen-edge);
   min-height: 0;
   padding: var(--screen-edge) 0;
 }
 
-.screen-cards[data-count="1"] {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.screen-cards:is([data-count="2"], [data-count="4"]) {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
 .screen-card {
   display: flex;
   flex-direction: column;
+  grid-column: span var(--width);
+  grid-row: span var(--height);
   box-sizing: border-box;
   container-type: size;
   overflow: hidden;
-  border: 2px solid #333;
+  --line: #333;
+  --names-height: min(62cqh, 8cqh + 18cqh * var(--height));
+  border: 2px solid var(--line);
   border-radius: 1vw;
   background: #1b1b1b;
 }
 
 .screen-card.running {
-  border-color: #3b6fd4;
+  --line: #3b6fd4;
   background: #10264f;
 }
 
@@ -169,39 +166,8 @@ body.screen {
   background: #000;
 }
 
-/* Margins on the parts rather than padding on the card: a container's own rules cannot use its cqw and cqh. */
-.screen-card > * {
-  margin: 0 min(4cqw, 5cqh);
-}
-
-.screen-card header {
-  flex: none;
-  flex-wrap: nowrap;
-  gap: 0.5em;
-  margin-top: min(3cqw, 4cqh);
-}
-
-.screen-card h2 {
-  --one-line: calc(88cqw / (var(--name-length) * 0.62));
-  display: -webkit-box;
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  font-size: max(min(18cqh, 12cqw, var(--one-line)), min(9cqh, 5.4cqw));
-  line-height: 1.15;
-  text-align: center;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.screen-card.with-ranking h2 {
-  font-size: max(min(13cqh, 8cqw, 4vw, 0.6 * var(--one-line)), min(8cqh, 5cqw, 3vw));
-  text-align: left;
-}
-
-.screen-card-middle {
+/* Of a set height when rankings follow: they would no longer fit if the clock's text changed it. */
+.screen-card-clock {
   display: grid;
   flex: 1;
   place-items: center;
@@ -209,17 +175,21 @@ body.screen {
   text-align: center;
 }
 
+.screen-card.with-ranking .screen-card-clock {
+  flex: 0 0 27cqh;
+}
+
 .clock {
   margin: 0;
-  font-size: min(21cqw, 56cqh);
+  font-size: min(21cqw, 0.78 * (100cqh - var(--names-height)));
   font-weight: bold;
   font-variant-numeric: tabular-nums;
   line-height: 1;
   white-space: nowrap;
 }
 
-.screen-card header .clock {
-  font-size: min(10cqw, 15cqh, 6vw);
+.screen-card.with-ranking .clock {
+  font-size: min(14cqw, 21cqh);
 }
 
 .screen-card .screen-card-text {
@@ -229,12 +199,88 @@ body.screen {
   white-space: normal;
 }
 
-.screen-over,
-.screen-card header .screen-card-text {
+.screen-card.with-ranking .screen-card-text {
+  color: #aaa;
+  font-size: min(8cqw, 12cqh);
+  font-weight: normal;
+}
+
+.screen-card-rounds {
+  display: grid;
+  flex: 0 0 var(--names-height);
+  grid-auto-rows: minmax(0, 1fr);
+  grid-template-columns: repeat(var(--width), minmax(0, 1fr));
+  gap: 2px;
+  min-height: 0;
+}
+
+.screen-card.with-ranking .screen-card-rounds {
+  flex: 1;
+}
+
+/* The lines between the rounds are outlines, half hidden by the gap, so that rounds that wrap have them too. */
+.screen-round {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  container-type: size;
+  min-width: 0;
+  overflow: hidden;
+  outline: 2px solid var(--line);
+}
+
+.screen-card.over .screen-round {
+  outline: none;
+}
+
+/* Margins on the parts rather than padding on the round: a container's own rules cannot use its cqw and cqh. */
+.screen-round > * {
+  margin: 0 min(4cqw, 5cqh);
+}
+
+.screen-round header {
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 0.5em;
+}
+
+.screen-round h2 {
+  --one-line: calc(88cqw / (var(--name-length) * 0.62));
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: max(min(60cqh, 12cqw, var(--one-line)), min(24cqh, 7cqw));
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.screen-card.with-ranking header {
+  margin-top: min(3cqw, 4cqh);
+}
+
+.screen-card.with-ranking h2 {
+  font-size: max(min(13cqh, 8cqw, 4vw, 0.6 * var(--one-line)), min(8cqh, 5cqw, 3vw));
+  text-align: left;
+  -webkit-line-clamp: 2;
+}
+
+.screen-round-empty {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  text-align: center;
+}
+
+.screen-over {
   margin: 0;
   color: #aaa;
   font-size: min(4.6cqw, 8cqh, 2.2vw);
-  font-weight: normal;
   white-space: nowrap;
 }
 

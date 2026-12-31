@@ -73,22 +73,30 @@ type screenView struct {
 type screenBody struct {
 	LaptopNowMS int64
 	ContestName string
+	Columns     int
 	Cards       []screenCard
 	Choices     []screenChoice
 }
 
-// screenCard is one round: its time left, its ranking, or both while it runs with the rankings on.
+// screenCard is a countdown with the running rounds that share it, or a single round not started or over.
 type screenCard struct {
-	Name        string
-	NameLength  int // in characters
-	Started     bool
-	Over        bool
-	LimitEndMS  int64
-	LimitMS     int64
-	TimeLeft    string
-	Limit       string
-	WithRanking bool
-	Rows        []screenRow
+	Width, Height int // in places of the grid, one per round
+	Started       bool
+	Over          bool
+	LimitEndMS    int64
+	LimitMS       int64
+	TimeLeft      string
+	Limit         string
+	WithRanking   bool
+	Rounds        []screenRound
+}
+
+type screenRound struct {
+	Name string
+	// NameLength sizes the name, in characters: cards without a ranking all have the longest one's, so that their names
+	// are of one size.
+	NameLength int
+	Rows       []screenRow
 }
 
 type choiceKind string
@@ -183,13 +191,14 @@ func newScreenBody(state contest.State, now time.Time, query url.Values) screenB
 			picked = append(picked, round.ID)
 		}
 	}
-	withRunning := query.Get("rankings") == "1"
+	var shown []contest.Round
 	for _, round := range state.Rounds {
 		if len(picked) > 0 && !slices.Contains(picked, round.ID) || len(picked) == 0 && !round.Started() {
 			continue
 		}
-		body.Cards = append(body.Cards, newScreenCard(state, round, now, withRunning))
+		shown = append(shown, round)
 	}
+	body.Columns, body.Cards = newScreenCards(state, shown, now, query.Get("rankings") == "1")
 	body.Choices = newScreenChoices(state.Rounds, picked, query)
 	return body
 }
@@ -226,23 +235,77 @@ func newScreenChoices(rounds []contest.Round, picked []string, query url.Values)
 	return append(choices, screenChoice{Kind: choiceRankings, URL: link(picked, !rankings), Selected: rankings})
 }
 
-func newScreenCard(state contest.State, round contest.Round, now time.Time, withRunning bool) screenCard {
-	stage := round.Stage(now)
+// widestCard is how many rounds sharing a countdown stand side by side; more of them wrap.
+const widestCard = 4
+
+// newScreenCards groups the running rounds that share a countdown, at the place of the first one. The grid has as many
+// places as rounds, so that a card whose rounds end leaves each of them its place.
+func newScreenCards(state contest.State, rounds []contest.Round, now time.Time, withRunning bool) (columns int, cards []screenCard) {
+	var groups [][]contest.Round
+	for _, round := range rounds {
+		same := slices.IndexFunc(groups, func(group []contest.Round) bool {
+			return round.Stage(now) == contest.StageRunning && round.SharesCountdown(group[0])
+		})
+		if same < 0 {
+			groups = append(groups, []contest.Round{round})
+			continue
+		}
+		groups[same] = append(groups[same], round)
+	}
+	columns = 3
+	switch len(rounds) {
+	case 1:
+		columns = 1
+	case 2, 4:
+		columns = 2
+	}
+	for _, group := range groups {
+		if len(group) <= widestCard {
+			columns = max(columns, len(group))
+		}
+	}
+	longestName := 0
+	for _, group := range groups {
+		card := newScreenCard(state, group, now, withRunning)
+		card.Width = min(len(group), columns)
+		card.Height = (len(group) + columns - 1) / columns
+		cards = append(cards, card)
+		if !card.WithRanking {
+			for _, round := range card.Rounds {
+				longestName = max(longestName, round.NameLength)
+			}
+		}
+	}
+	for _, card := range cards {
+		if !card.WithRanking {
+			for i := range card.Rounds {
+				card.Rounds[i].NameLength = longestName
+			}
+		}
+	}
+	return columns, cards
+}
+
+func newScreenCard(state contest.State, rounds []contest.Round, now time.Time, withRunning bool) screenCard {
+	first := rounds[0]
+	stage := first.Stage(now)
 	card := screenCard{
-		Name:        round.Name,
-		NameLength:  utf8.RuneCountInString(round.Name),
-		Started:     round.Started(),
+		Started:     first.Started(),
 		Over:        stage == contest.StageOver,
 		WithRanking: stage == contest.StageOver || stage == contest.StageRunning && withRunning,
 	}
 	if card.Started && !card.Over {
-		card.LimitEndMS = round.LimitEnd().UnixMilli()
-		card.LimitMS = round.TimeLimit.Milliseconds()
-		card.TimeLeft = timeLeftText(round, now)
-		card.Limit = clockText(round.TimeLimit)
+		card.LimitEndMS = first.LimitEnd().UnixMilli()
+		card.LimitMS = first.TimeLimit.Milliseconds()
+		card.TimeLeft = timeLeftText(first, now)
+		card.Limit = clockText(first.TimeLimit)
 	}
-	if card.WithRanking {
-		card.Rows = newScreenRows(state, round)
+	for _, round := range rounds {
+		view := screenRound{Name: round.Name, NameLength: utf8.RuneCountInString(round.Name)}
+		if card.WithRanking {
+			view.Rows = newScreenRows(state, round)
+		}
+		card.Rounds = append(card.Rounds, view)
 	}
 	return card
 }

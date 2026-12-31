@@ -211,10 +211,15 @@ with three variants.
 ## Big screen
 
 - **The time left first, the ranking second**: players look up from their table to know how much time they have; the
-  ranking matters once the round is over. A running round shows only its name and a countdown, as large as the room
-  allows; at its time limit its ranking comes by itself. The rankings of running rounds are a choice, off by default.
-- **One card per round, all of the same size, in the setup's order**: a card keeps its place when its round ends, so
-  people find their round where it was. Why not larger running rounds, or rankings taking turns: nothing has to be
+  ranking matters once the round is over. A running round shows only a countdown, as large as the room
+  allows, with its name in a box below; at its time limit its ranking comes by itself. The rankings of running rounds are a choice, off by default.
+- **One countdown per moment that ends**: running rounds with the same start and time limit share a card, one clock over a
+  box per round, since the same time shown twice makes the room look for a difference. A round alone has the same layout,
+  so all running rounds read alike. With the rankings of running rounds on, each box holds its round's ranking.
+- **One place per round, all of the same size, in the setup's order**: a shared card takes as many places as it has
+  rounds, so a round keeps its place when it ends and people find it where it was. Two cases still move: rounds
+  sharing a countdown that do not follow each other in the setup, put together at the first one's place, and three or
+  four of them among four rounds, side by side while they run but two by two after. Why not larger running rounds, or rankings taking turns: nothing has to be
   prioritized, and whoever runs the screen makes room by picking fewer rounds.
 - **Nothing scrolls**: nobody stands at the screen. A ranking shows the leaders that fit and says how many teams are
   left out, also when its round is alone on the screen.

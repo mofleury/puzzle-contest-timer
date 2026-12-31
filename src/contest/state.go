@@ -44,6 +44,11 @@ func (r Round) Started() bool { return !r.StartedAt.IsZero() }
 
 func (r Round) Start() time.Time { return r.StartedAt }
 
+// SharesCountdown tells whether both rounds, started, show the same time left at any moment.
+func (r Round) SharesCountdown(other Round) bool {
+	return r.Started() && r.StartedAt.Equal(other.StartedAt) && r.TimeLimit == other.TimeLimit
+}
+
 // LimitEnd is when the time limit is reached, zero while the round is not started.
 func (r Round) LimitEnd() time.Time {
 	if !r.Started() {

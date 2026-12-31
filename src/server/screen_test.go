@@ -275,6 +275,54 @@ func TestBigScreenCountsDownThenShowsTheRankingOnceTheTimeLimitIsReached(t *test
 	}
 }
 
+func TestBigScreenHasOneClockForRoundsWithTheSameStartAndTimeLimit(t *testing.T) {
+	now := time.Date(2026, 12, 20, 9, 0, 0, 0, time.Local)
+	deps := apptest.NewDepsAt(t, func() time.Time { return now })
+	apptest.SetSetup(t, deps, contest.Setup{Contest: contest.Contest{Name: "Puzzle day"}, Rounds: []contest.RoundSetup{
+		{ID: "r1", Name: "Solo", PieceTotal: 500, TimeLimitSeconds: 5400},
+		{ID: "r2", Name: "Kids", PieceTotal: 100, TimeLimitSeconds: 3600},
+		{ID: "r3", Name: "Pairs", PieceTotal: 500, TimeLimitSeconds: 5400},
+		{ID: "r4", Name: "Later", PieceTotal: 500, TimeLimitSeconds: 5400},
+		{ID: "r5", Name: "Never", PieceTotal: 500, TimeLimitSeconds: 5400},
+	}})
+	router := server.NewLocalhostRouter(deps)
+	start := now
+	if _, err := deps.Contests.Current().StartRounds([]contest.RoundShown{{ID: "r1"}, {ID: "r2"}, {ID: "r3"}}); err != nil {
+		t.Fatal(err)
+	}
+	now = start.Add(10 * time.Minute)
+	record(t, deps, contest.RoundStarted{RoundID: "r4"})
+	cards := func(query string) string {
+		page := get(t, router, "/screen/ranking"+query).Body.String()
+		var found []string
+		for _, card := range strings.Split(page, `<section class="screen-card`)[1:] {
+			card, _, _ = strings.Cut(card, "</section>")
+			text := regexp.MustCompile(`<p class="(?:clock|screen-card-text|screen-over)"[^>]*>([^<]+)</p>`).FindStringSubmatch(card)
+			if text == nil {
+				t.Fatalf("no time in the card %s", card)
+			}
+			found = append(found, roundsShown(card)+": "+text[1])
+		}
+		return strings.Join(found, "; ")
+	}
+	check := func(when, query, want string) {
+		t.Helper()
+		if got := cards(query); got != want {
+			t.Errorf("%s: %s, want %s", when, got, want)
+		}
+	}
+
+	check("running", "", "Solo, Pairs: 1:20:00; Kids: 0:50:00; Later: 1:30:00")
+	check("with the rankings", "?rankings=1", "Solo, Pairs: 1:20:00; Kids: 0:50:00; Later: 1:30:00")
+	check("rounds picked", "?round=r3&round=r4", "Pairs: 1:20:00; Later: 1:30:00")
+	check("a round not started", "?round=r1&round=r3&round=r5", "Solo, Pairs: 1:20:00; Never: Not started yet.")
+	record(t, deps, contest.RoundStartCorrected{RoundID: "r3", StartedAt: start.Add(time.Minute)})
+	check("a start corrected", "", "Solo: 1:20:00; Kids: 0:50:00; Pairs: 1:21:00; Later: 1:30:00")
+	record(t, deps, contest.RoundStartCorrected{RoundID: "r3", StartedAt: start})
+	now = start.Add(90 * time.Minute)
+	check("at the time limit", "", "Solo: Over; Kids: Over; Pairs: Over; Later: 0:10:00")
+}
+
 func TestBigScreenSaysWhenARoundHasNoResult(t *testing.T) {
 	deps := newDeps(t)
 	setupContest(t, deps)
